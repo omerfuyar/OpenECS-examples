@@ -16,7 +16,7 @@ return {
     local function state()
       return test.panel(runner).state
     end
-    test.match(test.panel(logId).state.show, "info", "the preset's console.show starts the console at Info and up")
+    test.match(test.panel(logId).state.show, "info", "the preset's console.show starts the console at Info")
     local mark = state().folder .. "main.lua.3"
     os.remove(mark)
 
@@ -86,8 +86,8 @@ return {
     test.click(menu.x + 20, menu.y + menu.height * 3 / 4)
     test.match(state(), { clipboard = "Running main.lua\nstarted" }, "the menu's Copy copies the entry")
 
-    -- the Show dropdown shows the entries from a level up, at once, which the panel's state keeps: Errors hides the info's entry,
-    -- and Info and up shows it again; the setting console.show stays as the preset set it
+    -- the Show dropdown shows the entries from a level up, at once, which the panel's state keeps: Error hides the info's entry,
+    -- and Info shows it again; the setting console.show stays as the preset set it
     local function show(choice)
       test.click(log.x + log.width - 160, log.y + 16)
       local levels = test.popup(1)
@@ -98,11 +98,11 @@ return {
     -- the counts are taken from the console, as a machine may log a line meanwhile, such as one that its clipboard is missing
     local all = test.panel(logId).state.shown
     show(1)
-    test.match(test.panel(logId).state.show, "error", "Errors is chosen")
-    test.match(test.setting("console.show"), "Info and up", "a console's Show does not change the setting")
-    assert(test.panel(logId).state.shown < all, "Errors hides the info's entry, at once")
+    test.match(test.panel(logId).state.show, "error", "Error is chosen")
+    test.match(test.setting("console.show"), "Info", "a console's Show does not change the setting")
+    assert(test.panel(logId).state.shown < all, "Error hides the info's entry, at once")
     show(3)
-    test.match(test.panel(logId).state, { show = "info", shown = all }, "and Info and up shows every entry again")
+    test.match(test.panel(logId).state, { show = "info", shown = all }, "and Info shows every entry again")
 
     -- the search, at the bar's start, shows only the entries that hold its text
     test.click(log.x + 100, log.y + 16)
