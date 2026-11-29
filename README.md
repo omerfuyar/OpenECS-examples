@@ -1,6 +1,8 @@
 # OpenECS-examples
 
-Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, one part at a time. Read them in the order of their names, the `c` ones first: each explains the parts that it is the first to use.
+Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, one at a time. Read them in the order. `c` ones first, about core features of OpenECS. Then `s`, about [std plugins](https://github.com/omerfuyar/OpenECS-std) of OpenECS.
+
+!!! either write short for every entry or put 2 ranges like you did with c1 to c12. plus add new plugins that are not in here.
 
 - `c1_hello` to `c12_sketch` teach OpenECS: panels, native plugins, settings, services, keys, events, saved state, drag and drop, typed text, popups, and a whole tool in C and in Lua. `c13_workers` shows workers: Lua scripts that run on threads of their own, here four that count primes at once while the panel stays free. `c14_structs` shows structs: plain data, here a vector of a C plugin, that Lua uses as cdata of its own FFI type, with fields, methods and operators, such as `v.x`, `a - b` and `v:length()`.
 - From `s1_terminal`, each teaches standard plugins of [OpenECS-std](https://github.com/omerfuyar/OpenECS-std): `s1_terminal` textgrid, `s2_media` the loaders image and audio with draw and mixer, `s3_network` net over TCP and UDP, `s4_model` gltf with draw's lines, `s5_files` the files panel, which follows its folder with fs, with Lua's `io`, and fs's recursive watch from a Lua plugin and a C plugin, and `s6_web` web's HTTP and HTTPS requests and WebSocket connections, from a page and an echo server that it serves itself with net. `c3_ui` already shows ui's controls, in Lua and, on its second workspace, in C with ui's macros, on the GPU, as the setting `ui.gpu` is on by default; `preset_pixels.lua` turns it off, and shows them drawn into pixels.
@@ -22,7 +24,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s22_viewer` shows an image, a sound and a text in the viewer, one after another, from the tool's menu; `preset_pixels.lua` shows them drawn into pixels.
 - `s23_console` adds a program's output to the console; a click on a line that names a file opens it with the command of `console.editor`.
 
-Each example holds a preset, `preset.lua`, its plugins and its tests. The examples are the tests of OpenECS and its standard plugins too: each test checks what its example shows. OpenECS ships the examples in `examples/`, next to the program. Run one with `--fresh`, so it starts from its preset even if you keep sessions (`ecs.keepSession`):
+Each example holds a preset, `preset.lua`, its plugins and its tests. The examples are the tests of OpenECS and its standard plugins too: each test checks what its example shows. OpenECS ships the examples in `examples/`, next to the program. Run one with `--fresh`, so it starts from its preset directly:
 
 ``` shell
 ./OpenECS --fresh --preset examples/c1_hello/preset.lua
@@ -32,21 +34,6 @@ Each example holds a preset, `preset.lua`, its plugins and its tests. The exampl
 
 Each example's plugins declare their names without the plugin's own name: `name = "greeting"` in the plugin `hello` registers `hello.greeting`. The build writes a `.luarc.json` here, so an editor with LuaLS completes `require("ui")` and the other plugins' functions.
 
-## Building and testing
+## See also
 
-This repository is a submodule of OpenECS, in its `examples/` folder. OpenECS's build, with `--examples`, compiles and runs `shuild.c`, which copies each example into `bin/examples/` and builds its plugins there. A second build compiles only the plugins whose files changed. Build and test inside a checkout of OpenECS:
-
-``` shell
-git clone --recursive https://github.com/omerfuyar/OpenECS.git
-cd OpenECS
-gcc shuild.c -o shuild.ignore -O3
-./shuild.ignore -t
-```
-
-`-t` builds in Debug with the examples, and runs every example's test; `-t c12_sketch` runs one example's tests. OpenECS's README.md says how to run them on Wayland.
-
-## Releases
-
-This repository is released with OpenECS and OpenECS-std, at the same time and with the same version. Each release has a description in `.github/release-notes/`.
-
-Each release also has the examples built for Linux and Windows, with OpenECS of the same version, in `examples/`. Unpack it into an OpenECS folder of that version, and run an example with `./OpenECS --fresh --preset examples/c1_hello/preset.lua`.
+[Testing](https://github.com/omerfuyar/OpenECS#testing) section of OpenECS README.md
