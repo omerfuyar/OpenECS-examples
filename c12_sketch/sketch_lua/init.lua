@@ -373,8 +373,6 @@ ecs.panel.registerType({
   name = "canvas",
   title = "Lua canvas",
   stateVersion = STATE_VERSION,
-  minWidth = 64,
-  minHeight = 64,
 
   create = Canvas.create,
 
