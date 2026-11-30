@@ -36,7 +36,7 @@ end)
 -- the tray icon stays while its handle is kept; a plugin keeps it in a variable of its own, so it is not collected
 local tray, problem = notify.tray({
   name = "alerts",
-  icon = "resources/sample.png", -- a relative path starts at the executable's folder
+  icon = ecs.plugin.folder .. "icon.png",
   tooltip = "Alerts",
   entries = {
     { id = "hello", label = "Say hello" },
