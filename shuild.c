@@ -98,7 +98,7 @@ static void Configure(void)
 
     // a build for another system has a cache of its own, as OpenECS's build has a folder of its own
     SHUPlatform target = SHU_CompilerGetTarget();
-    char *cache = SHU_UtilFormat(".shu/%s%s%s/", BUILD_TYPES[CONFIG.type].name, SHUM_PLATFORM_IS_HOST(target) ? "" : "-", SHUM_PLATFORM_IS_HOST(target) ? "" : SHUPlatform_GetString(target));
+    char *cache = SHU_UtilFormat(".shu/%s%s%s/", BuildType_String(CONFIG.type), SHUM_PLATFORM_IS_HOST(target) ? "" : "-", SHUM_PLATFORM_IS_HOST(target) ? "" : SHUPlatform_GetString(target));
     SHU_CacheConfigure(cache);
 }
 

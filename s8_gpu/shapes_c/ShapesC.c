@@ -8,7 +8,6 @@
 
 static struct
 {
-    ECSPlugin plugin;
     DrawFunctions draw;
     GpuFunctions gpu;
     void *regular;
@@ -64,7 +63,6 @@ static void ShapesDraw(void *data, ECSSurface *surface, f64 seconds)
 
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
-    SHAPES.plugin = plugin;
     SHU_ReturnResult(DrawFunctions_Get(plugin, &SHAPES.draw));
     SHU_ReturnResult(GpuFunctions_Get(plugin, &SHAPES.gpu));
     // an out argument is always given; the error stays nothing when there is a font

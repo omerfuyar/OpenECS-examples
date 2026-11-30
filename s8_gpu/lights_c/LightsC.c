@@ -15,7 +15,6 @@ static const ECSColor LIGHTS_TILES[4] = {0xFFBF616A, 0xFFA3BE8C, 0xFFEBCB8B, 0xF
 
 static struct
 {
-    ECSPlugin plugin;
     GpuFunctions gpu;
 } LIGHTS = {0};
 
@@ -80,8 +79,6 @@ static void LightsDraw(void *data, ECSSurface *surface, f64 seconds)
 
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
-    LIGHTS.plugin = plugin;
-
     // the manifest depends on gpu, so its functions are there to look up
     SHU_ReturnResult(GpuFunctions_Get(plugin, &LIGHTS.gpu));
 
