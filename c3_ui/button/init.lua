@@ -102,7 +102,7 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
   "In a field, Home and End move the cursor to its start and end, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste."
 
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
-local IDS = { "button", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
+local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
@@ -141,6 +141,7 @@ end
 -- the state a new panel starts with: the value of each control, and the rectangles of the elements the test clicks
 local START = {
   clicks = 0,
+  doubled = 0,
   untaken = 0,
   sound = false,
   dark = true,
@@ -255,6 +256,12 @@ function Controls:view(surface)
         self.panel.title = ("Controls (%d)"):format(self.clicks)
       end,
     }),
+    -- a clickable row's onClick gets how many quick presses in a row made the click, as the system counts them: 2 for a double click
+    ui.row({ id = "twice", tooltip = "Counts double clicks", onClick = function(clicks)
+      if clicks >= 2 then
+        self.doubled = self.doubled + 1
+      end
+    end }, { ui.text(("Double-clicked %d times"):format(self.doubled)) }),
     ui.separator(),
     -- tabs choose what shows below them; the panel keeps the chosen one and describes only its elements
     ui.tabs(self.tab, TABS, { id = "tab", onSelect = set("tab") }),
@@ -457,6 +464,7 @@ function Controls:saveState()
   return {
     surface = self.surface,
     clicks = self.clicks,
+    doubled = self.doubled,
     untaken = self.untaken,
     sound = self.sound,
     volume = self.volume,
