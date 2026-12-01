@@ -21,10 +21,6 @@ return {
   run = function(test)
     local left = test.rect(1)
 
-    local function placed()
-      return test.session().pluginState.marks.state.placed
-    end
-
     -- the core checks the files every second, and reloads a plugin once they stay the same for one check
     local function waitUntil(done, what)
       for _ = 1, 40 do
@@ -44,7 +40,7 @@ return {
     write(folder .. "init.lua", (original:gsub("return { placed = placed }", "return { placed = placed, reloaded = true }")))
     waitUntil(function() return test.session().pluginState.marks.state.reloaded end, "the reload")
     test.match(test.session().pluginState.marks.state.placed, 1, "the plugin's state after the reload")
-    test.match(test.session().workspaces[1].windows[1][1].panels[1].state.dots, { 10, 20 }, "the panel's dots after the reload", true)
+    test.match(test.session().workspaces[1].windows[1][1].panels[1].state.dots, { 10, 20 }, "the panel's dots after the reload")
 
     -- a file that fails to run leaves the plugin disabled, and its panels placeholders that keep their state
     write(folder .. "init.lua", original .. "\nthis is not Lua\n")

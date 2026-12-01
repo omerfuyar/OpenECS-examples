@@ -1482,8 +1482,6 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         .name = "canvas",
         .title = "C canvas",
         .stateVersion = SKETCH_STATE_VERSION,
-        .minWidth = 64.0f,
-        .minHeight = 64.0f,
         .Create = SketchCanvasCreate,
         .Destroy = SketchCanvasDestroy,
         .Draw = SketchCanvasDraw,
