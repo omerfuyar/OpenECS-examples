@@ -208,9 +208,10 @@ function Controls:view(surface)
     barIcons[i] = ui.icon(name, { id = "icon:" .. name, color = ICON_COLOR })
   end
 
-  -- a selector's choices are labels, as a button's: an icon alone makes a choice as narrow as the icon with padding beside it
+  -- a selector's choices are labels, as a button's: an icon alone makes a choice as narrow as the icon with padding beside it; tooltips
+  -- and keys, one for each choice, name each in the tooltip over it, and a choice without a text of its own shows tooltip
   barIcons[#barIcons + 1] = ui.selector(self.tool, { { ui.icon("move") }, { ui.icon("turn") }, { ui.icon("scale") } },
-    { id = "tool", tooltip = "The tool", onSelect = set("tool") })
+    { id = "tool", tooltip = "The tool", tooltips = { "Move", "Turn" }, keys = { "W", "E", "R" }, onSelect = set("tool") })
 
   -- a long list builds only the items in view and near it, which ui.range gives; the list gets count, its number of items, and first
   local first, last = ui.range(self.panel, "list", ITEM_COUNT)
@@ -447,6 +448,7 @@ function Controls:saveState()
     tab = TABS[self.tab],
     tool = TOOLS[self.tool],
     tip = ui.tooltip(self.panel),
+    tipText = ui.tooltipText(self.panel),
     inspected = ui.inspected(self.panel),
     selected = self.selected,
     name = self.name,

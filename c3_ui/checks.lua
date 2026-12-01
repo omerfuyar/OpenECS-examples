@@ -317,6 +317,15 @@ return function(test, number, title)
   test.match(state().tool, "Scale", "a click on the third icon")
   test.click(at("tool", 1 / 6))
   test.match(state().tool, "Move", "a click on the first icon")
+
+  -- the tooltip over each choice shows its own text and keys; the third has no text of its own, so it shows the selector's
+  for i, shown in ipairs({ "Move\nW", "Turn\nE", "The tool\nR" }) do
+    test.move(at("tool", (2 * i - 1) / 6))
+    test.wait(0.8)
+    test.match({ state().tip, state().tipText }, { "tool", shown }, "the tooltip over choice " .. i)
+  end
+
+  test.move(panel.x + 5, panel.y + 5)
   -- a button's label of an icon and words is wider than the words by the icon, and its click locks the file, as the mark's does
   local button = state().rects.lockButton
   test.match(button ~= nil and button.width > button.height * 2, true, "a label of an icon and words")

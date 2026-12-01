@@ -321,7 +321,8 @@ static void DescribeTree(Controls *controls)
         }
 
         // the icons of a tool's bar, and a selector of tools by their icons: .labels gives each choice a label of spans in place of its text,
-        // so an icon alone makes a choice as narrow as the icon with padding beside it
+        // so an icon alone makes a choice as narrow as the icon with padding beside it; .tooltips and .choiceKeys, one for each choice, name
+        // each in the tooltip over it, and a choice whose text is nullptr shows .tooltip
         UI_ROW(.gap = 8)
         {
             for (usz i = 0; i < COUNT(BAR_ICONS); i++)
@@ -329,7 +330,8 @@ static void DescribeTree(Controls *controls)
                 UI_ICON(BAR_ICONS[i], .id = BAR_ICON_IDS[i], .color = "#E5C07B");
             }
 
-            UI_SELECTOR(&controls->tool, TOOLS, .id = "tool", .tooltip = "The tool",
+            UI_SELECTOR(&controls->tool, TOOLS, .id = "tool", .tooltip = "The tool", .tooltips = (const char *const[]){"Move", "Turn", nullptr},
+                        .choiceKeys = (const char *const[]){"W", "E", "R"},
                         .labels = (const UiSpan *const[]){UI_LABEL({.icon = "move"}), UI_LABEL({.icon = "turn"}), UI_LABEL({.icon = "scale"})});
         }
 
@@ -585,6 +587,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetString(retSavedState, "tab", TABS[state->tab - 1]));
     SHU_ReturnResult(SetString(retSavedState, "tool", TOOLS[state->tool - 1]));
     SHU_ReturnResult(SetString(retSavedState, "tip", ECSValue_GetString(UI_PLUGIN.functions.tooltip(state->panel), nullptr)));
+    SHU_ReturnResult(SetString(retSavedState, "tipText", ECSValue_GetString(UI_PLUGIN.functions.tooltipText(state->panel), nullptr)));
     SHU_ReturnResult(SetNumber(retSavedState, "selected", state->selected));
     SHU_ReturnResult(SetString(retSavedState, "name", state->name));
     SHU_ReturnResult(SetString(retSavedState, "file", state->file));
