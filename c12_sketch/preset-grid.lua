@@ -1,4 +1,4 @@
--- Four canvases in two rows, whose dividers do not line up, for test-grid.lua.
+-- Seven canvases in three rows, whose dividers do not line up and whose sizes are not equal, for test-grid.lua.
 ---@type ecs.Preset
 return {
   format = 1,
@@ -16,8 +16,13 @@ return {
             { panels = { { type = "sketch_lua.canvas" } } },
           },
           { split = "horizontal",
-            { share = 2, panels = { { type = "sketch_lua.canvas" } } },
+            { share = 3, panels = { { type = "sketch_lua.canvas" } } },
             { share = 1, panels = { { type = "sketch_lua.canvas" } } },
+          },
+          { split = "horizontal",
+            { share = 2, panels = { { type = "sketch_lua.canvas" } } },
+            { share = 5, panels = { { type = "sketch_lua.canvas" } } },
+            { share = 3, panels = { { type = "sketch_lua.canvas" } } },
           },
         },
       },
