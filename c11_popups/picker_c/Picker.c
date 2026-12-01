@@ -331,7 +331,7 @@ static void PickerFinderEvent(void *data, const ECSPanelEvent *event)
         do
         {
             length--;
-        } while (length > 0 && ((unsigned char)finder->query[length] & 0xC0) == 0x80);
+        } while (length > 0 && ((unsigned char)finder->query[length] & 0xC0U) == 0x80U);
 
         finder->query[length] = '\0';
         PickerFindColors(finder);

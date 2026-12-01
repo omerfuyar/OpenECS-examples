@@ -155,6 +155,11 @@ end
 -- the field has the keys at once, Return chooses the first fruit, and a click on a row chooses it
 function Controls:openFinder()
   local button = ui.rect(self.panel, "find")
+
+  if not button then
+    return
+  end
+
   self.query = ""
   local popup
 
@@ -521,6 +526,8 @@ end
 
 -- the values and the rectangles are saved, so the test can read them
 function Controls:saveState()
+  -- the second row of the finder, in its popup's pixels; ui's functions take a popup of ui.popup in place of a panel
+  local second = self.finder and ui.rect(self.finder --[[@as ecs.Panel]], "match:2")
   return {
     surface = self.surface,
     clicks = self.clicks,
@@ -536,10 +543,7 @@ function Controls:saveState()
     size = SIZES[self.size],
     fruit = FRUITS[self.fruit],
     finding = self.finder ~= nil and self.query or nil,
-    -- the second row of the finder, in its popup's pixels
-    secondMatch = self.finder and ui.rect(self.finder, "match:2") and (function(rect)
-      return { x = rect.x * self.scale, y = rect.y * self.scale, width = rect.width * self.scale, height = rect.height * self.scale }
-    end)(ui.rect(self.finder, "match:2")),
+    secondMatch = second and { x = second.x * self.scale, y = second.y * self.scale, width = second.width * self.scale, height = second.height * self.scale },
     item = ITEMS[self.item],
     count = self.count,
     tab = TABS[self.tab],

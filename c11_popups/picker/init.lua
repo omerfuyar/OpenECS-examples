@@ -128,7 +128,8 @@ local FIND_WIDTH = 220
 -- takes typed text, which shows the colours whose names hold it; Up and Down choose one, Return or a click takes it, Backspace takes a
 -- character off
 local function openFinder(picker)
-  local query, chosen, finder = "", 1, nil
+  local query, chosen = "", 1
+  local finder ---@type ecs.Popup the finder, which its functions use once it is open
   -- where the field is, from the panel's corner, so the finder opens below it
   local field = picker.panel:findTitleButton("picker.find")
   local found = {}
