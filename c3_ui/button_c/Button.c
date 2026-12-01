@@ -25,6 +25,9 @@ static const char *const TABS[] = {"Options", "About", "Table", nullptr};
 static const char *const TOOLS[] = {"Move", "Turn", "Scale", nullptr};
 // the icons for a tool's bar: a tool's mark, and a player's buttons
 static const char *const BAR_ICONS[] = {"move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop"};
+// the pictures of files and folders, which a files panel draws large in its grid
+static const char *const FILE_ICONS[] = {"folder", "folderPackage", "file", "fileText", "fileCode", "fileData", "fileNode", "fileSound", "fileFont", "fileShader", "fileSettings"};
+static const char *const FILE_ICON_IDS[] = {"icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings"};
 static const char *const BAR_ICON_IDS[] = {"icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop"};
 #define ITEM_COUNT 40
 static const char *const TAGS[] = {"Lua", "C", "SDL", "Clay", "libffi", "stb"};
@@ -46,7 +49,7 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
 static const char *const IDS[] = {"button", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src",
-                                  "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
+                                  "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "colors:heading", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
@@ -336,6 +339,17 @@ static void DescribeTree(Controls *controls)
             UI_SELECTOR(&controls->tool, TOOLS, .id = "tool", .tooltip = "The tool", .tooltips = (const char *const[]){"Move", "Turn", nullptr},
                         .choiceKeys = (const char *const[]){"W", "E", "R"},
                         .labels = (const UiSpan *const[]){UI_LABEL({.icon = "move"}), UI_LABEL({.icon = "turn"}), UI_LABEL({.icon = "scale"})});
+        }
+
+        // files' and folders' pictures, drawn large with a width and a height; a label is written small inside one, as a file's ending on its page
+        UI_ROW(.gap = 4, .wrap = true)
+        {
+            for (usz i = 0; i < COUNT(FILE_ICONS); i++)
+            {
+                UI_ICON(FILE_ICONS[i], .id = FILE_ICON_IDS[i], .color = "#E5C07B", .width = 32, .height = 32);
+            }
+
+            UI_ICON("file", .id = "icon:label", .label = "ZIP", .color = "#E5C07B", .width = 32, .height = 32);
         }
 
         // C functions in the props give what ui asks at once, such as where a dragged node may land, and get what the user did, with the props'

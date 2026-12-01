@@ -68,6 +68,8 @@ return {
 
     -- the tree shows the folders only: the folder, then fruit; below them is nothing to choose, as apples.txt and plumber.txt are in the grid
     test.match(state(), { dir = "", treeShown = true, treeWidth = 160 }, "the top folder shows, with the tree")
+    -- each tile shows a picture of its kind: a folder, a page of text for a .txt, and the tool's own for the plumber's note
+    test.match(state().icons, { fruit = "folder", ["apples.txt"] = "fileText", ["plumber.txt"] = "file" }, "the tiles' pictures")
     test.click(row(3))
     test.match(state(), { dir = "" }, "the tree has no third row: its files are not in it")
     -- every tree's rule (OpenECS-std DESIGN 5): a click on fruit chooses it, for its menu and keys, and neither opens it nor moves the grid;

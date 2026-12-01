@@ -30,6 +30,12 @@ files.setHandlers({
     opened = path
     ecs.event.emit("notes.shown", path)
   end,
+  -- a tile's picture: the panel knows a folder and a .txt, and the tool gives its own, here a page with NOTE on it for the plumber's note
+  icon = function(path, isFolder)
+    if not isFolder and path == "plumber.txt" then
+      return { icon = "file", label = "NOTE", color = "accent" }
+    end
+  end,
   -- New offers Folder and File, and these kinds between them; make gets the path that the panel's name field gives
   kinds = {
     { label = "Note", make = function(path)
