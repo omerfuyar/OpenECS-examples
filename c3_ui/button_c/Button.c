@@ -64,10 +64,12 @@ typedef struct Controls
     bool sound;
     bool dark;
     f64 volume;
-    f64 kept;  // the volume that the slider's drag ended on
-    i32 size;  // the chosen size's number in SIZES, from 1
-    i32 fruit; // the chosen fruit's number in FRUITS, from 1
-    i32 item;  // the chosen item's number in ITEMS, from 1
+    f64 kept;            // the volume that the slider's drag ended on
+    bool volumeDragging; // whether a drag gave the volume's last change
+    bool countDragging;  // whether a drag sideways gave the count's last change
+    i32 size;            // the chosen size's number in SIZES, from 1
+    i32 fruit;           // the chosen fruit's number in FRUITS, from 1
+    i32 item;            // the chosen item's number in ITEMS, from 1
     f64 count;
     i32 tab;      // the chosen tab's number in TABS, from 1
     i32 tool;     // the chosen tool's number in TOOLS, from 1
@@ -385,7 +387,14 @@ static void DescribeOptions(Controls *controls)
         UI_ROW(.style = &LABELED)
         {
             UI_TEXT("Volume");
-            UI_SLIDER(&controls->volume, .id = "volume", .step = 0.1, .grow = 1);
+            // UI_SLIDER_DRAG also writes whether a drag gave the change, as a tool shows a dragged value at once
+            bool dragging = false;
+
+            if (UI_SLIDER_DRAG(&controls->volume, &dragging, .id = "volume", .step = 0.1, .grow = 1))
+            {
+                controls->volumeDragging = dragging;
+            }
+
             // UI_SUBMITTED tells when a drag of the slider ended, as a tool keeps one change for it
             if (UI_SUBMITTED("volume"))
             {
@@ -415,7 +424,12 @@ static void DescribeOptions(Controls *controls)
         UI_ROW(.style = &LABELED)
         {
             UI_TEXT("Count");
-            UI_NUMBER(&controls->count, .id = "count", .min = 0, .max = 10, .step = 1, .grow = 1);
+            bool dragging = false;
+
+            if (UI_NUMBER_DRAG(&controls->count, &dragging, .id = "count", .min = 0, .max = 10, .step = 1, .grow = 1))
+            {
+                controls->countDragging = dragging;
+            }
         }
 
         // a section's heading shows and hides what is below it, at a click, which UI_SECTION writes into the bool
@@ -589,6 +603,8 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetBool(retSavedState, "sound", state->sound));
     SHU_ReturnResult(SetNumber(retSavedState, "volume", state->volume));
     SHU_ReturnResult(SetNumber(retSavedState, "kept", state->kept));
+    SHU_ReturnResult(SetBool(retSavedState, "volumeDragging", state->volumeDragging));
+    SHU_ReturnResult(SetBool(retSavedState, "countDragging", state->countDragging));
     SHU_ReturnResult(SetString(retSavedState, "size", SIZES[state->size - 1]));
     SHU_ReturnResult(SetString(retSavedState, "fruit", FRUITS[state->fruit - 1]));
     SHU_ReturnResult(SetString(retSavedState, "item", ITEMS[state->item - 1]));

@@ -144,6 +144,8 @@ local START = {
   dark = true,
   volume = 0.5,
   kept = 0.5,
+  volumeDragging = false,
+  countDragging = false,
   size = 2,
   fruit = 1,
   item = 1,
@@ -377,7 +379,10 @@ function Controls:view(surface)
         { ui.text("Volume"), ui.slider(self.volume,
           -- onChange would get each value of a drag; onSubmit gets the one that its release ends on, which a tool keeps as one change,
           -- and the slider shows the dragged value until then
-          { id = "volume", step = 0.1, grow = 1, onSubmit = function(value)
+          -- onChange's second tells whether a drag gave the value, as a tool shows a dragged value at once
+          { id = "volume", step = 0.1, grow = 1, onChange = function(_, dragging)
+            self.volumeDragging = dragging
+          end, onSubmit = function(value)
             self.volume, self.kept = value, value
           end }) }),
       ui.row({ style = LABELED },
@@ -387,10 +392,12 @@ function Controls:view(surface)
       ui.row({ style = LABELED },
         { ui.text("Item"), ui.dropdown(self.item, ITEMS, { id = "item", onSelect = set("item") }) }),
       -- a number field takes a number from min to max: Return gives what is typed to onSubmit, and Up and Down change it by step;
-      -- onChange would get the number at each edit
+      -- onChange gets the number at each edit, with whether a drag sideways gave it second
       ui.row({ style = LABELED },
         { ui.text("Count"), ui.number(self.count,
-          { id = "count", min = 0, max = 10, step = 1, grow = 1, onSubmit = set("count") }) }),
+          { id = "count", min = 0, max = 10, step = 1, grow = 1, onChange = function(_, dragging)
+            self.countDragging = dragging
+          end, onSubmit = set("count") }) }),
       -- a section's heading shows and hides what is below it, at a click; the panel keeps whether it is open
       -- a colour element is a swatch, which a click opens in a picker; onChange gets the colour a press in the picker ends on
       ui.section("Colour", { id = "colors", open = self.colors, onToggle = set("colors") }, {
@@ -443,6 +450,8 @@ function Controls:saveState()
     sound = self.sound,
     volume = self.volume,
     kept = self.kept,
+    volumeDragging = self.volumeDragging,
+    countDragging = self.countDragging,
     dropped = self.dropped,
     renamed = self.renamed,
     size = SIZES[self.size],
