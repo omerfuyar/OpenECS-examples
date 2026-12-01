@@ -107,6 +107,32 @@ return function(test, number, title)
   test.key("Return")
   test.match(state().fruit, "Banana", "the dropdown's search")
 
+  -- the Find button opens a popup of ui's elements below it: its field has the keys at once, so typing filters the fruits, and Return
+  -- chooses the first; a click on a row chooses its fruit, and both close the popup. A panel in C takes a click or Return at its next draw,
+  -- which opens or closes the popup, so the test waits for a frame
+  test.click(at("find"))
+  test.wait(0.05)
+  local finder = test.popup(1)
+  local find = state().rects.find
+  test.match({ finder.y >= panel.y + find.y + find.height - 1, state().finding }, { true, "" }, "the finder below the Find button")
+  test.text("rr")
+  test.match(state().finding, "rr", "the finder's field takes typing")
+  test.key("Return")
+  test.wait(0.05)
+  test.match({ fruit = state().fruit, finding = state().finding or false, open = (pcall(test.popup, 1)) }, { fruit = "Cherry", finding = false, open = false }, "Return chooses the first fruit found")
+  test.click(at("find"))
+  test.wait(0.05)
+  test.text("a")
+  finder = test.popup(1)
+  local second = state().secondMatch
+  test.click(finder.x + second.x + second.width / 2, finder.y + second.y + second.height / 2)
+  test.wait(0.05)
+  test.match({ state().fruit, (pcall(test.popup, 1)) }, { "Banana", false }, "a click on the second fruit found")
+  test.click(at("find"))
+  test.wait(0.05)
+  test.key("Escape")
+  test.match({ state().fruit, state().finding or false }, { "Banana", false }, "Escape closes the finder")
+
   -- a dropdown of more choices than the window holds shows no more than its room, inside the window, and scrolls: the wheel moves
   -- it three rows on, so its first row is the fourth choice; Down past the last row shown scrolls too
   local box = panel

@@ -1,5 +1,6 @@
 -- A panel whose colour a right-click menu chooses. The menu is a popup: it draws itself and gets its own events. Its row More opens a
--- submenu, a popup opened from the menu's popup, beside it.
+-- submenu, a popup opened from the menu's popup, beside it. The title bar's field Find a colour, or Ctrl+F, opens a finder below the field:
+-- a popup that takes typed text, and shows the colours whose names hold it.
 
 local ecs = require("ecs")
 
@@ -109,12 +110,138 @@ local function openMenu(picker, rows, opener, anchor, closed)
   return menu
 end
 
+-- every colour that the finder finds, by its name
+local COLORS = {}
+
+for _, rows in ipairs({ CHOICES, MORE }) do
+  for _, row in ipairs(rows) do
+    if row[2] then
+      COLORS[#COLORS + 1] = row
+    end
+  end
+end
+
+-- the finder's width, and its rows: the typed text, then the colours found
+local FIND_WIDTH = 220
+
+-- opens the finder below the title bar's field Find a colour, or at the panel's corner when the title bar does not show it: a menu that
+-- takes typed text, which shows the colours whose names hold it; Up and Down choose one, Return or a click takes it, Backspace takes a
+-- character off
+local function openFinder(picker)
+  local query, chosen, finder = "", 1, nil
+  -- where the field is, from the panel's corner, so the finder opens below it
+  local field = picker.panel:findTitleButton("picker.find")
+  local found = {}
+
+  local function find()
+    found = {}
+
+    for _, row in ipairs(COLORS) do
+      if row[1]:lower():find(query:lower(), 1, true) then
+        found[#found + 1] = row
+      end
+    end
+
+    chosen = math.min(chosen, math.max(#found, 1))
+    finder:setSize(FIND_WIDTH, ROW * (#found + 1))
+    finder:redraw()
+  end
+
+  local function take(row)
+    if row then
+      picker.color = row[2]
+      picker.panel:redraw()
+      finder:close()
+    end
+  end
+
+  finder = picker.panel:openPopup({
+    type = "menu",
+    anchor = field and { x = field.x, y = field.y, height = field.height } or { x = 0, y = 0, height = 0 },
+    width = FIND_WIDTH,
+    height = ROW * (#COLORS + 1),
+
+    draw = function(surface)
+      local items = {}
+
+      for i, row in ipairs(found) do
+        items[i] = { label = row[1], chosen = i == chosen }
+      end
+
+      finder:setItems(items)
+      draw.fill(surface, 0, 0, FIND_WIDTH, ROW * (#found + 1), "overlay")
+      draw.text(surface, draw.font("ui"), query .. "|", 8, 5, 15, "text")
+
+      for i, row in ipairs(found) do
+        local y = i * ROW
+
+        if i == chosen then
+          draw.fill(surface, 0, y, FIND_WIDTH, ROW, "selected")
+        end
+
+        draw.fill(surface, 8, y + 8, 12, 12, row[2])
+        draw.text(surface, draw.font("ui"), row[1], 28, y + 5, 15, "text")
+      end
+    end,
+
+    event = function(event)
+      if event.type == "text" then
+        query = query .. event.text
+        find()
+      elseif event.type == "keyDown" and event.key == "Backspace" then
+        -- a character is a byte that does not continue one
+        query = query:gsub("[%z\1-\127\194-\244][\128-\191]*$", "")
+        find()
+      elseif event.type == "keyDown" and (event.key == "Up" or event.key == "Down") and #found > 0 then
+        chosen = (chosen + (event.key == "Up" and -2 or 0)) % #found + 1
+        finder:redraw()
+      elseif event.type == "keyDown" and event.key == "Return" then
+        take(found[chosen])
+      elseif event.type == "pointerUp" then
+        take(found[math.floor(event.y / picker.scale / ROW)])
+      end
+    end,
+
+    closed = function()
+      picker.finder = nil
+    end,
+  })
+
+  if finder then
+    -- the text cursor is at the end of the typed text, where the input method shows its window
+    finder:setTextInput(true, 8 * picker.scale, 0, 1, ROW * picker.scale)
+    find()
+  end
+
+  return finder
+end
+
+-- the pickers, so the finder opens for the one that has the focus, or the first
+local pickers = {}
+
+ecs.service.register({
+  find = {
+    sig = "void()",
+    doc = "Find a colour by its name",
+    fn = function()
+      local focus = ecs.layout.getFocus()
+      local picker = focus and pickers[focus.id] or select(2, next(pickers))
+
+      if picker and not picker.finder then
+        picker.finder = openFinder(picker)
+      end
+    end,
+  },
+})
+
 -- each panel's state is an object of Picker, whose functions are methods
 local Picker = {}
 Picker.__index = Picker
 
 function Picker.create(panel, saved)
-  return setmetatable({ panel = panel, color = saved and saved.color or "#4C566A", scale = 1 }, Picker)
+  local picker = setmetatable({ panel = panel, color = saved and saved.color or "#4C566A", scale = 1 }, Picker)
+  pickers[panel.id] = picker
+  return picker
 end
 
 function Picker:draw(surface)
@@ -154,4 +281,8 @@ ecs.panel.registerType({
   event = Picker.event,
 
   saveState = Picker.saveState,
+
+  destroy = function(picker)
+    pickers[picker.panel.id] = nil
+  end,
 })

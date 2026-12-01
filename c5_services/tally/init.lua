@@ -87,4 +87,13 @@ ecs.service.register({
     doc = "Adds clicks to a named counter, and gives its new value",
     fn = addTo,
   },
+
+  -- a function without parameters that gives a value, which no key runs
+  clicks = {
+    sig = "int()",
+    doc = "Gives the clicks counted",
+    fn = function()
+      return counter.get("clicks")
+    end,
+  },
 })

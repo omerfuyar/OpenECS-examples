@@ -4,7 +4,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 
 - `c1_hello`: a preset and a panel in Lua.
 - `c2_native`: the same panel in C, a native plugin.
-- `c3_ui`: ui's controls, in Lua and in C, on the GPU; `preset_pixels.lua` draws them into pixels.
+- `c3_ui`: ui's controls, and a popup of ui's elements, in Lua and in C, on the GPU; `preset_pixels.lua` draws them into pixels.
 - `c4_settings`: settings, their layers, and the warning for a value of the wrong type.
 - `c5_services`: services, functions that plugins share.
 - `c6_keys`: keys that a plugin binds, and keys after the prefix.
@@ -12,7 +12,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c8_state`: a panel's saved state, which the session keeps.
 - `c9_drag_drop`: drag and drop between panels, and files from a file manager.
 - `c10_text_input`: typed text and input methods.
-- `c11_popups`: popups, a menu and its submenu, in Lua and in C.
+- `c11_popups`: popups, a menu and its submenu, and a finder that a field in the title bar opens and that takes typing, in Lua and in C.
 - `c12_sketch`: a whole tool, `sketch_c` in C and `sketch_lua` in Lua, which do the same things.
 - `c13_workers`: workers, Lua scripts on threads of their own, here four that count primes at once while the panel stays free.
 - `c14_structs`: structs, plain data of a C plugin that Lua uses as cdata of its own type, with fields, methods and operators.
