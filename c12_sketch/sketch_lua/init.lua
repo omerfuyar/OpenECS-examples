@@ -184,11 +184,18 @@ function Canvas:canvasTitle()
   self.panel.title = ("Lua self (%d)"):format(#self.strokes)
 end
 
--- marks a canvas changed: unsaved, retitled and redrawn
+-- shows how many changes the canvas has since its last save in a badge after its title, in the theme's warning colour; none once it is saved
+function Canvas:canvasBadge()
+  self.panel:setBadge(self.changes > 0 and tostring(self.changes) or nil, "warning")
+end
+
+-- marks a canvas changed: unsaved, retitled, badged and redrawn
 function Canvas:canvasChanged()
   self.unsaved = true
+  self.changes += 1
   self.panel.unsaved = true
   self:canvasTitle()
+  self:canvasBadge()
   self.panel:redraw()
 end
 
@@ -251,7 +258,7 @@ ecs.setting.declare({
 })
 
 function Canvas.create(panel, saved, version)
-  local canvas = setmetatable({ panel = panel, strokes = {}, drawing = false, unsaved = false, width = 0, height = 0 }, Canvas)
+  local canvas = setmetatable({ panel = panel, strokes = {}, drawing = false, unsaved = false, changes = 0, width = 0, height = 0 }, Canvas)
 
   -- strokes = { { size = 6, color = 0xFFECEFF4, points = { x, y, ... } }, ... }; older versions are not read
   if version == STATE_VERSION and saved and saved.strokes then
@@ -363,8 +370,10 @@ end
 -- saves a canvas's unsaved work; its strokes are already in its saved state, so saving only counts it
 function Canvas:save()
   self.unsaved = false
+  self.changes = 0
   saves += 1
   self.panel.unsaved = false
+  self:canvasBadge()
   ecs.log.info(self.panel.title .. " is saved.")
   return true
 end

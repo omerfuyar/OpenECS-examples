@@ -38,6 +38,16 @@ ecs.event.subscribe("ecs.settingChanged", function(_, value)
   end
 end)
 
+-- a value of the wrong type, such as a colour that is not a choice, is ignored, and the core says so once, in a warning of the log,
+-- which the core emits as ecs.logged
+local ignored = 0
+
+ecs.event.subscribe("ecs.logged", function(_, line)
+  if line.plugin == "ecs" and line.level == "warn" and line.message:find("Setting 'greeter.", 1, true) then
+    ignored += 1
+  end
+end)
+
 -- each panel's state is an object of Greeter, whose functions are methods
 local Greeter = {}
 Greeter.__index = Greeter
@@ -53,9 +63,9 @@ function Greeter:destroy()
   greetings[self.panel] = nil
 end
 
--- the settings that changed are part of the panel's state, so the test can see them
+-- the settings that changed, and the warnings about values ignored, are part of the panel's state, so the test can see them
 function Greeter:saveState()
-  return { heard = heard }
+  return { heard = heard, ignored = ignored > 0 and ignored or nil }
 end
 
 -- get gives the value in effect

@@ -23,16 +23,16 @@ return {
       tools = part.label == "Tools" and part.rect or tools
     end
     test.click(tools.x + tools.width / 2, tools.y + tools.height / 2)
-    test.match(test.menu(), { { label = "Open the launcher", chosen = true }, { label = "Open the panel list" }, { label = "Open the settings" } },
+    test.match(test.menu(), { { label = "Open Launcher", chosen = true }, { label = "Open Panels" }, { label = "Open Settings" } },
       "the menu Tools")
-    test.choose("Open the settings")
+    test.choose("Open Settings")
     test.match(types(test), { "shapes.square", "settings.window" }, "the settings window opened from the menu Tools")
 
     -- ecs.app.menu opens the title bar's first menu, File, with keys; Right goes to the next menu, Window, then Tools
     test.call("ecs.app.menu")
     test.key("Right")
     test.key("Right")
-    test.choose("Open the panel list")
+    test.choose("Open Panels")
     test.match(types(test), { "shapes.square", "settings.window", "panels.list" }, "the panel list opened from the menu Tools")
   end,
 }

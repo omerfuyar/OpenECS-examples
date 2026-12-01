@@ -58,6 +58,7 @@ typedef struct SketchCanvas
     usz strokeCapacity;
     bool drawing;       // the main button is held, and the last stroke grows
     bool unsaved;       // changed since the last save
+    usz changes;        // changes since the last save, which the canvas's badge shows
     SketchBrush *brush; // a brush from sketch_c.useBrush, or nullptr for the settings' brush
     i32 width;          // size of the last surface, for exporting
     i32 height;
@@ -395,12 +396,29 @@ static void SketchCanvasTitle(SketchCanvas *canvas)
     ECSPanel_SetTitle(canvas->panel, title);
 }
 
-/// @brief Marks a canvas changed: unsaved, retitled and redrawn.
+/// @brief Shows how many changes the canvas has since its last save in a badge after its title, in the theme's warning colour; none once it is saved.
+static void SketchCanvasBadge(SketchCanvas *canvas)
+{
+    char badge[32] = "";
+    ECSColor color = 0;
+    (void)ECSColor_Parse("warning", &color);
+
+    if (canvas->changes > 0)
+    {
+        snprintf(badge, sizeof(badge), "%zu", canvas->changes);
+    }
+
+    ECSPanel_SetBadge(canvas->panel, badge, color);
+}
+
+/// @brief Marks a canvas changed: unsaved, retitled, badged and redrawn.
 static void SketchCanvasChanged(SketchCanvas *canvas)
 {
     canvas->unsaved = true;
+    canvas->changes++;
     ECSPanel_SetUnsaved(canvas->panel, true);
     SketchCanvasTitle(canvas);
+    SketchCanvasBadge(canvas);
     ECSPanel_Redraw(canvas->panel);
 }
 
@@ -763,8 +781,10 @@ static SHUResult SketchCanvasSave(void *data)
 {
     SketchCanvas *state = data;
     state->unsaved = false;
+    state->changes = 0;
     SKETCH.saves++;
     ECSPanel_SetUnsaved(state->panel, false);
+    SketchCanvasBadge(state);
     ECS_LogInfo(SKETCH.plugin, "%s is saved.", ECSPanel_GetTitle(state->panel));
     return SHUResult_Ok;
 }

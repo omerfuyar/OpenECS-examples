@@ -2,27 +2,46 @@
 
 Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, one at a time. Read them in the order. `c` ones first, about core features of OpenECS. Then `s`, about [std plugins](https://github.com/omerfuyar/OpenECS-std) of OpenECS.
 
-!!! either write short for every entry or put 2 ranges like you did with c1 to c12. plus add new plugins that are not in here.
-
-- `c1_hello` to `c12_sketch` teach OpenECS: panels, native plugins, settings, services, keys, events, saved state, drag and drop, typed text, popups, and a whole tool in C and in Lua. `c13_workers` shows workers: Lua scripts that run on threads of their own, here four that count primes at once while the panel stays free. `c14_structs` shows structs: plain data, here a vector of a C plugin, that Lua uses as cdata of its own FFI type, with fields, methods and operators, such as `v.x`, `a - b` and `v:length()`.
-- From `s1_terminal`, each teaches standard plugins of [OpenECS-std](https://github.com/omerfuyar/OpenECS-std): `s1_terminal` textgrid, `s2_media` the loaders image and audio with draw and mixer, `s3_network` net over TCP and UDP, `s4_model` gltf with draw's lines, `s5_files` the files panel, which follows its folder with fs, with Lua's `io`, and fs's recursive watch from a Lua plugin and a C plugin, and `s6_web` web's HTTP and HTTPS requests and WebSocket connections, from a page and an echo server that it serves itself with net. `c3_ui` already shows ui's controls, in Lua and, on its second workspace, in C with ui's macros, on the GPU, as the setting `ui.gpu` is on by default; `preset_pixels.lua` turns it off, and shows them drawn into pixels.
-- `s7_first_party` shows a tool with the first-party plugins that every tool can have: the settings window, the panel list, the plugin list and the launcher, tests the themes, and shows that a manifest that is not valid is left out of the plugin list.
-- `s8_gpu` shows GPU panels, which draw into a texture on the GPU that shows in any window the panel moves to: a plugin in Lua and one in C draw the same picture with the gpu standard plugin, and two more draw gpu's shapes, clips and styled text, as draw has them: rounded rectangles, circles, outlines, a clip inside a clip, a pipeline inside a clip, bold text, and, in Lua, a row of numbers that change each time the pointer moves over the panel, which gpu lays out and lets go.
-- `s9_gpu_model` draws a glTF model on the GPU with shaders of its own: gltf reads its vertices, normals and triangles, which go to the GPU once as buffers, and gpu draws them each frame with a pipeline, cglm's matrices and a depth texture. Its shaders are GLSL, which gpu compiles. Drag to turn it.
-- `s10_cglm` shows the cglm plugin, which gives cglm's vectors, matrices and quaternions to Lua: a cube's edges, turned and seen in perspective, drawn with draw. Its second workspace has the same cube in C, with the same functions. Drag to turn it.
-- `s11_parse` writes a table in each of parse's formats, JSON, TOML, INI, .env and CSV, reads each text back, and shows that it reads back the same.
-- `s12_compress` packs its own file with gzip, zlib, deflate and zstd and unpacks it, then writes a zip archive of its files, lists it and reads a file back.
-- `s13_process` runs sort with an input and waits for its output, then starts the shell beside the tool and takes its output and errors from a timer. Its test also closes a program's input, kills a program, and starts one that is missing.
-- `s14_gamepad` draws every gamepad that is plugged in: its triggers, sticks and buttons, which light up as they are used, from gamepad's events. Space on the panel plugs in a virtual gamepad that the keyboard drives: A, B, X and Y press its buttons, the arrows move its left stick, I, J, K and L its right stick, and Q and E pull its triggers.
-- `s15_hash` hashes a text with each of hash's algorithms, and its own file whole and in parts, which give the same hash.
-- `s16_sqlite` keeps a table of fruits in a database in memory: it creates the table, adds and updates rows with parameters, and shows a query of them. Return adds a row.
-- `s17_notify` sends desktop notifications with buttons, and shows a tray icon with a menu; the panel lists what the user clicks. Return sends one.
-- `s18_regex` filters a log's lines with a typed pattern, reads each line into named parts, and finds, replaces and splits text. Exact text matches what is typed as it is.
-- `s19_markdown` shows a Markdown file as a help panel with ui's elements, and lists its headings from its tree.
-- `s20_syntax` shows a C, a Lua and a JSON file with their syntax highlighted; the selector chooses one.
-- `s21_video` plays a two-second video with its sound: Space plays and pauses, and Left and Right go back and forward.
-- `s22_viewer` shows an image, a sound and a text in the viewer, one after another, from the tool's menu; `preset_pixels.lua` shows them drawn into pixels.
-- `s23_console` adds a program's output to the console; a click on a line that names a file opens it with the command of `console.editor`.
+- `c1_hello`: a preset and a panel in Lua.
+- `c2_native`: the same panel in C, a native plugin.
+- `c3_ui`: ui's controls, in Lua and in C, on the GPU; `preset_pixels.lua` draws them into pixels.
+- `c4_settings`: settings, their layers, and the warning for a value of the wrong type.
+- `c5_services`: services, functions that plugins share.
+- `c6_keys`: keys that a plugin binds, and keys after the prefix.
+- `c7_events`: events, from Lua and from C.
+- `c8_state`: a panel's saved state, which the session keeps.
+- `c9_drag_drop`: drag and drop between panels, and files from a file manager.
+- `c10_text_input`: typed text and input methods.
+- `c11_popups`: popups, a menu and its submenu, in Lua and in C.
+- `c12_sketch`: a whole tool, `sketch_c` in C and `sketch_lua` in Lua, which do the same things.
+- `c13_workers`: workers, Lua scripts on threads of their own, here four that count primes at once while the panel stays free.
+- `c14_structs`: structs, plain data of a C plugin that Lua uses as cdata of its own type, with fields, methods and operators.
+- `s1_terminal`: textgrid.
+- `s2_media`: the loaders image and audio, with draw and mixer.
+- `s3_network`: net, over TCP and UDP.
+- `s4_model`: gltf, with draw's lines.
+- `s5_files`: the files panel, Lua's `io`, and fs's recursive watch from Lua and from C.
+- `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.
+- `s7_first_party`: the first-party plugins: the settings window, the panel list, the plugin list and the launcher, and the themes.
+- `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips and styled text.
+- `s9_gpu_model`: a glTF model on the GPU with its own shaders. Drag to turn it.
+- `s10_cglm`: cglm's vectors, matrices and quaternions, in Lua and in C. Drag to turn the cube.
+- `s11_parse`: parse's JSON, TOML, INI, .env and CSV, written and read back.
+- `s12_compress`: gzip, zlib, deflate, zstd and zip archives.
+- `s13_process`: running programs, with their input, output and errors.
+- `s14_gamepad`: gamepads, and a virtual one that the keyboard drives.
+- `s15_hash`: hash's algorithms, on a text and on a file in parts.
+- `s16_sqlite`: a database in memory with sqlite.
+- `s17_notify`: desktop notifications with buttons, and a tray icon with a menu.
+- `s18_regex`: patterns that filter, read, find, replace and split text.
+- `s19_markdown`: a Markdown file as a help panel, and its headings.
+- `s20_syntax`: C, Lua and JSON with their syntax highlighted.
+- `s21_video`: a video with its sound.
+- `s22_viewer`: an image, a sound and a text in the viewer.
+- `s23_console`: the console, with a program's output and a command that opens files.
+- `s24_profiler`: the profiler, which measures each plugin, panel and step of the frames.
+- `s25_keys`: the key list, which changes, removes and adds keys.
+- `s26_history`: history's undo and redo, and the History panel.
 
 Each example holds a preset, `preset.lua`, its plugins and its tests. The examples are the tests of OpenECS and its standard plugins too: each test checks what its example shows. OpenECS ships the examples in `examples/`, next to the program. Run one with `--fresh`, so it starts from its preset directly:
 
