@@ -64,12 +64,12 @@ typedef struct Controls
     bool sound;
     bool dark;
     f64 volume;
-    f64 kept;  // the volume that the slider's drag ended on
+    f64 kept;            // the volume that the slider's drag ended on
     bool volumeDragging; // whether a drag gave the volume's last change
     bool countDragging;  // whether a drag sideways gave the count's last change
-    i32 size;  // the chosen size's number in SIZES, from 1
-    i32 fruit; // the chosen fruit's number in FRUITS, from 1
-    i32 item;  // the chosen item's number in ITEMS, from 1
+    i32 size;            // the chosen size's number in SIZES, from 1
+    i32 fruit;           // the chosen fruit's number in FRUITS, from 1
+    i32 item;            // the chosen item's number in ITEMS, from 1
     f64 count;
     i32 tab;      // the chosen tab's number in TABS, from 1
     i32 tool;     // the chosen tool's number in TOOLS, from 1
