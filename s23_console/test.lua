@@ -101,8 +101,10 @@ return {
     test.match(test.panel(logId).state.show, "error", "Error is chosen")
     test.match(test.setting("console.show"), "Info", "a console's Show does not change the setting")
     assert(test.panel(logId).state.shown < all, "Error hides the info's entry, at once")
+    test.match(test.panel(logId).state.sources.program, 2, "a source's checkbox counts the entries of the level shown: the error, twice")
     show(3)
     test.match(test.panel(logId).state, { show = "info", shown = all }, "and Info shows every entry again")
+    test.match(test.panel(logId).state.sources.program, 3, "and the source counts the info too")
 
     -- the search, at the bar's start, shows only the entries that hold its text
     test.click(log.x + 100, log.y + 16)
