@@ -89,7 +89,8 @@ return {
     -- the Show dropdown shows the entries from a level up, at once, which the panel's state keeps: Error hides the info's entry,
     -- and Info shows it again; the setting console.show stays as the preset set it
     local function show(choice)
-      test.click(log.x + log.width - 160, log.y + 16)
+      local dropdown = test.panel(logId).state.rects.show
+      test.click(log.x + dropdown.x + dropdown.width / 2, log.y + dropdown.y + dropdown.height / 2)
       local levels = test.popup(1)
       assert(levels, "the Show dropdown opens its levels")
       test.click(levels.x + 20, levels.y + levels.height * (choice * 2 - 1) / 8)
