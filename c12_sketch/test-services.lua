@@ -49,6 +49,12 @@ return {
       test.match(before >= 2, true, plugin .. ": the canvas beside is open")
       test.match(test.call(plugin .. ".closeOthers", panel), before - 1, plugin .. ": closeOthers counts what it closed")
       test.match(canvases(plugin .. ".canvas"), 1, plugin .. ": only the canvas itself is left")
+
+      -- showCanvas finds an open canvas by its type, with ecs.layout.findByType, and focuses it rather than opening another: with a
+      -- second canvas opened beside, which has the focus, it focuses the first, which comes first in the layout
+      test.call(plugin .. ".openBeside", panel)
+      test.call(plugin .. ".showCanvas")
+      test.match({ test.session().workspaces[workspace].focus, canvases(plugin .. ".canvas") }, { id, 2 }, plugin .. ": showCanvas focuses an open canvas")
     end
   end,
 }

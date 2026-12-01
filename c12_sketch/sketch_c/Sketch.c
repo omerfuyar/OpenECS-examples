@@ -1146,6 +1146,21 @@ static void SketchOpenBeside(ECSPanel panel)
     }
 }
 
+/// @brief Focuses an open canvas, one in the current workspace first, or opens one, as a menu entry that shows a panel does.
+static void SketchShowCanvas(void)
+{
+    ECSPanel shown = ECSLayout_FindByType(SKETCH_NAME("canvas"));
+
+    if (shown != nullptr)
+    {
+        ECSLayout_Focus(shown);
+    }
+    else if (ECSLayout_Open(SKETCH.plugin, &shown, SKETCH_NAME("canvas"), nullptr, nullptr, ECSZone_Default))
+    {
+        ECS_LogWarn(SKETCH.plugin, "Cannot open a canvas.");
+    }
+}
+
 /// @brief Moves every other canvas into the group of a panel, and focuses the panel.
 static void SketchGather(ECSPanel panel)
 {
@@ -1517,6 +1532,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         {"paste", (ECSFunction)SketchPaste, "void(handle<ecs.panel>)", "Paste strokes"},
         {"open", (ECSFunction)SketchOpen, "void(string)", "Open a canvas with the strokes of a file"},
         {"openBeside", (ECSFunction)SketchOpenBeside, "void(handle<ecs.panel>)", "Open a canvas beside this one"},
+        {"showCanvas", (ECSFunction)SketchShowCanvas, "void()", "Focus an open canvas, or open one"},
         {"gather", (ECSFunction)SketchGather, "void(handle<ecs.panel>)", "Gather every canvas into this group"},
         {"closeOthers", (ECSFunction)SketchCloseOthers, "int(handle<ecs.panel>)", "Close the other canvases"},
         {"nextWorkspace", (ECSFunction)SketchNextWorkspace, "void()", "Switch to the next workspace"},
