@@ -242,9 +242,14 @@ return function(test, number, title)
   test.click(at("tree:lib"))
   test.match(state().node, "lib", "the chosen node")
 
-  -- Left and Right go through the parts of the chosen node's row, its arrow and its marks, and Space presses the part: Right reaches lib's
-  -- arrow and Space opens the node; the ring keeps its place in the row as Up and Down choose other nodes
+  -- every tree's rule (OpenECS-std DESIGN 5): with the ring on the chosen node itself, Right opens it when it is closed, and on an open
+  -- node goes on to the parts of its row, its arrow and its marks, where Space presses the part; the ring keeps its place in the row as Up
+  -- and Down choose other nodes
   test.key("Right")
+  test.match(state().open, { src = true, lib = true }, "Right opens the chosen node")
+  test.key("Right")
+  test.key("Space")
+  test.match(state().open, { src = true }, "the node closed with Space on its arrow")
   test.key("Space")
   test.match(state().open, { src = true, lib = true }, "the node opened with Space on its arrow")
   -- lib holds a hundred files, so the tree builds only the rows in view and near it: End brings the last into view, and builds it then
@@ -254,13 +259,16 @@ return function(test, number, title)
   test.key("Home")
   test.key("Down")
   test.match(state().node, "util", "the first child")
+  -- back on lib, the ring is on its arrow: Left goes to the node itself, and Left there closes it
   test.key("Up")
-  test.key("Space")
-  test.match(state().open, { src = true }, "the node closed with Space on its arrow")
+  test.key("Left")
+  test.key("Left")
+  test.match(state().open, { src = true }, "Left closes the chosen node")
   test.key("Down")
   test.match(state().node, "readme", "the node below the closed one")
 
-  -- README.md has no arrow, so its first part is its mark, which Space turns on; Left goes back to the node itself, where Space does nothing
+  -- README.md has no arrow, so Right goes to its mark, which Space turns on; Left goes back to the node itself, where Space does nothing
+  test.key("Right")
   test.key("Space")
   test.match(state().starred, true, "Space on the mark")
   test.key("Left")
@@ -269,6 +277,20 @@ return function(test, number, title)
   test.key("Right")
   test.key("Space")
   test.match(state().starred, false, "Space on the mark again")
+
+  -- Return opens the chosen node, as a double click does: a second click on it within 0.4 seconds; two clicks further apart do not, and
+  -- a quick second click on a node's arrow toggles it twice and opens nothing
+  test.key("Return")
+  test.match(state().opened, "readme", "Return opens the chosen node")
+  test.click(at("tree:main"))
+  test.wait(0.6)
+  test.click(at("tree:main"))
+  test.match(state().opened, "readme", "two clicks apart open nothing")
+  test.click(at("tree:main"))
+  test.match(state().opened, "main", "a double click opens the node")
+  test.click(panel.x + state().rects["tree:src"].x + 14, srcY)
+  test.click(panel.x + state().rects["tree:src"].x + 14, srcY)
+  test.match({ state().opened, state().open.src }, { "main", true }, "a double click on an arrow opens nothing")
 
   -- README.md's mark, at the end of its row, turns on and off with a click, and keeps the chosen node
   test.click(at("tree:main"))

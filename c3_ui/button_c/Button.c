@@ -74,8 +74,9 @@ typedef struct Controls
     i32 selected; // the list's chosen item, from 1
     char name[64];
     char file[256];
-    const char *node; // the tree's chosen node's id
-    bool srcOpen;     // the tree's open nodes
+    const char *node;   // the tree's chosen node's id
+    const char *opened; // the tree's node last opened, with a double click or Return
+    bool srcOpen;       // the tree's open nodes
     bool libOpen;
     bool starred;     // whether README.md's mark is on
     bool locked;      // whether README.md's padlock is locked
@@ -337,8 +338,16 @@ static void DescribeTree(Controls *controls)
 
         // C functions in the props give what ui asks at once, such as where a dragged node may land, and get what the user did, with the props'
         // user, the panel's state
-        UI_TREE(&controls->node, nodes, .id = "tree", .height = 110, .grow = UI_FIXED, .border = "frame", .user = controls, .onDrag = TreeDrag,
-                .onDragOver = TreeDragOver, .onDrop = TreeDrop, .onMenu = TreeMenu);
+        UI_TREE(&controls->node, nodes, .id = "tree", .height = 110, .grow = UI_FIXED, .border = "frame", .user = controls, .onOpen = true,
+                .onDrag = TreeDrag, .onDragOver = TreeDragOver, .onDrop = TreeDrop, .onMenu = TreeMenu);
+
+        // a double click on a node, or Return, opens it (OpenECS-std DESIGN 5)
+        const char *opened = UI_OPENED_NODE("tree", nodes);
+
+        if (opened != nullptr)
+        {
+            controls->opened = opened;
+        }
 
         // a row with wrap = true puts the children that do not fit the rest of a line on the next line, as a toolbar does in a narrow panel;
         // this one is in a narrow column, so its buttons take two lines
@@ -595,6 +604,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetString(retSavedState, "tint", state->tint));
     SHU_ReturnResult(SetBool(retSavedState, "colors", state->colors));
     SHU_ReturnResult(SetString(retSavedState, "node", state->node));
+    SHU_ReturnResult(SetString(retSavedState, "opened", state->opened));
     SHU_ReturnResult(SetBool(retSavedState, "starred", state->starred));
     SHU_ReturnResult(SetBool(retSavedState, "locked", state->locked));
     SHU_ReturnResult(SetString(retSavedState, "sort", state->sort));

@@ -322,6 +322,10 @@ function Controls:view(surface)
           onToggle = function(id, open)
             self.open[id] = open or nil
           end,
+          -- a double click on a node, or Return, opens it (OpenECS-std DESIGN 5)
+          onOpen = function(id)
+            self.opened = id
+          end,
           -- a click on a mark gives its node, the mark and its new self, and does not choose the node
           onMark = function(_, mark, on)
             if mark == "lock" then
@@ -456,6 +460,7 @@ function Controls:saveState()
     node = self.node,
     nodes = self.nodes,
     menuNode = self.menuNode,
+    opened = self.opened,
     starred = self.starred == true,
     locked = self.locked == true,
     open = self.open,
