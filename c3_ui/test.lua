@@ -9,6 +9,20 @@ return {
     test.match(test.session().workspaces[1].windows[1].panels[1].state.surface, "gpu", "the panel draws on the GPU")
     checks(test, 1, "Controls")
 
+    -- an icon that ui does not know is a misuse, in an icon element and in a span, and so is a dropdown's choice that is not a text: the
+    -- call fails with what the check says
+    local function problem(...)
+      local called, said = pcall(test.call, ...)
+      return not called and tostring(said) or "no misuse"
+    end
+
+    test.match({
+      problem("ui.icon", "spin"):find("'spin' is not an icon: eye,", 1, true) ~= nil,
+      problem("ui.text", { { icon = "spin" } }):find("'spin' is not an icon", 1, true) ~= nil,
+      problem("ui.dropdown", 1, { { { icon = "move" } } }):find("A dropdown's choices are texts.", 1, true) ~= nil,
+    }, { true, true, true }, "the misuses of icons and of a dropdown's choices")
+    test.match(#test.misuses(), 3, "the misuses, each once")
+
     -- the note beside a label breaks at nearly the column's width, so it takes about as many lines as the note alone, not twice as many
     local rects = test.session().workspaces[1].windows[1].panels[1].state.rects
     test.match(rects.beside.height < rects.note.height * 1.5, true, "wrapped text in a growing column of a row")

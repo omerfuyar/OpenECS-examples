@@ -21,6 +21,11 @@ static const char *const FRUITS[] = {"Apple", "Banana", "Cherry", nullptr};
 static const char *const ITEMS[] = {"Item 1", "Item 2", "Item 3", "Item 4", "Item 5", "Item 6", "Item 7", "Item 8", "Item 9", "Item 10", "Item 11", "Item 12", "Item 13", "Item 14", "Item 15", "Item 16", "Item 17", "Item 18", "Item 19", "Item 20", "Item 21", "Item 22", "Item 23", "Item 24", "Item 25", "Item 26", "Item 27", "Item 28", "Item 29", "Item 30", "Item 31", "Item 32", "Item 33", "Item 34", "Item 35", "Item 36", "Item 37", "Item 38", "Item 39", "Item 40", nullptr};
 static const char *const SIZES[] = {"S", "M", "L", nullptr};
 static const char *const TABS[] = {"Options", "About", "Table", nullptr};
+// the tools of a scene's editor, which a selector of icons chooses between, as its bar does
+static const char *const TOOLS[] = {"Move", "Turn", "Scale", nullptr};
+// the icons for a tool's bar: a tool's mark, and a player's buttons
+static const char *const BAR_ICONS[] = {"move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop"};
+static const char *const BAR_ICON_IDS[] = {"icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop"};
 #define ITEM_COUNT 40
 static const char *const TAGS[] = {"Lua", "C", "SDL", "Clay", "libffi", "stb"};
 static const char *const TAG_IDS[] = {"tag:1", "tag:2", "tag:3", "tag:4", "tag:5", "tag:6"};
@@ -41,7 +46,7 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
 static const char *const IDS[] = {"button", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src",
-                                  "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
+                                  "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "colors:heading", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
@@ -65,6 +70,7 @@ typedef struct Controls
     i32 item;  // the chosen item's number in ITEMS, from 1
     f64 count;
     i32 tab;      // the chosen tab's number in TABS, from 1
+    i32 tool;     // the chosen tool's number in TOOLS, from 1
     i32 selected; // the list's chosen item, from 1
     char name[64];
     char file[256];
@@ -101,7 +107,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .tab = 1, .count = 3, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .tab = 1, .tool = 1, .count = 3, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
     *retState = state;
 
     // the panel takes the tree's nodes that are dragged onto it, as data of the core's drag and drop
@@ -312,6 +318,21 @@ static void DescribeTree(Controls *controls)
             {
                 controls->locked = !controls->locked;
             }
+        }
+
+        // the icons of a tool's bar, and a selector of tools by their icons: .labels gives each choice a label of spans in place of its text,
+        // so an icon alone makes a choice as narrow as the icon with padding beside it; .tooltips and .choiceKeys, one for each choice, name
+        // each in the tooltip over it, and a choice whose text is nullptr shows .tooltip
+        UI_ROW(.gap = 8)
+        {
+            for (usz i = 0; i < COUNT(BAR_ICONS); i++)
+            {
+                UI_ICON(BAR_ICONS[i], .id = BAR_ICON_IDS[i], .color = "#E5C07B");
+            }
+
+            UI_SELECTOR(&controls->tool, TOOLS, .id = "tool", .tooltip = "The tool", .tooltips = (const char *const[]){"Move", "Turn", nullptr},
+                        .choiceKeys = (const char *const[]){"W", "E", "R"},
+                        .labels = (const UiSpan *const[]){UI_LABEL({.icon = "move"}), UI_LABEL({.icon = "turn"}), UI_LABEL({.icon = "scale"})});
         }
 
         // C functions in the props give what ui asks at once, such as where a dragged node may land, and get what the user did, with the props'
@@ -564,7 +585,9 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetString(retSavedState, "item", ITEMS[state->item - 1]));
     SHU_ReturnResult(SetNumber(retSavedState, "count", state->count));
     SHU_ReturnResult(SetString(retSavedState, "tab", TABS[state->tab - 1]));
+    SHU_ReturnResult(SetString(retSavedState, "tool", TOOLS[state->tool - 1]));
     SHU_ReturnResult(SetString(retSavedState, "tip", ECSValue_GetString(UI_PLUGIN.functions.tooltip(state->panel), nullptr)));
+    SHU_ReturnResult(SetString(retSavedState, "tipText", ECSValue_GetString(UI_PLUGIN.functions.tooltipText(state->panel), nullptr)));
     SHU_ReturnResult(SetNumber(retSavedState, "selected", state->selected));
     SHU_ReturnResult(SetString(retSavedState, "name", state->name));
     SHU_ReturnResult(SetString(retSavedState, "file", state->file));

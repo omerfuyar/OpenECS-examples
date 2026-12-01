@@ -284,10 +284,48 @@ return function(test, number, title)
   test.click(at("tree:readme:lock"))
   test.match(state().locked, false, "and another opens it")
   -- each icon is a square a line of text high
-  for _, name in ipairs({ "eye", "eyeClosed", "lock", "lockOpen" }) do
+  local barIcons = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop" }
+  local icons = { "eye", "eyeClosed", "lock", "lockOpen" }
+
+  for _, name in ipairs(barIcons) do
+    icons[#icons + 1] = name
+  end
+
+  for _, name in ipairs(icons) do
     local icon = state().rects["icon:" .. name]
     test.match(icon ~= nil and math.abs(icon.width - icon.height) <= 1 and icon.height > 8, true, "the icon " .. name)
   end
+
+  -- each icon of a tool's bar draws in its colour inside its square: a point of a grid over the square shows it, and the corner, where no
+  -- icon draws, shows the panel
+  for _, name in ipairs(barIcons) do
+    local found = false
+
+    for down = 1, 5 do
+      for across = 1, 5 do
+        found = found or test.pixel(at("icon:" .. name, across / 6, down / 6)) == "#E5C07B"
+      end
+    end
+
+    test.match({ found, test.pixel(at("icon:" .. name, 0.02, 0.02)) }, { true, "#303030" }, "the icon " .. name .. " in its colour")
+  end
+
+  -- a selector of icons: each choice is as wide as its icon with padding of 8 on both sides, and a click chooses it
+  local tool, side = state().rects.tool, state().rects["icon:move"].height
+  test.match(tool ~= nil and math.abs(tool.width - 3 * (side + 16 * test.setting("ecs.scale"))) <= 1, true, "a choice of an icon alone is as narrow as the icon")
+  test.click(at("tool", 5 / 6))
+  test.match(state().tool, "Scale", "a click on the third icon")
+  test.click(at("tool", 1 / 6))
+  test.match(state().tool, "Move", "a click on the first icon")
+
+  -- the tooltip over each choice shows its own text and keys; the third has no text of its own, so it shows the selector's
+  for i, shown in ipairs({ "Move\nW", "Turn\nE", "The tool\nR" }) do
+    test.move(at("tool", (2 * i - 1) / 6))
+    test.wait(0.8)
+    test.match({ state().tip, state().tipText }, { "tool", shown }, "the tooltip over choice " .. i)
+  end
+
+  test.move(panel.x + 5, panel.y + 5)
   -- a button's label of an icon and words is wider than the words by the icon, and its click locks the file, as the mark's does
   local button = state().rects.lockButton
   test.match(button ~= nil and button.width > button.height * 2, true, "a label of an icon and words")

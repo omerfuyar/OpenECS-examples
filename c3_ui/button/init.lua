@@ -20,6 +20,11 @@ for i = 1, 40 do
 end
 local SIZES = { "S", "M", "L" }
 local TABS = { "Options", "About", "Table" }
+-- the tools of a scene's editor, which a selector of icons chooses between, as its bar does
+local TOOLS = { "Move", "Turn", "Scale" }
+-- the icons for a tool's bar: a tool's mark, and a player's buttons
+local BAR_ICONS = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop" }
+local ICON_COLOR = "#E5C07B"
 const ITEM_COUNT = 40
 local TAGS = { "Lua", "C", "SDL", "Clay", "libffi", "stb" }
 
@@ -96,7 +101,8 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
 
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
 local IDS = { "button", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
-  "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton",
+  "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
+  "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
   "tint", "colors:heading", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
 
@@ -143,6 +149,7 @@ local START = {
   item = 1,
   count = 3,
   tab = 1,
+  tool = 1,
   selected = 1,
   name = "",
   file = "",
@@ -191,11 +198,20 @@ function Controls:view(surface)
     end
   end
 
-  local items, tags = {}, {}
+  local items, tags, barIcons = {}, {}, {}
 
   for i, text in ipairs(TAGS) do
     tags[i] = ui.button(text, { id = "tag:" .. i })
   end
+
+  for i, name in ipairs(BAR_ICONS) do
+    barIcons[i] = ui.icon(name, { id = "icon:" .. name, color = ICON_COLOR })
+  end
+
+  -- a selector's choices are labels, as a button's: an icon alone makes a choice as narrow as the icon with padding beside it; tooltips
+  -- and keys, one for each choice, name each in the tooltip over it, and a choice without a text of its own shows tooltip
+  barIcons[#barIcons + 1] = ui.selector(self.tool, { { ui.icon("move") }, { ui.icon("turn") }, { ui.icon("scale") } },
+    { id = "tool", tooltip = "The tool", tooltips = { "Move", "Turn" }, keys = { "W", "E", "R" }, onSelect = set("tool") })
 
   -- a long list builds only the items in view and near it, which ui.range gives; the list gets count, its number of items, and first
   local first, last = ui.range(self.panel, "list", ITEM_COUNT)
@@ -267,6 +283,8 @@ function Controls:view(surface)
         ui.button({ ui.icon(self.locked and "lock" or "lockOpen"), self.locked and " Unlock" or " Lock" },
           { id = "lockButton", onClick = function() self.locked = not self.locked end }),
       }),
+      -- the icons of a tool's bar, and a selector of tools by their icons
+      ui.row({ gap = 8 }, barIcons),
       -- a tree is given every node, and builds only the rows in view and near it
       ui.tree(self:nodesOf(),
         {
@@ -428,7 +446,9 @@ function Controls:saveState()
     item = ITEMS[self.item],
     count = self.count,
     tab = TABS[self.tab],
+    tool = TOOLS[self.tool],
     tip = ui.tooltip(self.panel),
+    tipText = ui.tooltipText(self.panel),
     inspected = ui.inspected(self.panel),
     selected = self.selected,
     name = self.name,
