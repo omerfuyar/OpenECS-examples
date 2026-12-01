@@ -210,7 +210,7 @@ function Controls:view(surface)
       { label = "Add a click", onClick = function() self.clicks = self.clicks + 1 end },
       { line = true },
       { label = "Reset the clicks", enabled = self.clicks > 0, onClick = function() self.clicks = 0 end },
-      -- an entry with entries is a submenu, which opens in place of the menu, below a row that goes back
+      -- an entry with entries is a submenu, which opens beside the menu, and the menu stays open
       { label = "More", entries = {
         { label = "Add ten clicks", onClick = function() self.clicks = self.clicks + 10 end },
       } },

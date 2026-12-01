@@ -1,5 +1,7 @@
 -- a right click opens the menu at the pointer, and a click on a row chooses its colour and closes the menu; near the window's edge
--- the menu keeps inside it
+-- the menu keeps inside it; then submenu.lua checks the submenu of the row More, which popup:openPopup opens
+local submenu = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "submenu.lua")
+
 return {
   preset = "preset.lua",
   run = function(test)
@@ -17,5 +19,7 @@ return {
     -- the panel fills the window but for a margin as wide on each side
     test.match(menu.x + menu.width <= panel.width + 2 * panel.x, true, "the menu keeps inside the window")
     test.key("Escape")
+
+    submenu(test)
   end,
 }

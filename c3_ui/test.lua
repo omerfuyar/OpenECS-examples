@@ -72,10 +72,9 @@ return {
     test.match(test.menu()[2].chosen, true, "Down goes past the line to Reset")
     test.key("Return")
     test.match(state().clicks, 0, "Return runs Reset")
-    -- More opens its entries in place, below the way back: Right opens it, Left goes back to More, Return opens it again, and Return
-    -- runs its first entry
+    -- More opens its entries beside the menu, which stays open: Right opens it, Left closes it, Return opens it again, and Return runs its
+    -- first entry
     test.click(corner.x + corner.width - 20, corner.y + corner.height - 20, 3)
-    local whole = test.popup(1).height
     -- test.choose fails on an entry that is not enabled, as Reset is with no clicks, and on a label that no entry has
     local chose, problem = pcall(test.choose, "Reset the clicks")
     test.match({ chose, problem:find('the entry "Reset the clicks" is not enabled', 1, true) ~= nil }, { false, true }, problem)
@@ -83,10 +82,20 @@ return {
     test.match({ chose, problem:find('the menu has no entry "Nothing"', 1, true) ~= nil }, { false, true }, problem)
     test.key("Up")
     test.key("Right")
-    local more = test.popup(1).height
-    test.match(test.menu(), { { label = "More" }, { label = "Add ten clicks", chosen = true } }, "the submenu below its way back")
+    local whole, more = test.popup(1), test.popup(2)
+    test.match(test.menu(), { { label = "Add ten clicks", chosen = true } }, "the submenu takes the keys")
+    test.match(more.x + more.width, whole.x, "the submenu beside the menu, on its left as the menu is at the window's right edge")
     test.key("Left")
-    test.match({ more < whole, test.popup(1).height }, { true, whole }, "the submenu in place, and back")
+    test.match({ pcall(test.popup, 2), test.menu()[3] }, { false, { label = "More", chosen = true } }, "Left closes the submenu alone")
+    -- pointing at More opens it too, with nothing chosen, and pointing at another entry closes it
+    test.move(whole.x + 10, whole.y + 6)
+    test.move(whole.x + 10, whole.y + whole.height - 6)
+    test.match(test.menu(), { { label = "Add ten clicks", chosen = false } }, "pointing opens the submenu")
+    test.move(whole.x + 10, whole.y + 6)
+    test.match(pcall(test.popup, 2), false, "pointing at another entry closes it")
+    test.move(whole.x + 10, whole.y + whole.height - 6)
+    test.key("Escape")
+    test.match({ pcall(test.popup, 2), #test.menu() }, { false, 3 }, "Escape closes the submenu alone")
     test.key("Return")
     test.key("Return")
     test.match(state().clicks, 10, "the submenu's entry")
