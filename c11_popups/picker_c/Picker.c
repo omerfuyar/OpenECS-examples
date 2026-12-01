@@ -1,14 +1,19 @@
 // The picker of picker in C: a right-click menu chooses the panel's colour, and its row More opens a submenu beside it, a popup opened
-// from the menu's popup with ECSPopup_OpenFrom.
+// from the menu's popup with ECSPopup_OpenFrom. The title bar's field Find a colour, or Ctrl+F, opens a finder below the field, which
+// ECSPanel_FindTitleButton finds: a popup that takes typed text, with ECSPopup_SetTextInput, and shows the colours whose names hold it.
 
 #include "OpenECS.h"
 
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define PICKER_ROW 28.0f    // a row's height, in layout units
 #define PICKER_WIDTH 160.0f // a menu's width, in layout units
 #define PICKER_COUNT(array) (sizeof(array) / sizeof((array)[0]))
+#define PICKER_FIND_WIDTH 220.0f // the finder's width, in layout units
+#define PICKER_QUERY_SIZE 64     // the most bytes of typed text the finder keeps, with its end
+#define PICKER_MAX 8             // the most pickers the finder knows of
 
 /// @brief A row of a menu: a colour, or none for the row that opens the submenu.
 typedef struct PickerRow
@@ -21,6 +26,17 @@ static const PickerRow PICKER_CHOICES[] = {{"Red", 0xFFBF616A}, {"Green", 0xFFA3
 static const PickerRow PICKER_MORE[] = {{"Orange", 0xFFD08770}, {"Purple", 0xFFB48EAD}};
 
 typedef struct Picker Picker;
+
+/// @brief The open finder: its popup, the typed text, the colours whose names hold it and the chosen one. Its Closed function frees it.
+typedef struct PickerFinder
+{
+    Picker *picker;
+    ECSPopup popup;
+    char query[PICKER_QUERY_SIZE];
+    const PickerRow *found[PICKER_COUNT(PICKER_CHOICES) + PICKER_COUNT(PICKER_MORE)];
+    usz count;
+    i32 chosen; // from 0
+} PickerFinder;
 
 /// @brief An open menu: its popup, its rows and the row under the pointer. Its Closed function frees it.
 typedef struct PickerMenu
@@ -38,9 +54,12 @@ struct Picker
     ECSPanel panel;
     ECSColor color;
     f32 scale;
-    PickerMenu *menu; // the open menu, or nullptr
-    PickerMenu *more; // its open submenu, or nullptr
+    PickerMenu *menu;     // the open menu, or nullptr
+    PickerMenu *more;     // its open submenu, or nullptr
+    PickerFinder *finder; // the open finder, or nullptr
 };
+
+static Picker *PICKERS[PICKER_MAX]; // the open pickers, so the finder opens for the focused one, or the first
 
 static void PickerMenuDraw(void *data, ECSSurface *surface)
 {
@@ -212,6 +231,188 @@ static void PickerMenuEvent(void *data, const ECSPanelEvent *event)
     }
 }
 
+/// @brief Whether a colour's name holds the typed text, whatever their case.
+static bool PickerHolds(const char *name, const char *query)
+{
+    for (usz start = 0; name[start] != '\0' || query[0] == '\0'; start++)
+    {
+        usz i = 0;
+
+        while (query[i] != '\0' && name[start + i] != '\0' && tolower((unsigned char)name[start + i]) == tolower((unsigned char)query[i]))
+        {
+            i++;
+        }
+
+        if (query[i] == '\0')
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/// @brief Finds the colours whose names hold the typed text, and sizes the finder to show them below the text's row.
+static void PickerFindColors(PickerFinder *finder)
+{
+    const PickerRow *const lists[] = {PICKER_CHOICES, PICKER_MORE};
+    const usz counts[] = {PICKER_COUNT(PICKER_CHOICES), PICKER_COUNT(PICKER_MORE)};
+    finder->count = 0;
+
+    for (usz list = 0; list < 2; list++)
+    {
+        for (usz i = 0; i < counts[list]; i++)
+        {
+            if (lists[list][i].color != 0 && PickerHolds(lists[list][i].label, finder->query))
+            {
+                finder->found[finder->count++] = &lists[list][i];
+            }
+        }
+    }
+
+    finder->chosen = finder->chosen < (i32)finder->count ? finder->chosen : (i32)finder->count - 1;
+    finder->chosen = finder->chosen < 0 ? 0 : finder->chosen;
+    ECSPopup_SetSize(finder->popup, PICKER_FIND_WIDTH, PICKER_ROW * (f32)(finder->count + 1));
+}
+
+static void PickerFinderDraw(void *data, ECSSurface *surface)
+{
+    PickerFinder *finder = data;
+    i32 row = (i32)(PICKER_ROW * surface->scale);
+    ECSPopupItem items[PICKER_COUNT(finder->found)] = {0};
+    ECSSurface_Fill(surface, 0, 0, surface->width, surface->height, 0xFF3B4252);
+
+    // the first row is the typed text's, which this example does not draw; the colours found follow
+    for (usz i = 0; i < finder->count; i++)
+    {
+        items[i] = (ECSPopupItem){.label = finder->found[i]->label, .enabled = true, .chosen = (i32)i == finder->chosen};
+        ECSSurface_Fill(surface, 0, (i32)(i + 1) * row, surface->width, row, (i32)i == finder->chosen ? 0xFF4C566A : 0xFF3B4252);
+        ECSSurface_Fill(surface, row / 3, (i32)(i + 1) * row + row / 3, row / 3, row / 3, finder->found[i]->color);
+    }
+
+    if (ECSPopup_SetItems(finder->popup, items, finder->count) != SHUResult_Ok)
+    {
+        return;
+    }
+}
+
+static void PickerFinderClosed(void *data)
+{
+    PickerFinder *finder = data;
+    finder->picker->finder = nullptr;
+    free(finder);
+}
+
+/// @brief Takes a colour found, and closes the finder.
+static void PickerTake(PickerFinder *finder, i32 index)
+{
+    if (index >= 0 && (usz)index < finder->count)
+    {
+        finder->picker->color = finder->found[index]->color;
+        ECSPanel_Redraw(finder->picker->panel);
+        ECSPopup_Close(&finder->popup);
+    }
+}
+
+static void PickerFinderEvent(void *data, const ECSPanelEvent *event)
+{
+    PickerFinder *finder = data;
+    usz length = strlen(finder->query);
+
+    if (event->type == ECSPanelEventType_Text && length + strlen(event->text.text) < PICKER_QUERY_SIZE)
+    {
+        strcat(finder->query, event->text.text);
+        PickerFindColors(finder);
+        ECSPopup_Redraw(finder->popup);
+    }
+    else if (event->type == ECSPanelEventType_KeyDown && strcmp(event->key.name, "Backspace") == 0 && length > 0)
+    {
+        // a character's bytes after its first are 10xxxxxx
+        do
+        {
+            length--;
+        } while (length > 0 && ((unsigned char)finder->query[length] & 0xC0U) == 0x80U);
+
+        finder->query[length] = '\0';
+        PickerFindColors(finder);
+        ECSPopup_Redraw(finder->popup);
+    }
+    else if (event->type == ECSPanelEventType_KeyDown && (strcmp(event->key.name, "Up") == 0 || strcmp(event->key.name, "Down") == 0) && finder->count > 0)
+    {
+        i32 step = strcmp(event->key.name, "Up") == 0 ? -1 : 1;
+        finder->chosen = (finder->chosen + step + (i32)finder->count) % (i32)finder->count;
+        ECSPopup_Redraw(finder->popup);
+    }
+    else if (event->type == ECSPanelEventType_KeyDown && strcmp(event->key.name, "Return") == 0)
+    {
+        PickerTake(finder, finder->chosen);
+    }
+    else if (event->type == ECSPanelEventType_PointerUp)
+    {
+        PickerTake(finder, (i32)(event->pointer.y / (PICKER_ROW * finder->picker->scale)) - 1);
+    }
+}
+
+/// @brief Opens the finder below the title bar's field Find a colour, or at the panel's corner when the title bar does not show it.
+static void PickerOpenFinder(Picker *picker)
+{
+    PickerFinder *finder = calloc(1, sizeof(PickerFinder));
+
+    if (finder == nullptr)
+    {
+        return;
+    }
+
+    // where the field is, from the panel's corner, so the finder opens below it
+    f32 x = 0.0f;
+    f32 y = 0.0f;
+    f32 width = 0.0f;
+    f32 height = 0.0f;
+    bool shown = ECSPanel_FindTitleButton(picker->panel, "picker_c.find", &x, &y, &width, &height);
+
+    finder->picker = picker;
+    const ECSPopupDesc desc = {
+        .type = ECSPopupType_Menu,
+        .anchorX = shown ? x : 0.0f,
+        .anchorY = shown ? y : 0.0f,
+        .anchorHeight = shown ? height : 0.0f,
+        .width = PICKER_FIND_WIDTH,
+        .height = PICKER_ROW,
+        .Draw = PickerFinderDraw,
+        .Event = PickerFinderEvent,
+        .Closed = PickerFinderClosed,
+        .data = finder,
+    };
+
+    if (ECSPopup_Open(picker->panel, &finder->popup, &desc) != SHUResult_Ok)
+    {
+        free(finder);
+        return;
+    }
+
+    // the text cursor is at the start of the typed text's row, where the input method shows its window
+    picker->finder = finder;
+    ECSPopup_SetTextInput(finder->popup, true, 8.0f * picker->scale, 0.0f, 1.0f, PICKER_ROW * picker->scale);
+    PickerFindColors(finder);
+}
+
+/// @brief Opens the finder of the focused picker, or of the first, unless it is open.
+static void PickerFind(void)
+{
+    ECSPanel focus = ECSLayout_GetFocus();
+    Picker *picker = nullptr;
+
+    for (usz i = 0; i < PICKER_MAX; i++)
+    {
+        picker = PICKERS[i] != nullptr && (picker == nullptr || PICKERS[i]->panel == focus) ? PICKERS[i] : picker;
+    }
+
+    if (picker != nullptr && picker->finder == nullptr)
+    {
+        PickerOpenFinder(picker);
+    }
+}
+
 static SHUResult PickerCreate(ECSPanel panel, const ECSValue *savedState, u32 version, void **retState)
 {
     (void)savedState;
@@ -227,6 +428,16 @@ static SHUResult PickerCreate(ECSPanel panel, const ECSValue *savedState, u32 ve
     picker->panel = panel;
     picker->color = 0xFF4C566A;
     picker->scale = 1.0f;
+
+    for (usz i = 0; i < PICKER_MAX; i++)
+    {
+        if (PICKERS[i] == nullptr)
+        {
+            PICKERS[i] = picker;
+            break;
+        }
+    }
+
     *retState = picker;
     return SHUResult_Ok;
 }
@@ -234,6 +445,11 @@ static SHUResult PickerCreate(ECSPanel panel, const ECSValue *savedState, u32 ve
 static void PickerDestroy(void *state)
 {
     // the core closed its popups and ran their Closed functions before
+    for (usz i = 0; i < PICKER_MAX; i++)
+    {
+        PICKERS[i] = PICKERS[i] == state ? nullptr : PICKERS[i];
+    }
+
     free(state);
 }
 
@@ -275,5 +491,6 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         .Event = PickerEvent,
     };
 
-    return ECSPanelType_Register(plugin, &picker);
+    SHU_ReturnResult(ECSPanelType_Register(plugin, &picker));
+    return ECSService_RegisterFunction(plugin, "find", (ECSFunction)PickerFind, "void()", "Find a colour by its name");
 }

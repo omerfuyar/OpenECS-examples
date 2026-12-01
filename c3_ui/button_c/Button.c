@@ -5,6 +5,7 @@
 
 #include "ui.h" // ui's functions and macros; it includes OpenECS.h
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -50,7 +51,7 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
 static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
-                                  "tint", "colors:heading", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
+                                  "tint", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
                                 "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. "
@@ -100,6 +101,8 @@ typedef struct Controls
     } dropped;
     char menuNode[16]; // the node a right click gave to the tree's onMenu
     char renamed[16];  // the node whose menu's Rename was clicked
+    ECSPopup finder;   // the finder's popup while it is open, or nullptr
+    char query[32];    // the finder's field
 } Controls;
 
 static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 version, void **retState)
@@ -392,6 +395,128 @@ static void DescribeTree(Controls *controls)
     }
 }
 
+/// @brief Whether a text holds another, ignoring case.
+static bool HoldsText(const char *text, const char *part)
+{
+    for (; *text != '\0'; text++)
+    {
+        usz i = 0;
+
+        while (part[i] != '\0' && tolower((unsigned char)text[i]) == tolower((unsigned char)part[i]))
+        {
+            i++;
+        }
+
+        if (part[i] == '\0')
+        {
+            return true;
+        }
+    }
+
+    return part[0] == '\0';
+}
+
+/// @brief Writes the numbers in FRUITS, from 1, of the fruits whose names hold a text, ignoring case, and gives how many there are.
+static usz Matching(const char *query, i32 *retFound)
+{
+    usz count = 0;
+
+    for (i32 i = 0; FRUITS[i] != nullptr; i++)
+    {
+        if (HoldsText(FRUITS[i], query))
+        {
+            retFound[count++] = i + 1;
+        }
+    }
+
+    return count;
+}
+
+static void FinderChoose(Controls *controls, i32 fruit)
+{
+    controls->fruit = fruit;
+    ECSPopup_Close(&controls->finder);
+    ECSPanel_Redraw(controls->panel);
+}
+
+// the finder's elements, which ui shows in its popup as it does a panel's: a field and the fruits that hold its text; Return chooses the first
+// fruit, and a click on a row chooses it
+static void FinderView(void *user, ECSSurface *surface)
+{
+    (void)surface;
+    Controls *controls = user;
+    i32 found[COUNT(FRUITS)];
+    i32 chosen = 0;
+
+    // a container's macro closes it at the end of its block, so the view chooses after the blocks, never by leaving one
+    // ui gives the popup its background and frame, so its elements need only room around them
+    UI_COLUMN(.padding = 8, .gap = 4)
+    {
+        // UI_FIELD writes what was typed since the last draw into the buffer, and gives whether Return was pressed in it
+        bool submitted = UI_FIELD(controls->query, sizeof(controls->query), .id = "query", .placeholder = "A fruit");
+        usz count = Matching(controls->query, found);
+
+        if (submitted && count > 0)
+        {
+            chosen = found[0];
+        }
+
+        UI_COLUMN()
+        {
+            for (usz i = 0; i < count; i++)
+            {
+                static const char *const MATCH_IDS[] = {"match:1", "match:2", "match:3"};
+
+                if (UI_CLICKED(MATCH_IDS[i]))
+                {
+                    chosen = found[i];
+                }
+
+                UI_ROW(.id = MATCH_IDS[i], .clickable = UI_TRUE)
+                {
+                    UI_TEXT(FRUITS[found[i] - 1]);
+                }
+            }
+        }
+    }
+
+    // a popup closes after its draw, so it may close in one
+    if (chosen > 0)
+    {
+        FinderChoose(controls, chosen);
+    }
+}
+
+static void FinderClosed(void *user)
+{
+    Controls *controls = user;
+    controls->finder = nullptr;
+}
+
+// opens the finder below the Find button, with Ui_OpenPopup, as Lua's ui.popup does; its field has the keys at once
+static void OpenFinder(Controls *controls)
+{
+    const ECSValue *rect = UI_PLUGIN.functions.rect(controls->panel, "find");
+    f32 scale = controls->scale;
+    controls->query[0] = '\0';
+    const UiPopupDesc desc = {
+        .anchorX = (f32)ECSValue_GetNumber(ECSValue_GetTableField(rect, "x"), 0.0) * scale,
+        .anchorY = (f32)ECSValue_GetNumber(ECSValue_GetTableField(rect, "y"), 0.0) * scale,
+        .anchorHeight = (f32)ECSValue_GetNumber(ECSValue_GetTableField(rect, "height"), 0.0) * scale,
+        .width = 160,
+        .height = 120,
+        .View = FinderView,
+        .Closed = FinderClosed,
+        .edit = "query",
+        .user = controls,
+    };
+
+    if (Ui_OpenPopup(&UI_PLUGIN, controls->panel, &desc, &controls->finder) != SHUResult_Ok)
+    {
+        controls->finder = nullptr;
+    }
+}
+
 static void DescribeOptions(Controls *controls)
 {
     UI_GROUP(.title = "Options", .gap = 8)
@@ -427,6 +552,12 @@ static void DescribeOptions(Controls *controls)
         {
             UI_TEXT("Fruit");
             UI_DROPDOWN(&controls->fruit, FRUITS, .id = "fruit");
+
+            // Ui_OpenPopup opens a popup of ui's elements, which a function describes with the macros, as a panel's View does
+            if (UI_BUTTON("Find", .id = "find"))
+            {
+                OpenFinder(controls);
+            }
         }
 
         UI_ROW(.style = &LABELED)
@@ -638,6 +769,23 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetBool(retSavedState, "countDragging", state->countDragging));
     SHU_ReturnResult(SetString(retSavedState, "size", SIZES[state->size - 1]));
     SHU_ReturnResult(SetString(retSavedState, "fruit", FRUITS[state->fruit - 1]));
+    SHU_ReturnResult(SetString(retSavedState, "finding", state->finder != nullptr ? state->query : nullptr));
+
+    // the second row of the finder, in its popup's pixels
+    const ECSValue *second = state->finder != nullptr ? UI_PLUGIN.functions.popupRect(state->finder, "match:2") : nullptr;
+
+    if (ECSValue_GetType(second) == ECSValueType_Table)
+    {
+        static const char *const NAMES[] = {"x", "y", "width", "height"};
+        ECSValue *saved = nullptr;
+        SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "secondMatch", &saved));
+        ECSValue_SetTable(saved);
+
+        for (usz j = 0; j < COUNT(NAMES); j++)
+        {
+            SHU_ReturnResult(SetNumber(saved, NAMES[j], ECSValue_GetNumber(ECSValue_GetTableField(second, NAMES[j]), 0.0) * state->scale));
+        }
+    }
     SHU_ReturnResult(SetString(retSavedState, "item", ITEMS[state->item - 1]));
     SHU_ReturnResult(SetNumber(retSavedState, "count", state->count));
     SHU_ReturnResult(SetString(retSavedState, "tab", TABS[state->tab - 1]));

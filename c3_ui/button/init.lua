@@ -106,7 +106,7 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "colors:heading", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
+  "tint", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
 
 -- the rows of the Table tab, in the order the panel sorts them
 function Controls:sorted()
@@ -136,6 +136,69 @@ function Controls:stock()
   end
 
   return values
+end
+
+-- the fruits whose names hold a text, ignoring case, for the finder
+local function matching(query)
+  local found = {}
+
+  for i, fruit in ipairs(FRUITS) do
+    if fruit:lower():find(query:lower(), 1, true) then
+      found[#found + 1] = i
+    end
+  end
+
+  return found
+end
+
+-- opens the finder: a popup below the Find button that shows ui's elements, as a panel does, a field and the fruits that hold its text;
+-- the field has the keys at once, Return chooses the first fruit, and a click on a row chooses it
+function Controls:openFinder()
+  local button = ui.rect(self.panel, "find")
+
+  if not button then
+    return
+  end
+
+  self.query = ""
+  local popup
+
+  local function choose(index)
+    self.fruit = index
+    popup:close()
+    self.panel:redraw()
+  end
+
+  popup = ui.popup(self.panel, {
+    anchor = { x = button.x * self.scale, y = button.y * self.scale, height = button.height * self.scale },
+    width = 160,
+    height = 120,
+    edit = "query",
+    view = function()
+      local rows = {}
+
+      for i, index in ipairs(matching(self.query)) do
+        rows[i] = ui.row({ id = "match:" .. i, onClick = function() choose(index) end }, { ui.text(FRUITS[index]) })
+      end
+
+      -- ui gives the popup its background and frame, so its elements need only room around them
+      return ui.column({ padding = 8, gap = 4 }, {
+        ui.field(self.query, { id = "query", placeholder = "A fruit", onChange = function(text) self.query = text end,
+          onSubmit = function(text)
+            local found = matching(text)
+
+            if found[1] then
+              choose(found[1])
+            end
+          end }),
+        ui.column({}, rows),
+      })
+    end,
+    closed = function()
+      self.finder = nil
+    end,
+  })
+  self.finder = popup
 end
 
 -- the state a new panel starts with: the value of each control, and the rectangles of the elements the test clicks
@@ -405,7 +468,9 @@ function Controls:view(surface)
       ui.row({ style = LABELED },
         { ui.text("Size"), ui.selector(self.size, SIZES, { id = "size", onSelect = set("size") }) }),
       ui.row({ style = LABELED },
-        { ui.text("Fruit"), ui.dropdown(self.fruit, FRUITS, { id = "fruit", onSelect = set("fruit") }) }),
+        { ui.text("Fruit"), ui.dropdown(self.fruit, FRUITS, { id = "fruit", onSelect = set("fruit") }),
+          -- ui.popup opens a popup of ui's elements, which the panel describes as it describes its own
+          ui.button("Find", { id = "find", onClick = function() self:openFinder() end }) }),
       ui.row({ style = LABELED },
         { ui.text("Item"), ui.dropdown(self.item, ITEMS, { id = "item", onSelect = set("item") }) }),
       -- a number field takes a number from min to max: Return gives what is typed to onSubmit, and Up and Down change it by step;
@@ -461,6 +526,8 @@ end
 
 -- the values and the rectangles are saved, so the test can read them
 function Controls:saveState()
+  -- the second row of the finder, in its popup's pixels; ui's functions take a popup of ui.popup in place of a panel
+  local second = self.finder and ui.rect(self.finder --[[@as ecs.Panel]], "match:2")
   return {
     surface = self.surface,
     clicks = self.clicks,
@@ -475,6 +542,8 @@ function Controls:saveState()
     renamed = self.renamed,
     size = SIZES[self.size],
     fruit = FRUITS[self.fruit],
+    finding = self.finder ~= nil and self.query or nil,
+    secondMatch = second and { x = second.x * self.scale, y = second.y * self.scale, width = second.width * self.scale, height = second.height * self.scale },
     item = ITEMS[self.item],
     count = self.count,
     tab = TABS[self.tab],

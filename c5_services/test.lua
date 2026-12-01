@@ -22,5 +22,7 @@ return {
     test.match({ test.call("tally.addTo", "clicks", 4) }, { 15 }, "tally.addTo's result")
     test.match(test.panel(1), { title = "Tally (15)" }, "the panels follow the counter")
     test.match(test.call("counter.get", "clicks"), 15, "counter.get's result")
+    -- a function that no key runs, as it gives a value, runs with no values too
+    test.match(test.call("tally.clicks"), 15, "tally.clicks's result")
   end,
 }
