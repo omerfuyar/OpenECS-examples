@@ -601,6 +601,17 @@ function services.openBeside(panel)
   end
 end
 
+-- focuses an open canvas, one in the current workspace first, or opens one, as a menu entry that shows a panel does
+function services.showCanvas()
+  local shown = ecs.layout.findByType(name("canvas"))
+
+  if shown then
+    ecs.layout.focus(shown)
+  elseif not ecs.layout.open(name("canvas")) then
+    ecs.log.warn("Cannot open a canvas.")
+  end
+end
+
 -- moves every other canvas into the group of a panel, and focuses the panel
 function services.gather(panel)
   for other in pairs(canvases) do
@@ -715,6 +726,7 @@ ecs.service.register({
   open = { sig = "void(string)", doc = "Open a canvas with the strokes of a file", fn = services.open },
   openBeside = { sig = "void(handle<ecs.panel>)", doc = "Open a canvas beside this one", fn = services.openBeside },
   gather = { sig = "void(handle<ecs.panel>)", doc = "Gather every canvas into this group", fn = services.gather },
+  showCanvas = { sig = "void()", doc = "Focus an open canvas, or open one", fn = services.showCanvas },
   closeOthers = { sig = "int(handle<ecs.panel>)", doc = "Close the other canvases", fn = services.closeOthers },
   nextWorkspace = { sig = "void()", doc = "Switch to the next workspace", fn = services.nextWorkspace },
   highlight = { sig = "void()", doc = "Draw in yellow for this run, or with the brush's own colour again", fn = services.highlight },
