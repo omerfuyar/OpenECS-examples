@@ -353,6 +353,31 @@ return function(test, number, title)
     test.match({ found, test.pixel(at("icon:" .. name, 0.02, 0.02)) }, { true, "#303030" }, "the icon " .. name .. " in its colour")
   end
 
+  -- each picture of a file or a folder draws in its colour, at the size that its width and height give; a label is written inside a page,
+  -- below its middle, where a page without one shows the panel
+  local fileIcons = { "folder", "folderPackage", "file", "fileText", "fileCode", "fileData", "fileNode", "fileSound", "fileFont", "fileShader", "fileSettings" }
+  for _, name in ipairs(fileIcons) do
+    local found = false
+
+    for down = 1, 15 do
+      for across = 1, 15 do
+        found = found or test.pixel(at("icon:" .. name, across / 16, down / 16)) == "#E5C07B"
+      end
+    end
+
+    test.match({ found, math.floor(state().rects["icon:" .. name].height / test.setting("ecs.scale") + 0.5) }, { true, 32 }, "the picture " .. name)
+  end
+  local function written(id)
+    local any = false
+
+    for across = 6, 10 do
+      any = any or test.pixel(at(id, across / 16, 0.6)) ~= test.pixel(at(id, 0.5, 0.3))
+    end
+
+    return any
+  end
+  test.match({ written("icon:label"), written("icon:file") }, { true, false }, "a label is written inside its page")
+
   -- a selector of icons: each choice is as wide as its icon with padding of 8 on both sides, and a click chooses it
   local tool, side = state().rects.tool, state().rects["icon:move"].height
   test.match(tool ~= nil and math.abs(tool.width - 3 * (side + 16 * test.setting("ecs.scale"))) <= 1, true, "a choice of an icon alone is as narrow as the icon")

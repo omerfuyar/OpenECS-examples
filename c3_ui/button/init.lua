@@ -25,6 +25,8 @@ local TOOLS = { "Move", "Turn", "Scale" }
 -- the icons for a tool's bar: a tool's mark, and a player's buttons
 local BAR_ICONS = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop" }
 local ICON_COLOR = "#E5C07B"
+-- the pictures of files and folders, which a files panel draws large in its grid
+local FILE_ICONS = { "folder", "folderPackage", "file", "fileText", "fileCode", "fileData", "fileNode", "fileSound", "fileFont", "fileShader", "fileSettings" }
 const ITEM_COUNT = 40
 local TAGS = { "Lua", "C", "SDL", "Clay", "libffi", "stb" }
 
@@ -102,7 +104,7 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
 local IDS = { "button", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
-  "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "tool",
+  "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
   "tint", "colors:heading", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
 
@@ -210,6 +212,13 @@ function Controls:view(surface)
     barIcons[i] = ui.icon(name, { id = "icon:" .. name, color = ICON_COLOR })
   end
 
+  -- files' and folders' pictures, drawn large with a width and a height; a label is written small inside one, as a file's ending on its page
+  local fileIcons = {}
+  for i, name in ipairs(FILE_ICONS) do
+    fileIcons[i] = ui.icon(name, { id = "icon:" .. name, color = ICON_COLOR, width = 32, height = 32 })
+  end
+  fileIcons[#fileIcons + 1] = ui.icon("file", { id = "icon:label", label = "ZIP", color = ICON_COLOR, width = 32, height = 32 })
+
   -- a selector's choices are labels, as a button's: an icon alone makes a choice as narrow as the icon with padding beside it; tooltips
   -- and keys, one for each choice, name each in the tooltip over it, and a choice without a text of its own shows tooltip
   barIcons[#barIcons + 1] = ui.selector(self.tool, { { ui.icon("move") }, { ui.icon("turn") }, { ui.icon("scale") } },
@@ -287,6 +296,7 @@ function Controls:view(surface)
       }),
       -- the icons of a tool's bar, and a selector of tools by their icons
       ui.row({ gap = 8 }, barIcons),
+      ui.row({ gap = 4, wrap = true }, fileIcons),
       -- a tree is given every node, and builds only the rows in view and near it
       ui.tree(self:nodesOf(),
         {
