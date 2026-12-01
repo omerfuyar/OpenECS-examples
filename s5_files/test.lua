@@ -1,5 +1,5 @@
 -- the files panel shows the tool's folder as a tree of its folders beside a grid of the chosen folder's files: a click on a folder of the
--- tree opens or closes it, and a double click shows it in the grid; a click on a tile chooses a file and a double click opens it, through
+-- tree chooses it, a double click or Return shows it in the grid, and its arrow, Right and Left open or close it; a click on a tile chooses a file and a double click opens it, through
 -- the tool's handlers; it follows the folder's changes, and its right click's menu makes the tool's own kind of file, renames and deletes
 return {
   preset = "preset.lua",
@@ -70,42 +70,48 @@ return {
     test.match(state(), { dir = "", treeShown = true, treeWidth = 160 }, "the top folder shows, with the tree")
     test.click(row(3))
     test.match(state(), { dir = "" }, "the tree has no third row: its files are not in it")
-    -- a click on fruit's name opens it in the tree, as its arrow does, and the grid stays at the top
+    -- every tree's rule (OpenECS-std DESIGN 5): a click on fruit chooses it, for its menu and keys, and neither opens it nor moves the grid;
+    -- Right opens it
     test.click(row(2))
-    test.match(state(), { dir = "", open = { fruit = true } }, "a click on fruit opens it, and the grid stays at the top")
+    test.match({ state().dir, state().treeChosen, state().open.fruit }, { "", "fruit" }, "a click on fruit chooses it, and the grid stays")
+    test.key("Right")
+    test.match(state(), { dir = "", open = { fruit = true } }, "Right opens fruit")
     test.wait(0.5)
-    -- a double click on fruit shows it in the grid, which fills with its folders and files, dried and kiwi.txt, and leaves it open
+    -- a double click on fruit shows it in the grid, which fills with its folders and files, dried and kiwi.txt
     test.click(row(2))
     test.click(row(2))
-    test.match(state(), { dir = "fruit/", open = { fruit = true } }, "a double click on fruit shows it in the grid, open")
+    test.match(state(), { dir = "fruit/", open = { fruit = true } }, "a double click on fruit shows it in the grid")
     test.click(tile(2))
     test.match(notes(), { chosen = "fruit/kiwi.txt" }, "the grid shows fruit's files")
-    -- open, fruit shows its folder dried and not kiwi.txt; a click on dried, which holds no folders, changes nothing, and a double click
-    -- shows it
+    -- open, fruit shows its folder dried and not kiwi.txt; a click on dried chooses it, and a double click shows it
     test.click(row(4))
     test.match(state(), { dir = "fruit/" }, "the tree has no row for kiwi.txt")
     test.click(row(3))
-    test.match({ state().dir, state().open["fruit/dried"] }, { "fruit/" }, "a click on dried changes nothing")
+    test.match({ state().dir, state().treeChosen }, { "fruit/", "fruit/dried" }, "a click on dried chooses it, and the grid stays")
     test.wait(0.5)
     test.click(row(3))
     test.click(row(3))
     test.match({ state().dir, state().open["fruit/dried"] }, { "fruit/dried/" }, "a double click shows dried, below fruit, and opens nothing")
-    -- a click on fruit's name closes it, and one on its arrow opens it again; the grid stays
+    -- fruit's arrow closes it and opens it again, and Left on the chosen fruit closes it; the grid stays
+    test.click(arrow(2))
+    test.match({ state().dir, state().open.fruit }, { "fruit/dried/" }, "a click on fruit's arrow closes it, and the grid stays")
+    test.click(arrow(2))
+    test.match(state(), { dir = "fruit/dried/", open = { fruit = true } }, "and opens it")
     test.click(row(2))
-    test.match({ state().dir, state().open.fruit }, { "fruit/dried/" }, "a click on fruit closes it, and the grid stays")
-    test.click(arrow(2))
-    test.match(state(), { dir = "fruit/dried/", open = { fruit = true } }, "a click on its arrow opens it, and the grid stays")
-    test.click(arrow(2))
-    test.match({ state().dir, state().open.fruit }, { "fruit/dried/" }, "and closes it")
-    -- a double click on the top shows it and leaves it open; then Up and Down, while the tree has the keys, choose the folder above or below
-    -- and the grid shows it
+    test.key("Left")
+    test.match({ state().dir, state().open.fruit }, { "fruit/dried/" }, "Left closes the chosen fruit")
+    test.wait(0.5)
+    -- a double click on the top shows it; then Down chooses fruit, and Return shows it, as a double click does; Up and Return show the top
     test.click(row(1))
     test.click(row(1))
     test.match(state(), { dir = "", open = { [""] = true } }, "a double click on the top shows it")
     test.key("Down")
-    test.match(state(), { dir = "fruit/" }, "Down shows fruit")
+    test.match({ state().dir, state().treeChosen }, { "", "fruit" }, "Down chooses fruit, and the grid stays")
+    test.key("Return")
+    test.match(state(), { dir = "fruit/" }, "Return shows fruit")
     test.key("Up")
-    test.match({ state().dir, state().open.fruit }, { "" }, "Up shows the top, and fruit stays closed")
+    test.key("Return")
+    test.match({ state().dir, state().open.fruit }, { "" }, "Up and Return show the top, and fruit stays closed")
 
     -- one click on a tile chooses a file, and a second one soon after opens it, each with the tool's handler
     local x, y = tile(2)
