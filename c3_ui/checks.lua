@@ -27,6 +27,20 @@ return function(test, number, title)
   test.click(panel.x + 5, panel.y + 5)
   test.match(test.panel(number), { title = title .. " (2)" })
 
+  -- a clickable row's click gets how many quick presses in a row made it: a test counts them on its own clock, which only test.wait moves on,
+  -- so a computer slow between two clicks still makes them a double click, and a wait longer than the system's double click time does not
+  test.click(at("twice"))
+  test.click(at("twice"))
+  test.match(state().doubled, 1, "a double click on a clickable row")
+  test.wait(0.6)
+  test.click(at("twice"))
+  test.match(state().doubled, 1, "a click after a wait is a first one")
+  local started = os.clock()
+  while os.clock() - started < 0.6 do
+  end
+  test.click(at("twice"))
+  test.match(state().doubled, 2, "a slow computer between two clicks makes them a double click")
+
   -- the button's tooltip shows in a popup when the pointer rests on it, and goes when the pointer leaves
   test.move(at("button"))
   test.wait(0.8)
@@ -299,7 +313,7 @@ return function(test, number, title)
   test.key("Space")
   test.match(state().starred, false, "Space on the mark again")
 
-  -- Return opens the chosen node, as a double click does: a second click on it within 0.4 seconds; two clicks further apart do not, and
+  -- Return opens the chosen node, as a double click does: a second click on it, which the test counts on its clock; two clicks with a longer wait between do not, and
   -- a quick second click on a node's arrow toggles it twice and opens nothing
   test.key("Return")
   test.match(state().opened, "readme", "Return opens the chosen node")
@@ -307,6 +321,10 @@ return function(test, number, title)
   test.wait(0.6)
   test.click(at("tree:main"))
   test.match(state().opened, "readme", "two clicks apart open nothing")
+  -- the computer is slow between the two clicks, which the test's clock does not count
+  local slow = os.clock()
+  while os.clock() - slow < 0.6 do
+  end
   test.click(at("tree:main"))
   test.match(state().opened, "main", "a double click opens the node")
   test.click(panel.x + state().rects["tree:src"].x + 14, srcY)

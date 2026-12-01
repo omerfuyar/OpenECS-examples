@@ -48,7 +48,7 @@ typedef struct FruitRow
 static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple", 1.2, 40, "1.2", "40"}, {"Banana", 0.8, 25, "0.8", "25"}};
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"button", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src",
+static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "colors:heading", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
 
@@ -63,6 +63,7 @@ typedef struct Controls
     f32 scale;
     bool gpu; // the surface is a GPU one, as the setting ui.gpu puts ui's panels on the GPU
     i32 clicks;
+    i32 doubled; // the double clicks on the clickable row
     i32 untaken; // the keys that reached the panel's own Event, which ui did not take
     bool sound;
     bool dark;
@@ -480,6 +481,20 @@ static void ControlsView(void *data, ECSSurface *surface)
             ECSPanel_SetTitle(state->panel, title);
         }
 
+        // UI_CLICKS gives how many quick presses in a row made a clickable row's click, as the system counts them: 2 for a double click
+        if (UI_CLICKS("twice") >= 2)
+        {
+            state->doubled++;
+        }
+
+        char doubled[64];
+        snprintf(doubled, sizeof(doubled), "Double-clicked %d times", state->doubled);
+
+        UI_ROW(.id = "twice", .clickable = UI_TRUE, .tooltip = "Counts double clicks")
+        {
+            UI_TEXT(doubled);
+        }
+
         UI_SEPARATOR();
 
         // tabs choose what shows below them; the panel keeps the chosen one and describes only its elements
@@ -614,6 +629,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     ECSValue_SetTable(retSavedState);
     SHU_ReturnResult(SetString(retSavedState, "surface", state->gpu ? "gpu" : "pixels"));
     SHU_ReturnResult(SetNumber(retSavedState, "clicks", state->clicks));
+    SHU_ReturnResult(SetNumber(retSavedState, "doubled", state->doubled));
     SHU_ReturnResult(SetNumber(retSavedState, "untaken", state->untaken));
     SHU_ReturnResult(SetBool(retSavedState, "sound", state->sound));
     SHU_ReturnResult(SetNumber(retSavedState, "volume", state->volume));
