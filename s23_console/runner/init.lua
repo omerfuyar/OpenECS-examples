@@ -13,6 +13,8 @@ console.setFolder(ecs.plugin.folder)
 
 -- how many times the error's own link was clicked
 local shown = 0
+-- how many entries many added, so each has a text of its own
+local numbered = 0
 
 -- a plugin may give an entry links of its own after its place, such as one to what raised the error
 local links = { { text = "Show", tooltip = "Show what raised the error", onClick = function()
@@ -38,9 +40,10 @@ ecs.service.register({
   warn = { sig = "void()", doc = "Log a warning, which the console takes in with every line of the log", fn = function()
     ecs.log.warn("The runner warns.")
   end },
-  many = { sig = "void()", doc = "Add 500 entries", fn = function()
-    for i = 1, 500 do
-      console.add(("entry %d"):format(i), "info", nil, "program")
+  many = { sig = "void()", doc = "Add 500 entries, numbered on from the last ones", fn = function()
+    for _ = 1, 500 do
+      numbered += 1
+      console.add(("entry %d"):format(numbered), "info", nil, "program")
     end
   end },
 })

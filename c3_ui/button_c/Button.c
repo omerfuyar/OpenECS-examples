@@ -487,9 +487,10 @@ static void ControlsView(void *data, ECSSurface *surface)
         // a long list describes only the items in view and near it, which ui's range gives; the list gets count, its number of items, and first
         i32 first = 0;
         i32 last = 0;
+        // the list has .anchor = "start", so it keeps the item at the top of its view in place as items come before it
         UI_PLUGIN.functions.range(state->panel, "list", ITEM_COUNT, &first, &last);
 
-        UI_LIST(&state->selected, .id = "list", .count = ITEM_COUNT, .first = first, .height = 90, .grow = UI_FIXED, .border = "frame")
+        UI_LIST(&state->selected, .id = "list", .anchor = "start", .count = ITEM_COUNT, .first = first, .height = 90, .grow = UI_FIXED, .border = "frame")
         {
             for (i32 i = first; i <= last; i++)
             {
@@ -621,6 +622,9 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetBool(retSavedState, "colors", state->colors));
     SHU_ReturnResult(SetString(retSavedState, "node", state->node));
     SHU_ReturnResult(SetString(retSavedState, "opened", state->opened));
+    // anchored names the list's item that it keeps in place while it is scrolled away from its start, and anchorMoved, before range,
+    // would give its number when items came
+    SHU_ReturnResult(SetString(retSavedState, "anchored", ECSValue_GetString(UI_PLUGIN.functions.anchored(state->panel, "list"), nullptr)));
     SHU_ReturnResult(SetBool(retSavedState, "starred", state->starred));
     SHU_ReturnResult(SetBool(retSavedState, "locked", state->locked));
     SHU_ReturnResult(SetString(retSavedState, "sort", state->sort));

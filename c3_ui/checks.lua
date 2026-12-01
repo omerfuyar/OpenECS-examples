@@ -166,6 +166,18 @@ return function(test, number, title)
   test.click(at("colors:heading"))
   test.match({ state().colors, state().rects.tint }, { false, nil }, "the closed section")
 
+  -- the list has anchor = "start": at its start it names no item to keep in place, and scrolled down it names the one at its top
+  test.match(state().anchored, nil, "the list at its start keeps no item in place")
+  local listX, listY = at("list")
+  test.wheel(listX, listY, -1)
+  test.wait()
+  test.wait()
+  local anchored = state().anchored
+  assert(type(anchored) == "string" and anchored:match("^item:%d+$") and anchored ~= "item:1", "scrolled down, the list keeps its top item in place: " .. tostring(anchored))
+  test.wheel(listX, listY, 1)
+  test.wait()
+  test.wait()
+
   test.click(at("item:2"))
   test.match(state().selected, 2, "the list")
 

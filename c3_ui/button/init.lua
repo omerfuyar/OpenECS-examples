@@ -407,6 +407,7 @@ function Controls:view(surface)
     ui.list(
       {
         id = "list",
+        anchor = "start",
         count = ITEM_COUNT,
         first = first,
         height = 90,
@@ -470,6 +471,9 @@ function Controls:saveState()
     nodes = self.nodes,
     menuNode = self.menuNode,
     opened = self.opened,
+    -- the list has anchor = "start", so it keeps the item at the top of its view in place as items come before it; ui.anchored names
+    -- that item while the list is scrolled away from its start, and ui.anchorMoved, before ui.range, would give its number when items came
+    anchored = ui.anchored(self.panel, "list"),
     starred = self.starred == true,
     locked = self.locked == true,
     open = self.open,
