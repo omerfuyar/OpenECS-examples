@@ -19,6 +19,17 @@
 /// @brief ui's functions, and what the macros describe into.
 static Ui UI_PLUGIN;
 
+/// @brief A show's picture: a square of pixels made in memory, whose grey is what the show gets, a tenth of white for each 1.
+#define PICTURE_SIDE 16
+
+/// @brief draw's functions that make an image of pixels in memory, change its pixels and free it.
+static struct
+{
+    void *(*NewImage)(i32 width, i32 height, SHUSlice pixels, const char **retError);
+    void (*SetImagePixels)(void *image, SHUSlice pixels);
+    void (*FreeImage)(void *image);
+} DRAW;
+
 /// @brief A kind of block: its title, its colour, and its pins' names, inputs on the left and outputs on the right.
 typedef struct Kind
 {
@@ -46,6 +57,9 @@ typedef struct Block
     f64 value;          // a number's value
     char valueId[24];   // its number's id
     char shownId[24];   // a show's text's id
+    char pictureId[24]; // a show's picture's id
+    void *picture;      // a show's picture, an image of draw, which the block keeps
+    i32 grey;           // the grey of the picture's pixels, or -1 before it has any
     char pinIds[3][24]; // its inputs', then its output's
 } Block;
 
@@ -95,6 +109,8 @@ static void AddBlock(Board *board, const char *id, const Kind *kind, f64 x, f64 
     snprintf(block->id, sizeof(block->id), "%s", id);
     snprintf(block->valueId, sizeof(block->valueId), "%s:value", id);
     snprintf(block->shownId, sizeof(block->shownId), "%s:shown", id);
+    snprintf(block->pictureId, sizeof(block->pictureId), "%s:picture", id);
+    block->grey = -1;
 
     for (usz i = 0; i < 2 && kind->ins[i] != nullptr; i++)
     {
@@ -231,7 +247,17 @@ static SHUResult BoardCreate(ECSPanel panel, const ECSValue *savedState, u32 ver
 
 static void BoardDestroy(void *data)
 {
-    free(data);
+    Board *board = data;
+
+    for (usz i = 0; i < board->blockCount; i++)
+    {
+        if (board->blocks[i].picture != nullptr)
+        {
+            DRAW.FreeImage(board->blocks[i].picture);
+        }
+    }
+
+    free(board);
 }
 
 // Delete takes the chosen blocks away, with their wires; the panel's own Event gets the keys that ui did not take
@@ -254,6 +280,12 @@ static void BoardEvent(void *data, const ECSPanelEvent *event)
         {
             board->blocks[kept++] = *block;
             continue;
+        }
+
+        // a picture that ui showed has a handle in Lua, so the block frees it now, while ui no longer shows it, before Lua's collector would
+        if (block->picture != nullptr)
+        {
+            DRAW.FreeImage(block->picture);
         }
 
         for (usz pin = 0; pin < COUNT(block->pinIds); pin++)
@@ -345,6 +377,44 @@ static void BoardMenu(void *user, const ECSValue *item, f64 x, f64 y)
     }
 }
 
+/// @brief A show's picture of what it gets. draw's NewImage makes an image of pixels in memory, and UI_PICTURE shows it as UI_IMAGE shows an image
+/// file; when the value changes, SetImagePixels gives the image new pixels, which ui draws at its next show, as it notices the image's new version.
+/// A square in a wider box fits its height, keeping its shape, in the middle.
+static void Picture(Block *block, f64 value)
+{
+    f64 scaled = value * 25.5 + 0.5;
+    i32 grey = scaled <= 0.0 ? 0 : scaled >= 255.0 ? 255
+                                                   : (i32)scaled;
+
+    // no pixels make it transparent; a picture that cannot be made shows nothing
+    if (block->picture == nullptr)
+    {
+        const char *error = nullptr;
+        block->picture = DRAW.NewImage(PICTURE_SIDE, PICTURE_SIDE, (SHUSlice){0}, &error);
+    }
+
+    if (block->picture == nullptr)
+    {
+        return;
+    }
+
+    if (block->grey != grey)
+    {
+        // each pixel is ARGB: opaque, and the same grey in red, green and blue
+        u32 pixels[PICTURE_SIDE * PICTURE_SIDE];
+
+        for (usz i = 0; i < COUNT(pixels); i++)
+        {
+            pixels[i] = 0xFF000000U | (u32)grey * 0x10101U;
+        }
+
+        block->grey = grey;
+        DRAW.SetImagePixels(block->picture, (SHUSlice){pixels, sizeof(pixels)});
+    }
+
+    UI_PICTURE(block->picture, .id = block->pictureId, .width = 64, .height = 32);
+}
+
 /// @brief A pin and its name in a row: an input's on the left, an output's on the right.
 static void PinRow(Board *board, const char *id, const char *name, bool input)
 {
@@ -431,6 +501,7 @@ static void BoardView(void *data, ECSSurface *surface)
                         }
 
                         UI_TEXT(shown, .id = block->shownId);
+                        Picture(block, value);
                     }
 
                     if (block->kind->out != nullptr)
@@ -512,7 +583,7 @@ static SHUResult BoardSaveState(void *data, ECSValue *retSavedState)
     for (usz i = 0; i < board->blockCount; i++)
     {
         Block *block = &board->blocks[i];
-        const char *ids[] = {block->id, block->valueId, block->shownId, block->pinIds[0], block->pinIds[1], block->pinIds[2]};
+        const char *ids[] = {block->id, block->valueId, block->shownId, block->pictureId, block->pinIds[0], block->pinIds[1], block->pinIds[2]};
 
         for (usz j = 0; j < COUNT(ids); j++)
         {
@@ -575,6 +646,9 @@ static SHUResult BoardSaveState(void *data, ECSValue *retSavedState)
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     SHU_ReturnResult(Ui_Init(&UI_PLUGIN, plugin));
+    SHU_ReturnResult(ECSService_GetFunction(plugin, (ECSFunction *)&DRAW.NewImage, "draw.newImage", "handle<draw.image>(int width, int height, buffer pixels, out string error)"));
+    SHU_ReturnResult(ECSService_GetFunction(plugin, (ECSFunction *)&DRAW.SetImagePixels, "draw.setImagePixels", "void(handle<draw.image> image, buffer pixels)"));
+    SHU_ReturnResult(ECSService_GetFunction(plugin, (ECSFunction *)&DRAW.FreeImage, "draw.freeImage", "void(handle<draw.image> image)"));
 
     const UiPanelTypeDesc desc = {
         .type =

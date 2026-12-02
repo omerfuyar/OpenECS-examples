@@ -12,6 +12,13 @@
 /// @brief ui's functions, and what the macros describe into.
 static Ui UI_PLUGIN;
 
+/// @brief draw's functions that make an image of pixels in memory and free it.
+static struct
+{
+    void *(*NewImage)(i32 width, i32 height, SHUSlice pixels, const char **retError);
+    void (*FreeImage)(void *image);
+} DRAW;
+
 // a style is a UiProps of look props, kept in a variable so elements share it, and .style points to it; UI_PLUGIN.styles holds ui's own
 static const UiProps LABELED = {.gap = 8};
 
@@ -51,7 +58,7 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
 static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
-                                  "tint", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
+                                  "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
                                 "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. "
@@ -92,10 +99,12 @@ typedef struct Controls
     bool locked;      // whether README.md's padlock is locked
     const char *sort; // the id of the column the rows are sorted by
     bool ascending;
-    i32 row;       // the table's chosen row, from 1, or 0 for none
-    char link[96]; // the link last clicked in the About tab's text
-    char tint[10]; // a colour, "#RRGGBB"
-    bool colors;   // whether the Colour section is open
+    i32 row;           // the table's chosen row, from 1, or 0 for none
+    char link[96];     // the link last clicked in the About tab's text
+    char tint[10];     // a colour, "#RRGGBB"
+    bool colors;       // whether the Colour section is open
+    void *swatch;      // the tint's swatch, an image of draw
+    char swatchOf[10]; // the tint the swatch is of
     struct
     {
         char node[16]; // the node dropped on the tree
@@ -142,7 +151,43 @@ static void ControlsEvent(void *data, const ECSPanelEvent *event)
 // ui forgets the panel before its Destroy runs
 static void ControlsDestroy(void *data)
 {
-    free(data);
+    Controls *state = data;
+
+    if (state->swatch != nullptr)
+    {
+        DRAW.FreeImage(state->swatch);
+    }
+
+    free(state);
+}
+
+/// @brief The tint's swatch: an image of two pixels side by side, which draw's NewImage makes in memory and UI_PICTURE shows as UI_IMAGE shows an
+/// image file. When the tint changes, the panel makes a new image and frees the old one; ui frees what it kept of the old one, such as its texture
+/// on the GPU, after the show that no longer draws it. An image that ui showed has a handle in Lua, so the panel keeps describing it at each draw
+/// until it frees it, as Lua's collector frees an image that no show holds.
+static void *Swatch(Controls *state)
+{
+    if (state->swatch == nullptr || strcmp(state->swatchOf, state->tint) != 0)
+    {
+        // each pixel is ARGB: opaque, then the tint's red, green and blue
+        u32 pixel = 0xFF000000U | (u32)strtoul(state->tint + 1, nullptr, 16);
+        const u32 pixels[] = {pixel, pixel};
+        const char *error = nullptr;
+        void *made = DRAW.NewImage(2, 1, (SHUSlice){(void *)pixels, sizeof(pixels)}, &error);
+
+        if (made != nullptr)
+        {
+            if (state->swatch != nullptr)
+            {
+                DRAW.FreeImage(state->swatch);
+            }
+
+            state->swatch = made;
+            snprintf(state->swatchOf, sizeof(state->swatchOf), "%s", state->tint);
+        }
+    }
+
+    return state->swatch;
 }
 
 /// @brief Whether a row comes before another in the order the panel sorts them: by its sort column, up or down.
@@ -631,7 +676,11 @@ static void DescribeOptions(Controls *controls)
             UI_ROW(.style = &LABELED)
             {
                 UI_TEXT("Tint");
-                UI_COLOR(controls->tint, sizeof(controls->tint), .id = "tint");
+                // the swatch at the top was described before the new colour came, so the panel draws again to show it
+                if (UI_COLOR(controls->tint, sizeof(controls->tint), .id = "tint"))
+                {
+                    ECSPanel_Redraw(controls->panel);
+                }
             }
         }
     }
@@ -648,7 +697,16 @@ static void ControlsView(void *data, ECSSurface *surface)
 
     UI_COLUMN(.style = &UI_PLUGIN.styles.view)
     {
-        UI_TEXT(clicked, .style = &UI_PLUGIN.styles.title);
+        // an image of draw, made in memory, fits its width and height keeping its shape, as an image file does: two pixels by one fill the width
+        UI_ROW(.gap = 8, .align = "center")
+        {
+            UI_TEXT(clicked, .style = &UI_PLUGIN.styles.title);
+
+            if (Swatch(state) != nullptr)
+            {
+                UI_PICTURE(state->swatch, .id = "swatch", .width = 24, .height = 24, .tooltip = "The tint");
+            }
+        }
 
         // UI_BUTTON gives whether the button was clicked since the last draw; a tooltip shows when the pointer rests on its element
         if (UI_BUTTON("Click me", .id = "button", .tooltip = "Counts the clicks in the panel's title"))
@@ -916,6 +974,8 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     // Ui_Init looks up ui's functions, which the manifest's dependency on ui makes sure exist
     SHU_ReturnResult(Ui_Init(&UI_PLUGIN, plugin));
+    SHU_ReturnResult(ECSService_GetFunction(plugin, (ECSFunction *)&DRAW.NewImage, "draw.newImage", "handle<draw.image>(int width, int height, buffer pixels, out string error)"));
+    SHU_ReturnResult(ECSService_GetFunction(plugin, (ECSFunction *)&DRAW.FreeImage, "draw.freeImage", "void(handle<draw.image> image)"));
 
     // Ui_PanelType completes the type with ui's part: its Draw shows what View describes, and its events go to ui, which calls the callbacks of the
     // elements they reach; Up and Down choose a list's or the tree's next item and the one before, and Right and Left open and close the tree's chosen

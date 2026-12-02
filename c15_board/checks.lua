@@ -1,5 +1,6 @@
 -- the checks of the board, which the Lua plugin and the C plugin pass alike: blocks at their places, choosing with a click, Ctrl and a
--- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, and a field in a zoomed block.
+-- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, and the
+-- show's picture, made in memory, whose pixels change with what it gets.
 -- number is the panel's workspace's number
 return function(test, number)
   local function state()
@@ -20,10 +21,18 @@ return function(test, number)
     return panel.x + board.x + x, panel.y + board.y + y
   end
 
+  -- the show's picture: the middle of its box is the grey of what the show gets, and its box's left edge, beside the square that fits the
+  -- box's height, is the block's own colour
+  local function picture(grey, name)
+    local middle, edge = test.pixel(at("show:picture", 0.5, 0.5)), test.pixel(at("show:picture", 0.05, 0.5))
+    test.match({ middle, edge ~= middle }, { grey, true }, name)
+  end
+
   -- each block is at its place on the board, where the view at its start shows the board's 0, 0 at its top left
   local board, add = state().rects.board, state().rects.add
   test.match({ add.x - board.x, add.y - board.y }, { 240, 80 }, "a block at its place")
   test.match(state().shown, 2, "the wired show gets the first number")
+  picture("#333333", "the picture of the first number")
 
   -- a click on a block chooses it alone, Ctrl adds another or takes it out, and a click beside the blocks chooses none
   test.click(at("add", 0.5, 0.1))
@@ -76,10 +85,12 @@ return function(test, number)
   test.move(toPinX, toPinY)
   test.release(toPinX, toPinY)
   test.match({ state().wires, state().shown }, { { "add.sum>show.value", "one.value>add.a", "two.value>add.b" }, 5 }, "a wire from an output to an input")
+  picture("#808080", "the picture of the sum")
   -- an input refuses a wire from its own block, and a right click on a pin takes its wires away
   x, y = at("add.b")
   test.click(x, y, 3)
   test.match({ state().wires, state().shown }, { { "add.sum>show.value", "one.value>add.a" }, 2 }, "a right click takes a pin's wires away")
+  picture("#333333", "the picture of the first number again")
 
   -- the wheel zooms around the pointer: the point under it stays, and the blocks grow
   local width = state().rects.add.width
@@ -98,6 +109,7 @@ return function(test, number)
   x, y = at("two.value")
   test.drag(x, y, at("add.b"))
   test.match(state().shown, 9, "a number typed in a zoomed block")
+  picture("#E6E6E6", "the picture in a zoomed block")
 
   -- the middle button moves the view
   local before = state().rects.one
