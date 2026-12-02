@@ -93,11 +93,15 @@ return {
     test.key("C")
     test.match({ pcall(test.popup, 1), count() - before }, { false, 1 }, "the list closes, and the counter's key after the prefix counts")
 
-    -- the title bar's menu Tools holds the counter's entry, after the core's menus
-    local tools = false
+    -- the title bar's menu Tools, after the core's menus, holds the counter's entry, labelled with its function's description
+    local tools
     for _, part in ipairs(test.titleBar()) do
-      tools = tools or (part.kind == "menu" and part.label == "Tools")
+      tools = part.kind == "menu" and part.label == "Tools" and part.rect or tools
     end
-    test.match(tools, true, "the title bar's menu Tools")
+    test.click(tools.x + tools.width / 2, tools.y + tools.height / 2)
+    test.match(test.menu(), { { label = "Count one more", keys = "Alt+W, C", chosen = true }, { label = "Open Keys" } }, "the menu Tools")
+    before = count()
+    test.choose("Count one more")
+    test.match(count() - before, 1, "the counter's entry counts")
   end,
 }
