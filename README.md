@@ -20,7 +20,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s2_media`: the loaders image and audio, with draw and mixer.
 - `s3_network`: net, over TCP and UDP.
 - `s4_model`: gltf, with draw's lines.
-- `s5_files`: the files panel, Lua's `io`, and fs's recursive watch from Lua and from C.
+- `s5_files`: the files panel, fs's files and folders, and its recursive watch from Lua and from C.
 - `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.
 - `s7_first_party`: the first-party plugins: the settings window, the panel list, the plugin list and the launcher, and the themes.
 - `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips and styled text.

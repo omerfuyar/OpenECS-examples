@@ -1,0 +1,63 @@
+-- fs's files and folders: it reads and writes files, moves, copies and removes files and folders with all in them, and moves them to the
+-- system's trash; each gives true, or nil and why in Lua (OpenECS DESIGN 10.8); the test calls fs as a plugin does, through test.call
+return {
+  preset = "preset_watch.lua",
+  run = function(test)
+    local function call(name, ...)
+      return test.call("fs." .. name, ...)
+    end
+    local function exists(path)
+      return call("info", path) ~= nil
+    end
+    -- a relative path of fs starts at the executable's folder, so the test's folder is whole
+    local root = call("folder", "executable") .. "examples/s5_files/fs_files/"
+    call("remove", root)
+
+    -- write makes the folders above the file, and replaces a file whole; read gives its bytes, a zero byte too
+    test.match({ call("write", root .. "a/b/one.txt", "first") }, { true }, "write makes the folders above the file")
+    test.match({ call("write", root .. "a/b/one.txt", "one\0two") }, { true }, "write replaces the file")
+    test.match(call("read", root .. "a/b/one.txt"), "one\0two", "read gives the bytes")
+    test.match(call("info", root .. "a/b/.one.txt.new"), nil, "write leaves no hidden file behind")
+    -- readPart gives a part, fewer bytes at the end, and an empty text past it
+    test.match(call("readPart", root .. "a/b/one.txt", 4, 2), "tw", "readPart gives a part")
+    test.match(call("readPart", root .. "a/b/one.txt", 4, 100), "two", "fewer bytes at the end")
+    test.match(call("readPart", root .. "a/b/one.txt", 100, 10), "", "an empty text past the end")
+    local data, why = call("read", root .. "a")
+    test.match({ data == nil, why ~= nil }, { true, true }, "a folder is not read, and fs says why")
+
+    -- copy takes a folder with all in it, and refuses a path that is taken and a folder into itself
+    test.match({ call("copy", root .. "a", root .. "c") }, { true }, "copy copies a folder")
+    test.match(call("read", root .. "c/b/one.txt"), "one\0two", "with the files in it")
+    local copied, taken = call("copy", root .. "a/b/one.txt", root .. "c/b/one.txt")
+    test.match({ copied == nil, (taken or ""):find("there already", 1, true) ~= nil }, { true, true }, "copy refuses a path that is taken")
+    test.match(call("copy", root .. "a", root .. "a/b/inner") == nil, true, "a folder is not copied into itself")
+    test.match(exists(root .. "a/b/inner"), false, "and nothing is left of it")
+
+    -- move moves a file or a folder, making the folders above, and refuses a path that is taken
+    test.match({ call("move", root .. "c", root .. "d/e") }, { true }, "move moves a folder")
+    test.match({ exists(root .. "c"), call("read", root .. "d/e/b/one.txt") }, { false, "one\0two" }, "with all in it")
+    test.match(call("move", root .. "a/b/one.txt", root .. "d/e/b/one.txt") == nil, true, "move refuses a path that is taken")
+    test.match(exists(root .. "a/b/one.txt"), true, "and leaves the file where it was")
+
+    -- remove removes a folder with all in it, for good; a path that is not there is removed already
+    test.match({ call("remove", root .. "d") }, { true }, "remove removes a folder with all in it")
+    test.match(exists(root .. "d"), false, "it is gone")
+    test.match({ call("remove", root .. "d") }, { true }, "a path that is not there is removed already")
+
+    -- trash moves a folder to the system's trash, which the test has its own of (OpenECS DESIGN 17.5): on Linux, the Trash specification's
+    -- files/ and info/ in $XDG_DATA_HOME/Trash; Windows has no XDG folders, and there it is the Recycle Bin, which the test does not look in
+    local trashData = os.getenv("XDG_DATA_HOME")
+    test.match({ call("trash", root .. "a") }, { true }, "trash moves a folder to the trash")
+    test.match(exists(root .. "a"), false, "it is gone from its folder")
+    if trashData then
+      local trash = trashData .. "/Trash/"
+      test.match(call("read", trash .. "files/a/b/one.txt"), "one\0two", "and in the trash, with all in it")
+      call("remove", trash)
+    end
+    local trashed, gone = call("trash", root .. "a")
+    test.match({ trashed == nil, gone ~= nil }, { true, true }, "a path that is not there is not trashed")
+
+    call("remove", root)
+    test.match(test.errors(), {}, "the errors")
+  end,
+}

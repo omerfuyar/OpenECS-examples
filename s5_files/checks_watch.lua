@@ -2,24 +2,15 @@
 -- inside it, and gives the changes it was told, by their paths in the folder, such as "a/b/deep.txt:added"; plugin is the plugin's name
 
 return function(test, plugin)
-  -- a relative path of fs starts at the executable's folder, and Lua's io at the working folder, so the folder's path is whole
+  -- a relative path of fs starts at the executable's folder, so the folder's path is whole
   local root = test.call("fs.folder", "executable") .. "examples/s5_files/watched_" .. plugin .. "/"
 
   local function write(path, text)
-    local file = assert(io.open(root .. path, "wb"))
-    file:write(text or "Some text.\n")
-    file:close()
+    assert(test.call("fs.write", root .. path, text or "Some text.\n"))
   end
 
-  -- removes a folder with all in it
+  -- fs removes a folder with all in it
   local function removeAll(path)
-    for _, entry in ipairs(test.call("fs.list", path, "") or {}) do
-      if entry.type == "folder" then
-        removeAll(path .. entry.name .. "/")
-      else
-        os.remove(path .. entry.name)
-      end
-    end
     test.call("fs.remove", path)
   end
 
@@ -62,11 +53,9 @@ return function(test, plugin)
   -- a folder that is moved in with files and folders inside it already: each entry inside it is told as added, and it is watched
   local outside = root:sub(1, -2) .. "_outside/"
   test.call("fs.makeFolder", outside .. "inner")
-  local file = assert(io.open(outside .. "one.txt", "wb"))
-  file:close()
-  file = assert(io.open(outside .. "inner/two.txt", "wb"))
-  file:close()
-  assert(os.rename(outside:sub(1, -2), root .. "made"))
+  assert(test.call("fs.write", outside .. "one.txt", ""))
+  assert(test.call("fs.write", outside .. "inner/two.txt", ""))
+  assert(test.call("fs.move", outside, root .. "made"))
   waitFor({ "made:added", "made/one.txt:added", "made/inner:added", "made/inner/two.txt:added" }, "a folder moved in")
   write("made/inner/three.txt")
   waitFor({ "made/inner/three.txt:added" }, "a file written in the folder moved in")
