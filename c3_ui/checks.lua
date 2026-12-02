@@ -99,7 +99,12 @@ return function(test, number, title)
   test.click(at("fruit"))
   local menu = test.popup(1)
   test.click(menu.x + 10, menu.y + menu.height * 2.5 / 3)
-  test.match(state().fruit, "Cherry", "the dropdown")
+  test.match({ state().fruit, state().fruitChanges }, { "Cherry", 1 }, "the dropdown")
+  -- onChange runs only for another value, and a macro in C gives only that: choosing the chosen fruit again changes nothing
+  test.click(at("fruit"))
+  menu = test.popup(1)
+  test.click(menu.x + 10, menu.y + menu.height * 2.5 / 3)
+  test.match({ state().fruit, state().fruitChanges }, { "Cherry", 1 }, "the chosen fruit chosen again")
   -- typing in it shows only the choices that hold the text, and Return chooses the first of them
   test.click(at("fruit"))
   test.key("A")
@@ -238,7 +243,10 @@ return function(test, number, title)
   test.wait()
 
   test.click(at("item:2"))
-  test.match(state().selected, 2, "the list")
+  test.match({ state().selected, state().listChanges }, { 2, 1 }, "the list")
+  -- a press on the chosen item chooses it again, which is no change: UI_CHANGED in C, and a comparison in Lua's onSelect
+  test.click(at("item:2"))
+  test.match({ state().selected, state().listChanges }, { 2, 1 }, "the chosen item pressed again")
 
   -- the click gave the list the keys, so Down chooses the next item; a list is one stop of Tab, which leaves it and comes back to it
   test.key("Down")
@@ -284,6 +292,10 @@ return function(test, number, title)
   test.drag(fromX, fromY, toX, fromY)
   test.text("Z")
   test.match(state().name, "Z", "the dragged selection replaced")
+  -- Return submits the field: onSubmit in Lua, UI_SUBMITTED in C
+  test.match(state().submitted, nil, "nothing submitted while typing")
+  test.key("Return")
+  test.match(state().submitted, "Z", "the field submitted with Return")
 
   -- the note wraps into more than one line
   test.match(state().rects.note.height > state().rects.name.height, true, "the wrapped text")
