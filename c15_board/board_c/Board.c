@@ -1,0 +1,593 @@
+// The board of the board plugin, in C: the same blocks, wires, ids and state as the Lua plugin in ../board, so both behave the same. UI_BOARD opens a
+// board, and each UI_BLOCK a block at its place; ui writes a block's new place and whether it is chosen back into the plugin's variables at the next
+// draw, as UI_TREE writes a tree's choice. The pins drag and take wires with the props' C functions, which ui calls at once, as a drag needs.
+
+#include "ui.h" // ui's functions and macros; it includes OpenECS.h
+
+#include <stdio.h>
+#include <stdlib.h>
+
+#define COUNT(array) (sizeof(array) / sizeof((array)[0]))
+
+/// @brief The most blocks and wires the example's board holds; ui's board has no such limit.
+#define MOST_BLOCKS 64
+#define MOST_WIRES 64
+
+/// @brief The type of a pin's drag: the pin's id.
+#define PIN "board.pin"
+
+/// @brief ui's functions, and what the macros describe into.
+static Ui UI_PLUGIN;
+
+/// @brief A kind of block: its title, its colour, and its pins' names, inputs on the left and outputs on the right.
+typedef struct Kind
+{
+    const char *name;
+    const char *title;
+    const char *color;
+    const char *ins[2]; // nullptr ends them
+    const char *out;    // nullptr for none
+} Kind;
+
+static const Kind KINDS[] = {
+    {"number", "Number", "#3B5B7E", {nullptr}, "value"},
+    {"add", "Add", "#4E6B3A", {"a", "b"}, "sum"},
+    {"show", "Show", "#7A5233", {"value"}, nullptr},
+};
+
+/// @brief A block of the board, with the ids of its elements, which ui keeps until the next draw.
+typedef struct Block
+{
+    char id[16];
+    const Kind *kind;
+    f64 x;
+    f64 y;
+    bool chosen;
+    f64 value;          // a number's value
+    char valueId[24];   // its number's id
+    char shownId[24];   // a show's text's id
+    char pinIds[3][24]; // its inputs', then its output's
+} Block;
+
+/// @brief A wire from an output's pin to an input's, by their ids.
+typedef struct Wire
+{
+    char from[24];
+    char to[24];
+} Wire;
+
+typedef struct Board Board;
+
+/// @brief What an entry of the board's menu adds: a kind of block, on a board.
+typedef struct Adding
+{
+    Board *board;
+    const Kind *kind;
+} Adding;
+
+/// @brief A panel's state: its blocks and wires, and what the checks read.
+struct Board
+{
+    ECSPanel panel;
+    f32 scale;
+    Block blocks[MOST_BLOCKS];
+    usz blockCount;
+    Wire wires[MOST_WIRES];
+    usz wireCount;
+    i32 moves;       // the drags and arrows that moved blocks
+    char opened[16]; // the block opened last
+    i32 made;        // the blocks the menu added
+    f64 menuX;       // where on the board the menu opened
+    f64 menuY;
+    Adding adding[COUNT(KINDS)];
+};
+
+/// @brief Adds a block of a kind at a place, with its elements' ids.
+static void AddBlock(Board *board, const char *id, const Kind *kind, f64 x, f64 y, f64 value)
+{
+    if (board->blockCount == MOST_BLOCKS)
+    {
+        return;
+    }
+
+    Block *block = &board->blocks[board->blockCount++];
+    *block = (Block){.kind = kind, .x = x, .y = y, .value = value};
+    snprintf(block->id, sizeof(block->id), "%s", id);
+    snprintf(block->valueId, sizeof(block->valueId), "%s:value", id);
+    snprintf(block->shownId, sizeof(block->shownId), "%s:shown", id);
+
+    for (usz i = 0; i < 2 && kind->ins[i] != nullptr; i++)
+    {
+        snprintf(block->pinIds[i], sizeof(block->pinIds[i]), "%s.%s", id, kind->ins[i]);
+    }
+
+    if (kind->out != nullptr)
+    {
+        snprintf(block->pinIds[2], sizeof(block->pinIds[2]), "%s.%s", id, kind->out);
+    }
+}
+
+static void AddWire(Board *board, const char *from, const char *target)
+{
+    if (board->wireCount < MOST_WIRES)
+    {
+        Wire *wire = &board->wires[board->wireCount++];
+        snprintf(wire->from, sizeof(wire->from), "%s", from);
+        snprintf(wire->to, sizeof(wire->to), "%s", target);
+    }
+}
+
+static Block *FindBlock(Board *board, const char *id, usz length)
+{
+    for (usz i = 0; i < board->blockCount; i++)
+    {
+        if (strlen(board->blocks[i].id) == length && strncmp(board->blocks[i].id, id, length) == 0)
+        {
+            return &board->blocks[i];
+        }
+    }
+
+    return nullptr;
+}
+
+/// @brief The length of a pin's block's id: the part before its last dot.
+static usz BlockPart(const char *pin)
+{
+    const char *dot = strrchr(pin, '.');
+    return dot != nullptr ? (usz)(dot - pin) : strlen(pin);
+}
+
+static bool Input(Board *board, const char *pin, f64 *retValue, i32 depth);
+
+/// @brief What an output gives: a number's value, an add's sum of what its inputs get.
+static bool ValueOf(Board *board, const char *pin, f64 *retValue, i32 depth)
+{
+    Block *block = FindBlock(board, pin, BlockPart(pin));
+
+    if (block == nullptr || depth > MOST_BLOCKS)
+    {
+        return false;
+    }
+
+    if (block->kind == &KINDS[0])
+    {
+        *retValue = block->value;
+        return true;
+    }
+
+    if (block->kind == &KINDS[1])
+    {
+        f64 first = 0.0, second = 0.0;
+        Input(board, block->pinIds[0], &first, depth + 1);
+        Input(board, block->pinIds[1], &second, depth + 1);
+        *retValue = first + second;
+        return true;
+    }
+
+    return false;
+}
+
+/// @brief What an input gets: the value of the output wired to it.
+static bool Input(Board *board, const char *pin, f64 *retValue, i32 depth)
+{
+    for (usz i = 0; i < board->wireCount; i++)
+    {
+        if (strcmp(board->wires[i].to, pin) == 0)
+        {
+            return ValueOf(board, board->wires[i].from, retValue, depth);
+        }
+    }
+
+    return false;
+}
+
+/// @brief Takes away the wires of a pin: those it leaves, and those it reaches.
+static void Unwire(Board *board, const char *pin)
+{
+    usz kept = 0;
+
+    for (usz i = 0; i < board->wireCount; i++)
+    {
+        if (strcmp(board->wires[i].from, pin) != 0 && strcmp(board->wires[i].to, pin) != 0)
+        {
+            board->wires[kept++] = board->wires[i];
+        }
+    }
+
+    board->wireCount = kept;
+}
+
+static SHUResult BoardCreate(ECSPanel panel, const ECSValue *savedState, u32 version, void **retState)
+{
+    (void)savedState;
+    (void)version;
+
+    Board *board = calloc(1, sizeof(Board));
+
+    if (board == nullptr)
+    {
+        return SHUResult_ErrAllocation;
+    }
+
+    board->panel = panel;
+    board->scale = 1.0f;
+
+    for (usz i = 0; i < COUNT(KINDS); i++)
+    {
+        board->adding[i] = (Adding){.board = board, .kind = &KINDS[i]};
+    }
+
+    AddBlock(board, "one", &KINDS[0], 32, 32, 2);
+    AddBlock(board, "two", &KINDS[0], 32, 160, 3);
+    AddBlock(board, "add", &KINDS[1], 240, 80, 0);
+    AddBlock(board, "show", &KINDS[2], 432, 96, 0);
+    AddWire(board, "one.value", "add.a");
+    AddWire(board, "add.sum", "show.value");
+    *retState = board;
+
+    const char *const drops[] = {PIN};
+    return ECSPanel_AcceptDrops(panel, drops, COUNT(drops));
+}
+
+static void BoardDestroy(void *data)
+{
+    free(data);
+}
+
+// Delete takes the chosen blocks away, with their wires; the panel's own Event gets the keys that ui did not take
+static void BoardEvent(void *data, const ECSPanelEvent *event)
+{
+    Board *board = data;
+
+    if (event->type != ECSPanelEventType_KeyDown || strcmp(event->key.name, "Delete") != 0)
+    {
+        return;
+    }
+
+    usz kept = 0;
+
+    for (usz i = 0; i < board->blockCount; i++)
+    {
+        Block *block = &board->blocks[i];
+
+        if (!block->chosen)
+        {
+            board->blocks[kept++] = *block;
+            continue;
+        }
+
+        for (usz pin = 0; pin < COUNT(block->pinIds); pin++)
+        {
+            Unwire(board, block->pinIds[pin]);
+        }
+    }
+
+    board->blockCount = kept;
+    ECSPanel_Redraw(board->panel);
+}
+
+// an output's pin drags its id, which an input of another block takes
+static bool PinDrag(void *user, const ECSValue *item, const char **retType, ECSValue *retValue)
+{
+    (void)user;
+    *retType = PIN;
+    return ECSValue_SetString(retValue, ECSValue_GetString(item, "")) == SHUResult_Ok;
+}
+
+static bool PinDragOver(void *user, UiDrop *drop)
+{
+    (void)user;
+    const char *from = ECSValue_GetString(drop->value, "");
+    const char *target = ECSValue_GetString(drop->item, "");
+    return strcmp(drop->dataType, PIN) == 0 && !(BlockPart(from) == BlockPart(target) && strncmp(from, target, BlockPart(target)) == 0);
+}
+
+// an input takes one wire: a wire dropped on it takes the place of the one it had
+static void PinDrop(void *user, const UiDrop *drop)
+{
+    Board *board = user;
+    const char *target = ECSValue_GetString(drop->item, "");
+    usz kept = 0;
+
+    for (usz i = 0; i < board->wireCount; i++)
+    {
+        if (strcmp(board->wires[i].to, target) != 0)
+        {
+            board->wires[kept++] = board->wires[i];
+        }
+    }
+
+    board->wireCount = kept;
+    AddWire(board, ECSValue_GetString(drop->value, ""), target);
+    ECSPanel_Redraw(board->panel);
+}
+
+// a right click on a pin takes its wires away
+static void PinMenu(void *user, const ECSValue *item, f64 x, f64 y)
+{
+    (void)x;
+    (void)y;
+    Board *board = user;
+    Unwire(board, ECSValue_GetString(item, ""));
+    ECSPanel_Redraw(board->panel);
+}
+
+static void AddFromMenu(void *data)
+{
+    Adding *adding = data;
+    Board *board = adding->board;
+    char id[16];
+    snprintf(id, sizeof(id), "%s%d", adding->kind->name, ++board->made);
+    AddBlock(board, id, adding->kind, board->menuX, board->menuY, 0);
+    ECSPanel_Redraw(board->panel);
+}
+
+// a right click beside the blocks adds a block where it was; ui's boardPoint gives the place on the board
+static void BoardMenu(void *user, const ECSValue *item, f64 x, f64 y)
+{
+    Board *board = user;
+
+    if (ECSValue_GetType(item) == ECSValueType_String)
+    {
+        return;
+    }
+
+    UI_PLUGIN.functions.boardPoint(board->panel, "board", x, y, &board->menuX, &board->menuY);
+    const ECSMenuEntry entries[] = {
+        {.label = "Add a number", .Click = AddFromMenu, .data = &board->adding[0]},
+        {.label = "Add an add", .Click = AddFromMenu, .data = &board->adding[1]},
+        {.label = "Add a show", .Click = AddFromMenu, .data = &board->adding[2]},
+    };
+    // the menu does not open when the panel is not shown, which a right click on it cannot be
+    if (ECSPanel_OpenMenu(board->panel, entries, COUNT(entries)) != SHUResult_Ok)
+    {
+        return;
+    }
+}
+
+/// @brief A pin and its name in a row: an input's on the left, an output's on the right.
+static void PinRow(Board *board, const char *id, const char *name, bool input)
+{
+    UI_ROW(.gap = 6, .align = "center")
+    {
+        if (input)
+        {
+            UI_PIN(id, .side = "in", .shape = "triangle", .tooltip = "Drop an output's wire here; a right click takes its wire away", .user = board,
+                   .onDragOver = PinDragOver, .onDrop = PinDrop, .onMenu = PinMenu);
+            UI_TEXT(name);
+        }
+        else
+        {
+            UI_SPACE(.grow = 1);
+            UI_TEXT(name);
+            UI_PIN(id, .side = "out", .shape = "dot", .tooltip = "Drag to an input to wire them", .user = board, .onDrag = PinDrag, .onMenu = PinMenu);
+        }
+    }
+}
+
+static void BoardView(void *data, ECSSurface *surface)
+{
+    Board *board = data;
+    board->scale = surface->scale;
+
+    // the block that a double click or Return opened since the last draw
+    const char *opened = UI_OPENED_BLOCK("board");
+
+    if (opened != nullptr)
+    {
+        snprintf(board->opened, sizeof(board->opened), "%s", opened);
+    }
+
+    UiWire wires[MOST_WIRES + 1] = {0};
+
+    for (usz i = 0; i < board->wireCount; i++)
+    {
+        wires[i] = (UiWire){.from = board->wires[i].from, .to = board->wires[i].to};
+    }
+
+    char count[48];
+    snprintf(count, sizeof(count), "%zu blocks, %zu wires", board->blockCount, board->wireCount);
+    bool moved = false;
+
+    UI_COLUMN(.id = "root", .grow = 1)
+    {
+        UI_ROW(.style = &UI_PLUGIN.styles.bar)
+        {
+            if (UI_BUTTON("Fit", .id = "fit", .tooltip = "Show every block"))
+            {
+                UI_PLUGIN.functions.fit(board->panel, "board", nullptr);
+            }
+
+            UI_TEXT(count, .id = "count", .color = "textDim");
+        }
+
+        // UI_BLOCK writes a block's new place and whether it is chosen, which a drag, an arrow, a press or a rectangle on the board gave
+        UI_BOARD(wires, .id = "board", .onOpen = true, .user = board, .onMenu = BoardMenu)
+        {
+            for (usz i = 0; i < board->blockCount; i++)
+            {
+                Block *block = &board->blocks[i];
+                f64 x = block->x, y = block->y;
+
+                UI_BLOCK(&block->x, &block->y, &block->chosen, .id = block->id, .title = block->kind->title, .color = block->kind->color)
+                {
+                    for (usz input = 0; input < 2 && block->kind->ins[input] != nullptr; input++)
+                    {
+                        PinRow(board, block->pinIds[input], block->kind->ins[input], true);
+                    }
+
+                    if (block->kind == &KINDS[0])
+                    {
+                        UI_NUMBER(&block->value, .id = block->valueId, .width = 80);
+                    }
+                    else if (block->kind == &KINDS[2])
+                    {
+                        f64 value = 0.0;
+                        char shown[32] = "nothing";
+
+                        if (Input(board, block->pinIds[0], &value, 0))
+                        {
+                            snprintf(shown, sizeof(shown), "%g", value);
+                        }
+
+                        UI_TEXT(shown, .id = block->shownId);
+                    }
+
+                    if (block->kind->out != nullptr)
+                    {
+                        PinRow(board, block->pinIds[2], block->kind->out, false);
+                    }
+                }
+
+                moved = moved || x != block->x || y != block->y;
+            }
+        }
+    }
+
+    board->moves += moved ? 1 : 0;
+}
+
+static SHUResult SetNumber(ECSValue *table, const char *name, f64 number)
+{
+    ECSValue *field = nullptr;
+    SHU_ReturnResult(ECSValue_SetTableField(table, name, &field));
+    ECSValue_SetNumber(field, number);
+    return SHUResult_Ok;
+}
+
+static SHUResult AddString(ECSValue *list, const char *text)
+{
+    ECSValue *item = nullptr;
+    SHU_ReturnResult(ECSValue_AddListItem(list, &item));
+    return ECSValue_SetString(item, text);
+}
+
+/// @brief Saves an element's rectangle in the panel's pixels, when it is shown.
+static SHUResult SaveRect(const Board *board, ECSValue *rects, const char *id)
+{
+    static const char *const NAMES[] = {"x", "y", "width", "height"};
+    const ECSValue *rect = UI_PLUGIN.functions.rect(board->panel, id);
+    ECSValue *saved = nullptr;
+
+    if (ECSValue_GetType(rect) != ECSValueType_Table || id[0] == '\0')
+    {
+        return SHUResult_Ok;
+    }
+
+    SHU_ReturnResult(ECSValue_SetTableField(rects, id, &saved));
+    ECSValue_SetTable(saved);
+
+    for (usz j = 0; j < COUNT(NAMES); j++)
+    {
+        SHU_ReturnResult(SetNumber(saved, NAMES[j], ECSValue_GetNumber(ECSValue_GetTableField(rect, NAMES[j]), 0.0) * board->scale));
+    }
+
+    return SHUResult_Ok;
+}
+
+static int CompareTexts(const void *first, const void *second)
+{
+    return strcmp(*(const char *const *)first, *(const char *const *)second);
+}
+
+// the rectangles, the places, the chosen blocks and the wires are saved, sorted as the Lua plugin saves them, so the test can read them
+static SHUResult BoardSaveState(void *data, ECSValue *retSavedState)
+{
+    Board *board = data;
+    ECSValue_SetTable(retSavedState);
+    ECSValue *rects = nullptr, *places = nullptr, *chosen = nullptr, *wires = nullptr;
+    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "rects", &rects));
+    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "places", &places));
+    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "chosen", &chosen));
+    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "wires", &wires));
+    ECSValue_SetTable(rects);
+    ECSValue_SetTable(places);
+    ECSValue_SetTable(chosen);
+    ECSValue_SetTable(wires);
+    SHU_ReturnResult(SaveRect(board, rects, "board"));
+    SHU_ReturnResult(SaveRect(board, rects, "fit"));
+    const char *chosenIds[MOST_BLOCKS];
+    usz chosenCount = 0;
+
+    for (usz i = 0; i < board->blockCount; i++)
+    {
+        Block *block = &board->blocks[i];
+        const char *ids[] = {block->id, block->valueId, block->shownId, block->pinIds[0], block->pinIds[1], block->pinIds[2]};
+
+        for (usz j = 0; j < COUNT(ids); j++)
+        {
+            SHU_ReturnResult(SaveRect(board, rects, ids[j]));
+        }
+
+        ECSValue *place = nullptr;
+        SHU_ReturnResult(ECSValue_SetTableField(places, block->id, &place));
+        ECSValue_SetTable(place);
+        SHU_ReturnResult(SetNumber(place, "x", block->x));
+        SHU_ReturnResult(SetNumber(place, "y", block->y));
+
+        if (block->chosen)
+        {
+            chosenIds[chosenCount++] = block->id;
+        }
+    }
+
+    qsort(chosenIds, chosenCount, sizeof(chosenIds[0]), CompareTexts);
+
+    for (usz i = 0; i < chosenCount; i++)
+    {
+        SHU_ReturnResult(AddString(chosen, chosenIds[i]));
+    }
+
+    char wireTexts[MOST_WIRES][50];
+    const char *wireIds[MOST_WIRES];
+
+    for (usz i = 0; i < board->wireCount; i++)
+    {
+        snprintf(wireTexts[i], sizeof(wireTexts[i]), "%s>%s", board->wires[i].from, board->wires[i].to);
+        wireIds[i] = wireTexts[i];
+    }
+
+    qsort(wireIds, board->wireCount, sizeof(wireIds[0]), CompareTexts);
+
+    for (usz i = 0; i < board->wireCount; i++)
+    {
+        SHU_ReturnResult(AddString(wires, wireIds[i]));
+    }
+
+    SHU_ReturnResult(SetNumber(retSavedState, "moves", board->moves));
+    f64 shown = 0.0;
+
+    if (Input(board, "show.value", &shown, 0))
+    {
+        SHU_ReturnResult(SetNumber(retSavedState, "shown", shown));
+    }
+
+    if (board->opened[0] != '\0')
+    {
+        ECSValue *opened = nullptr;
+        SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "opened", &opened));
+        SHU_ReturnResult(ECSValue_SetString(opened, board->opened));
+    }
+
+    return SHUResult_Ok;
+}
+
+SHUResult ECSPlugin_Init(ECSPlugin plugin)
+{
+    SHU_ReturnResult(Ui_Init(&UI_PLUGIN, plugin));
+
+    const UiPanelTypeDesc desc = {
+        .type =
+            {
+                .name = "panel",
+                .title = "Board in C",
+                .Create = BoardCreate,
+                .Destroy = BoardDestroy,
+                .Event = BoardEvent,
+                .SaveState = BoardSaveState,
+            },
+        .View = BoardView,
+    };
+
+    return ECSPanelType_Register(plugin, Ui_PanelType(&UI_PLUGIN, &desc));
+}

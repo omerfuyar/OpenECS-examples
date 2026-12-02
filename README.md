@@ -16,6 +16,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c12_sketch`: a whole tool, `sketch_c` in C and `sketch_lua` in Lua, which do the same things.
 - `c13_workers`: workers, Lua scripts on threads of their own, here four that count primes at once while the panel stays free.
 - `c14_structs`: structs, plain data of a C plugin that Lua uses as cdata of its own type, with fields, methods and operators.
+- `c15_board`: a board of blocks and wires, built with ui's board in Lua and in C: choosing, moving, wiring and zooming.
 - `s1_terminal`: textgrid.
 - `s2_media`: the loaders image and audio, with draw and mixer.
 - `s3_network`: net, over TCP and UDP.
