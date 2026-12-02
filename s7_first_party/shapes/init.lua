@@ -1,4 +1,4 @@
--- Two panel types and a setting. The panel list (Alt+W, then N) finds the panel types, and the settings window (Alt+W, then ",") changes the setting.
+-- Two panel types and a setting. The panel list (Alt+W, then .) finds the panel types, and the settings window (Alt+W, then ",") changes the setting.
 
 local ecs = require("ecs")
 local draw = require("draw")

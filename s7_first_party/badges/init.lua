@@ -1,4 +1,4 @@
--- A badge, a panel that needs the shapes plugin: disabling shapes in the plugin list disables badges too, and enabling badges enables shapes.
+-- A badge, a panel that needs the shapes plugin: shapes stays enabled in the plugin list until badges is disabled, and enabling badges enables shapes.
 
 local ecs = require("ecs")
 local draw = require("draw")
