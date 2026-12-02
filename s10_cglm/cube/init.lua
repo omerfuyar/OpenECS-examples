@@ -1,5 +1,5 @@
 -- A cube's edges, turned and seen in perspective: the cglm standard plugin makes the matrices, with cglm's functions, and the draw plugin draws the lines.
--- cglm's vectors, quaternions and matrices are structs (c14_structs): a vector is a table of x, y and z, and a matrix a list of 16 numbers, column by column.
+-- cglm's vectors, quaternions and matrices are structs (c14_structs): a vector is cdata with the fields x, y and z, and a matrix cdata of 16 numbers, column by column.
 -- Its functions are named as cglm's, without glm_: glm_mat4_mul is cglm.mat4Mul, so cglm's documentation tells what each does.
 -- The functions about a struct are its methods too, and some are operators: m1 * m2 is cglm.mat4Mul(m1, m2), and q:mat4() is cglm.quatMat4(q).
 

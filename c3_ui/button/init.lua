@@ -4,7 +4,7 @@
 local ecs = require("ecs")
 
 -- require with a plugin's name gives that plugin's functions; the manifest must depend on it, so it loads first
--- editors complete them from the definitions that the build writes, which .luarc.json names (README.md, "Editors")
+-- editors complete them from the definitions that the build writes, which .luarc.json names (README.md)
 local ui = require("ui")
 
 -- a style is a table of the props of an element's look, kept in a variable so elements share it; an element's style prop takes it, and the
