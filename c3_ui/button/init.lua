@@ -174,6 +174,9 @@ function Controls:openFinder()
     width = 160,
     height = 120,
     edit = "query",
+    -- its look: the colour selected behind its elements, and no line around it, in place of ui's overlay and frame
+    background = "selected",
+    border = false,
     view = function()
       local rows = {}
 

@@ -508,6 +508,9 @@ static void OpenFinder(Controls *controls)
         .View = FinderView,
         .Closed = FinderClosed,
         .edit = "query",
+        // its look: the colour selected behind its elements, and no line around it, in place of ui's overlay and frame
+        .background = "selected",
+        .border = "",
         .user = controls,
     };
 

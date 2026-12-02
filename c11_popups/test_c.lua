@@ -7,6 +7,6 @@ return {
   preset = "preset_c.lua",
   run = function(test)
     submenu(test)
-    find(test)
+    find(test, "picker_c.find")
   end,
 }
