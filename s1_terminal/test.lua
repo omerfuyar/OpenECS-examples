@@ -6,6 +6,10 @@ return {
       return test.session().workspaces[1].windows[1].panels[1].state
     end
 
+    test.text("help")
+    test.key("Return")
+    test.match(state().output, "help, echo TEXT, bold TEXT, time, clear", "help")
+
     test.text("echo hello")
     test.key("Return")
     test.match(state().output, "hello", "echo")
@@ -58,5 +62,10 @@ return {
     test.match(state().size, 14, "the smaller font")
     test.key("Ctrl+0")
     test.match({ state().size, state().columns }, { 16, columns }, "the font size set back")
+
+    -- clear empties the grid, so only the command line is left on it
+    test.text("clear")
+    test.key("Return")
+    test.match({ state().output, state().screen:match("^> %s*$") ~= nil }, { "", true }, "clear")
   end,
 }
