@@ -81,9 +81,8 @@ return {
     -- a right click opens the entry's menu, whose Copy copies it
     test.call("runner.forget")
     test.click(log.x + 400, log.y + 102, 3)
-    local menu = test.popup(1)
-    assert(menu, "a right click opens a menu")
-    test.click(menu.x + 20, menu.y + menu.height * 3 / 4)
+    assert(test.menu(), "a right click opens a menu")
+    test.choose("Copy")
     test.match(state(), { clipboard = "Running main.lua\nstarted" }, "the menu's Copy copies the entry")
 
     -- the Show dropdown shows the entries from a level up, at once, which the panel's state keeps: Error hides the info's entry,

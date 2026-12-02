@@ -120,8 +120,8 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
     *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .tab = 1, .tool = 1, .count = 3, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
     *retState = state;
 
-    // the panel takes the tree's nodes that are dragged onto it, as data of the core's drag and drop
-    const char *const drops[] = {"example.node"};
+    // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
+    const char *const drops[] = {"example.node", "example.fruit"};
     return ECSPanel_AcceptDrops(panel, drops, COUNT(drops));
 }
 
@@ -267,13 +267,16 @@ static void TreeRename(void *user)
     snprintf(controls->renamed, sizeof(controls->renamed), "%s", controls->menuNode);
 }
 
-// a right click on a node chooses it, unless it is chosen, and gives its id and the place, where the tree opens a menu about the node
+// a right click on a node chooses it, unless it is chosen, and gives its id, and the tree opens the core's menu about the node at the pointer
 static void TreeMenu(void *user, const ECSValue *item, f64 x, f64 y)
 {
+    (void)x;
+    (void)y;
     Controls *controls = user;
     snprintf(controls->menuNode, sizeof(controls->menuNode), "%s", ECSValue_GetString(item, ""));
-    const UiMenuEntry entries[] = {{.label = "Rename", .onClick = TreeRename, .user = controls}, {0}};
-    Ui_Menu(&UI_PLUGIN, controls->panel, x, y, entries);
+    const ECSMenuEntry entries[] = {{.label = "Rename", .Click = TreeRename, .data = controls}};
+    SHUResult result = ECSPanel_OpenMenu(controls->panel, entries, 1);
+    (void)ECS_Check(UI_PLUGIN.plugin, result == SHUResult_Ok, "The tree's menu does not open: %s", SHUResult_String(result));
 }
 
 // a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one
@@ -439,6 +442,31 @@ static void FinderChoose(Controls *controls, i32 fruit)
     ECSPanel_Redraw(controls->panel);
 }
 
+// a press on a fruit of the finder and a move of the pointer drag the fruit out of the popup, as a panel's list drags its items
+static bool FinderDrag(void *user, const ECSValue *item, const char **retType, ECSValue *retValue)
+{
+    Controls *controls = user;
+    i32 found[COUNT(FRUITS)];
+    usz count = Matching(controls->query, found);
+    i32 index = (i32)ECSValue_GetNumber(item, 0.0);
+
+    if (index < 1 || (usz)index > count)
+    {
+        return false;
+    }
+
+    *retType = "example.fruit";
+    ECSValue_SetNumber(retValue, found[index - 1]);
+    return true;
+}
+
+// a fruit dragged from the finder and dropped on the Fruit dropdown chooses it
+static void FruitDrop(void *user, const UiDrop *drop)
+{
+    Controls *controls = user;
+    controls->fruit = (i32)ECSValue_GetNumber(drop->value, controls->fruit);
+}
+
 // the finder's elements, which ui shows in its popup as it does a panel's: a field and the fruits that hold its text; Return chooses the first
 // fruit, and a click on a row chooses it
 static void FinderView(void *user, ECSSurface *surface)
@@ -450,7 +478,7 @@ static void FinderView(void *user, ECSSurface *surface)
 
     // a container's macro closes it at the end of its block, so the view chooses after the blocks, never by leaving one
     // ui gives the popup its background and frame, so its elements need only room around them
-    UI_COLUMN(.padding = 8, .gap = 4)
+    UI_COLUMN(.padding = 8, .gap = 4, .grow = 1)
     {
         // UI_FIELD writes what was typed since the last draw into the buffer, and gives whether Return was pressed in it
         bool submitted = UI_FIELD(controls->query, sizeof(controls->query), .id = "query", .placeholder = "A fruit");
@@ -461,7 +489,11 @@ static void FinderView(void *user, ECSSurface *surface)
             chosen = found[0];
         }
 
-        UI_COLUMN()
+        // each row shows a tooltip, as an element of a panel does; the list's onDrag drags a fruit out of the popup, onto the Fruit dropdown;
+        // a list scrolls, so it grows into the popup's room
+        // the finder keeps no fruit chosen in the list: a click on a row chooses the fruit, and closes the popup
+        i32 none = 0;
+        UI_LIST(&none, .id = "matches", .grow = 1, .user = controls, .onDrag = FinderDrag)
         {
             for (usz i = 0; i < count; i++)
             {
@@ -472,7 +504,7 @@ static void FinderView(void *user, ECSSurface *surface)
                     chosen = found[i];
                 }
 
-                UI_ROW(.id = MATCH_IDS[i], .clickable = UI_TRUE)
+                UI_ROW(.id = MATCH_IDS[i], .clickable = UI_TRUE, .tooltip = "Drag it onto Fruit to choose it")
                 {
                     UI_TEXT(FRUITS[found[i] - 1]);
                 }
@@ -554,7 +586,8 @@ static void DescribeOptions(Controls *controls)
         UI_ROW(.style = &LABELED)
         {
             UI_TEXT("Fruit");
-            UI_DROPDOWN(&controls->fruit, FRUITS, .id = "fruit");
+            // a fruit dragged from the finder and dropped on the dropdown chooses it
+            UI_DROPDOWN(&controls->fruit, FRUITS, .id = "fruit", .user = controls, .onDrop = FruitDrop);
 
             // Ui_OpenPopup opens a popup of ui's elements, which a function describes with the macros, as a panel's View does
             if (UI_BUTTON("Find", .id = "find"))
@@ -794,7 +827,6 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetString(retSavedState, "tab", TABS[state->tab - 1]));
     SHU_ReturnResult(SetString(retSavedState, "tool", TOOLS[state->tool - 1]));
     SHU_ReturnResult(SetString(retSavedState, "tip", ECSValue_GetString(UI_PLUGIN.functions.tooltip(state->panel), nullptr)));
-    SHU_ReturnResult(SetString(retSavedState, "tipText", ECSValue_GetString(UI_PLUGIN.functions.tooltipText(state->panel), nullptr)));
     SHU_ReturnResult(SetNumber(retSavedState, "selected", state->selected));
     SHU_ReturnResult(SetString(retSavedState, "name", state->name));
     SHU_ReturnResult(SetString(retSavedState, "file", state->file));
