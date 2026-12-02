@@ -181,11 +181,10 @@ function Controls:openFinder()
       local rows = {}
       local found = matching(self.query)
 
-      -- each row shows a tooltip, as an element of a panel does; the list's onDrag drags a fruit out of the popup, onto the Fruit dropdown;
-      -- a list scrolls, so it grows into the popup's room
+      -- each row shows a tooltip, as an element of a panel does; the list's onClick chooses the clicked row's fruit, and its onDrag drags a
+      -- fruit out of the popup, onto the Fruit dropdown; a list scrolls, so it grows into the popup's room
       for i, index in ipairs(found) do
-        rows[i] = ui.row({ id = "match:" .. i, tooltip = "Drag it onto Fruit to choose it", onClick = function() choose(index) end },
-          { ui.text(FRUITS[index]) })
+        rows[i] = ui.row({ id = "match:" .. i, tooltip = "Drag it onto Fruit to choose it" }, { ui.text(FRUITS[index]) })
       end
 
       -- ui gives the popup its background and frame, so its elements need only room around them
@@ -198,7 +197,7 @@ function Controls:openFinder()
               choose(found[1])
             end
           end }),
-        ui.list({ id = "matches", grow = 1, onDrag = function(i) return "example.fruit", found[i] end }, rows),
+        ui.list({ id = "matches", grow = 1, onClick = function(i) choose(found[i]) end, onDrag = function(i) return "example.fruit", found[i] end }, rows),
       })
     end,
     closed = function()
@@ -221,6 +220,8 @@ local START = {
   countDragging = false,
   size = 2,
   fruit = 1,
+  fruitChanges = 0,
+  listChanges = 0,
   item = 1,
   count = 3,
   tab = 1,
@@ -293,7 +294,7 @@ function Controls:view(surface)
   -- a selector's choices are labels, as a button's: an icon alone makes a choice as narrow as the icon with padding beside it; tooltips
   -- and keys, one for each choice, name each in the tooltip over it, and a choice without a text of its own shows tooltip
   barIcons[#barIcons + 1] = ui.selector(self.tool, { { ui.icon("move") }, { ui.icon("turn") }, { ui.icon("scale") } },
-    { id = "tool", tooltip = "The tool", tooltips = { "Move", "Turn" }, keys = { "W", "E", "R" }, onSelect = set("tool") })
+    { id = "tool", tooltip = "The tool", tooltips = { "Move", "Turn" }, keys = { "W", "E", "R" }, onChange = set("tool") })
 
   -- a long list builds only the items in view and near it, which ui.range gives; the list gets count, its number of items, and first
   local first, last = ui.range(self.panel, "list", ITEM_COUNT)
@@ -338,7 +339,7 @@ function Controls:view(surface)
     end }, { ui.text(("Double-clicked %d times"):format(self.doubled)) }),
     ui.separator(),
     -- tabs choose what shows below them; the panel keeps the chosen one and describes only its elements
-    ui.tabs(self.tab, TABS, { id = "tab", onSelect = set("tab") }),
+    ui.tabs(self.tab, TABS, { id = "tab", onChange = set("tab") }),
     -- a table lines its cells up below its columns' titles; a click on a title sorts by that column, and a second one reverses the order
     TABS[self.tab] == "Table" and ui.column({ gap = 8 }, {
     ui.table(COLUMNS, self:sorted(),
@@ -477,15 +478,19 @@ function Controls:view(surface)
             self.volume, self.kept = value, value
           end }) }),
       ui.row({ style = LABELED },
-        { ui.text("Size"), ui.selector(self.size, SIZES, { id = "size", onSelect = set("size") }) }),
+        { ui.text("Size"), ui.selector(self.size, SIZES, { id = "size", onChange = set("size") }) }),
       ui.row({ style = LABELED },
-        { ui.text("Fruit"), ui.dropdown(self.fruit, FRUITS, { id = "fruit", onSelect = set("fruit"),
+        { ui.text("Fruit"), ui.dropdown(self.fruit, FRUITS, { id = "fruit",
+          -- onChange runs only when the user chooses another fruit, so choosing the chosen one again counts nothing
+          onChange = function(fruit)
+            self.fruit, self.fruitChanges = fruit, self.fruitChanges + 1
+          end,
           -- a fruit dragged from the finder and dropped on the dropdown chooses it
           onDrop = function(_, value) self.fruit = value end }),
           -- ui.popup opens a popup of ui's elements, which the panel describes as it describes its own
           ui.button("Find", { id = "find", onClick = function() self:openFinder() end }) }),
       ui.row({ style = LABELED },
-        { ui.text("Item"), ui.dropdown(self.item, ITEMS, { id = "item", onSelect = set("item") }) }),
+        { ui.text("Item"), ui.dropdown(self.item, ITEMS, { id = "item", onChange = set("item") }) }),
       -- a number field takes a number from min to max: Return gives what is typed to onSubmit, and Up and Down change it by step;
       -- onChange gets the number at each edit, with whether a drag sideways gave it second
       ui.row({ style = LABELED },
@@ -493,9 +498,10 @@ function Controls:view(surface)
           { id = "count", min = 0, max = 10, step = 1, grow = 1, onChange = function(_, dragging)
             self.countDragging = dragging
           end, onSubmit = set("count") }) }),
-      -- a section's heading shows and hides what is below it, at a click; the panel keeps whether it is open
+      -- a section's heading shows and hides what is below it, at a click, which gives onChange the new state, as a toggle does; the panel
+      -- keeps whether it is open
       -- a colour element is a swatch, which a click opens in a picker; onChange gets the colour a press in the picker ends on
-      ui.section("Colour", { id = "colors", open = self.colors, onToggle = set("colors") }, {
+      ui.section("Colour", { id = "colors", open = self.colors, onChange = set("colors") }, {
         ui.row({ style = LABELED }, { ui.text("Tint"), ui.color(self.tint, { id = "tint", onChange = set("tint") }) }),
       }),
     }),
@@ -509,14 +515,17 @@ function Controls:view(surface)
         grow = 0,
         border = "frame",
         selected = self.selected,
-        onSelect = set(
-          "selected")
+        -- a press gives onSelect the item it chooses, also the chosen one, so the panel counts only the presses that choose another
+        onSelect = function(item)
+          self.listChanges = self.listChanges + (item ~= self.selected and 1 or 0)
+          self.selected = item
+        end,
       },
       items),
     -- a path is a field with a button that opens the system's file dialog; the chosen file goes to onSubmit, as a typed path does at Return
     ui.row({ style = LABELED }, { ui.text("File"), ui.path(self.file, { id = "file", grow = 1, pattern = "lua", onSubmit = set("file") }) }),
     -- a field keeps what is typed while it has the keys; Left, Right, Home and End move its cursor, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste
-    ui.row({ style = LABELED }, { ui.text("Name"), ui.field(self.name, { id = "name", grow = 1, placeholder = "Your name", onChange = set("name") }) }),
+    ui.row({ style = LABELED }, { ui.text("Name"), ui.field(self.name, { id = "name", grow = 1, placeholder = "Your name", onChange = set("name"), onSubmit = set("submitted") }) }),
     -- text with wrap = true breaks into lines at the width of its column
     ui.text(NOTE, { id = "note", style = STYLES.note, wrap = true }),
     -- in a row, wrapped text and columns share what the other children leave, and a growing column's text breaks at the width it grows to
@@ -555,6 +564,9 @@ function Controls:saveState()
     renamed = self.renamed,
     size = SIZES[self.size],
     fruit = FRUITS[self.fruit],
+    fruitChanges = self.fruitChanges,
+    listChanges = self.listChanges,
+    submitted = self.submitted,
     finding = self.finder ~= nil and self.query or nil,
     secondMatch = second and { x = second.x * self.scale, y = second.y * self.scale, width = second.width * self.scale, height = second.height * self.scale },
     item = ITEMS[self.item],

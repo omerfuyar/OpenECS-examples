@@ -43,7 +43,7 @@ function Source:view()
   end
 
   return ui.column({ padding = 12, gap = 8 }, {
-    ui.selector(self.file, FILES, { id = "file", onSelect = function(file)
+    ui.selector(self.file, FILES, { id = "file", onChange = function(file)
       self:load(file)
     end }),
     ui.scroll({ id = "code", grow = 1 }, lines),

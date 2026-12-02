@@ -125,7 +125,7 @@ function Primes:view(surface)
     ui.text("Four workers count the primes, each on a thread of its own. Drag the panel or open its menu while they count: it stays free.", { wrap = true }),
     ui.row({ gap = 8, align = "center" }, {
       ui.text("Below"),
-      ui.selector(self.limit, LIMITS, { id = "limit", onSelect = function(limit) self.limit = limit end }),
+      ui.selector(self.limit, LIMITS, { id = "limit", onChange = function(limit) self.limit = limit end }),
     }),
     ui.row({ gap = 8 }, {
       ui.button("Start", { id = "start", onClick = function() start(self) end }),

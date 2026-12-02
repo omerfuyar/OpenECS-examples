@@ -74,12 +74,15 @@ typedef struct Controls
     bool countDragging;  // whether a drag sideways gave the count's last change
     i32 size;            // the chosen size's number in SIZES, from 1
     i32 fruit;           // the chosen fruit's number in FRUITS, from 1
+    i32 fruitChanges;    // the times the user chose another fruit in the dropdown
+    i32 listChanges;     // the times a press chose another item of the list
     i32 item;            // the chosen item's number in ITEMS, from 1
     f64 count;
     i32 tab;      // the chosen tab's number in TABS, from 1
     i32 tool;     // the chosen tool's number in TOOLS, from 1
     i32 selected; // the list's chosen item, from 1
     char name[64];
+    char submitted[64]; // the name when Return was last pressed in its field
     char file[256];
     const char *node;   // the tree's chosen node's id
     const char *opened; // the tree's node last opened, with a double click or Return
@@ -480,31 +483,34 @@ static void FinderView(void *user, ECSSurface *surface)
     // ui gives the popup its background and frame, so its elements need only room around them
     UI_COLUMN(.padding = 8, .gap = 4, .grow = 1)
     {
-        // UI_FIELD writes what was typed since the last draw into the buffer, and gives whether Return was pressed in it
-        bool submitted = UI_FIELD(controls->query, sizeof(controls->query), .id = "query", .placeholder = "A fruit");
+        // UI_FIELD writes what was typed since the last draw into the buffer, and gives whether it changed; UI_SUBMITTED whether Return was pressed in it
+        UI_FIELD(controls->query, sizeof(controls->query), .id = "query", .placeholder = "A fruit");
         usz count = Matching(controls->query, found);
 
-        if (submitted && count > 0)
+        if (UI_SUBMITTED("query") && count > 0)
         {
             chosen = found[0];
         }
 
-        // each row shows a tooltip, as an element of a panel does; the list's onDrag drags a fruit out of the popup, onto the Fruit dropdown;
+        // each row shows a tooltip, as an element of a panel does; the list's .onClick = true makes its rows clicked, which UI_CLICKED_ITEM
+        // gives, and its onDrag drags a fruit out of the popup, onto the Fruit dropdown;
         // a list scrolls, so it grows into the popup's room
         // the finder keeps no fruit chosen in the list: a click on a row chooses the fruit, and closes the popup
         i32 none = 0;
-        UI_LIST(&none, .id = "matches", .grow = 1, .user = controls, .onDrag = FinderDrag)
+        i32 clicked = UI_CLICKED_ITEM("matches");
+
+        if (clicked >= 1 && (usz)clicked <= count)
+        {
+            chosen = found[clicked - 1];
+        }
+
+        UI_LIST(&none, .id = "matches", .grow = 1, .onClick = true, .user = controls, .onDrag = FinderDrag)
         {
             for (usz i = 0; i < count; i++)
             {
                 static const char *const MATCH_IDS[] = {"match:1", "match:2", "match:3"};
 
-                if (UI_CLICKED(MATCH_IDS[i]))
-                {
-                    chosen = found[i];
-                }
-
-                UI_ROW(.id = MATCH_IDS[i], .clickable = UI_TRUE, .tooltip = "Drag it onto Fruit to choose it")
+                UI_ROW(.id = MATCH_IDS[i], .tooltip = "Drag it onto Fruit to choose it")
                 {
                     UI_TEXT(FRUITS[found[i] - 1]);
                 }
@@ -587,7 +593,11 @@ static void DescribeOptions(Controls *controls)
         {
             UI_TEXT("Fruit");
             // a fruit dragged from the finder and dropped on the dropdown chooses it
-            UI_DROPDOWN(&controls->fruit, FRUITS, .id = "fruit", .user = controls, .onDrop = FruitDrop);
+            // UI_DROPDOWN gives whether the user chose another fruit, so choosing the chosen one again counts nothing
+            if (UI_DROPDOWN(&controls->fruit, FRUITS, .id = "fruit", .user = controls, .onDrop = FruitDrop))
+            {
+                controls->fruitChanges++;
+            }
 
             // Ui_OpenPopup opens a popup of ui's elements, which a function describes with the macros, as a panel's View does
             if (UI_BUTTON("Find", .id = "find"))
@@ -614,7 +624,7 @@ static void DescribeOptions(Controls *controls)
             }
         }
 
-        // a section's heading shows and hides what is below it, at a click, which UI_SECTION writes into the bool
+        // a section's heading shows and hides what is below it, at a click, which UI_SECTION writes into the bool, as UI_TOGGLE does
         // a colour element is a swatch, which a click opens in a picker; UI_COLOR writes the colour a press in the picker ends on
         UI_SECTION(&controls->colors, "Colour", .id = "colors")
         {
@@ -657,7 +667,7 @@ static void ControlsView(void *data, ECSSurface *surface)
         char doubled[64];
         snprintf(doubled, sizeof(doubled), "Double-clicked %d times", state->doubled);
 
-        UI_ROW(.id = "twice", .clickable = UI_TRUE, .tooltip = "Counts double clicks")
+        UI_ROW(.id = "twice", .onClick = true, .tooltip = "Counts double clicks")
         {
             UI_TEXT(doubled);
         }
@@ -698,6 +708,12 @@ static void ControlsView(void *data, ECSSurface *surface)
             }
         }
 
+        // UI_LIST opens a block, so UI_CHANGED says after it whether a press chose another item, as every macro that writes a value gives it
+        if (UI_CHANGED("list"))
+        {
+            state->listChanges++;
+        }
+
         // a path is a field with a button that opens the system's file dialog; UI_PATH writes the typed or chosen path into its buffer
         UI_ROW(.style = &LABELED)
         {
@@ -710,6 +726,12 @@ static void ControlsView(void *data, ECSSurface *surface)
         {
             UI_TEXT("Name");
             UI_FIELD(state->name, sizeof(state->name), .id = "name", .grow = 1);
+
+            // UI_SUBMITTED says whether Return was pressed in the field, which UI_FIELD described before
+            if (UI_SUBMITTED("name"))
+            {
+                snprintf(state->submitted, sizeof(state->submitted), "%s", state->name);
+            }
         }
 
         // text with wrap = true breaks into lines at the width of its column
@@ -805,6 +827,9 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetBool(retSavedState, "countDragging", state->countDragging));
     SHU_ReturnResult(SetString(retSavedState, "size", SIZES[state->size - 1]));
     SHU_ReturnResult(SetString(retSavedState, "fruit", FRUITS[state->fruit - 1]));
+    SHU_ReturnResult(SetNumber(retSavedState, "fruitChanges", state->fruitChanges));
+    SHU_ReturnResult(SetNumber(retSavedState, "listChanges", state->listChanges));
+    SHU_ReturnResult(SetString(retSavedState, "submitted", state->submitted[0] != '\0' ? state->submitted : nullptr));
     SHU_ReturnResult(SetString(retSavedState, "finding", state->finder != nullptr ? state->query : nullptr));
 
     // the second row of the finder, in its popup's pixels
