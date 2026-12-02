@@ -26,4 +26,4 @@ OpenECS's DESIGN.md, section 17.6, says what an example is and how its comments 
 - The examples are the tests of OpenECS and OpenECS-std. A change there that breaks an example changes the example in the same piece of work, so every test passes.
 - Before each commit, run `.github/scripts/check.sh` here, in place of OpenECS's: it formats the changed C files of the examples and checks them with clang-tidy, and checks the changed Lua files with the Lua language server when it is installed. clang-tidy needs OpenECS's Debug build first.
 - OpenECS's `examples/` submodule moves to a change here in a pull request to OpenECS, in the order of OpenECS's pull-requests skill.
-- Examples teach how OpenECS and its standard plugins behave. Each explains a concept the first time it uses it, and not the example's own logic. Examples 1 to 12 teach OpenECS; from 13, each teaches a standard plugin or a first-party plugin.
+- Examples teach how OpenECS and its standard plugins behave. Each explains a concept the first time it uses it, and not the example's own logic. The `c` examples teach OpenECS; the `s` examples each teach a standard plugin or a first-party plugin.

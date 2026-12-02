@@ -1,5 +1,6 @@
 -- Panels that keep the dots clicked on them. Sessions save each panel's dots, and the plugin's count of every dot placed.
--- A session is a tool as it was left: OpenECS saves it when the tool quits and builds the tool from it next time.
+-- A session is a tool as it was left: any saved session keeps the plugin's state, and with the setting ecs.keepSession on, OpenECS saves
+-- the tool's last session when it quits and builds the tool from it next time.
 
 local ecs = require("ecs")
 

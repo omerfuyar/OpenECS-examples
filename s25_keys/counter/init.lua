@@ -1,3 +1,6 @@
+-- A counter whose function has keys and a menu entry, for the keys standard plugin to list: the key list shows each function that keys can
+-- run, and changes, removes and adds its keys in the user's settings.
+
 local ecs = require("ecs")
 
 local ui = require("ui")
