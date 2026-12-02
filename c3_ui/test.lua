@@ -63,53 +63,65 @@ return {
     test.click(row(2))
     test.match(state().nodes, { "main" }, "a press alone chooses one again")
 
-    -- a right click beside the elements reaches the root's onMenu, which opens the panel's menu there: its entries are a row each, with a line between the
-    -- first and the second, and Reset is enabled only when there are clicks
+    -- a right click beside the elements reaches the root's onMenu, which opens the core's menu at the pointer (OpenECS DESIGN 4.7): a heading
+    -- names the clicks' entries, a line sets More apart, and Reset is dimmed when there are no clicks, with why in its tooltip
     local clicks = state().clicks
     local corner = test.rect(1)
-    test.click(corner.x + corner.width - 20, corner.y + corner.height - 20, 3)
-    local menu = test.popup(1)
-    test.click(menu.x + 10, menu.y + 10)
-    test.match(state().clicks, clicks + 1, "the menu's first entry")
-    -- the menu gives the core its entries, so test.menu reads them as it reads the core's menus; a line is not an entry
-    test.click(corner.x + corner.width - 20, corner.y + corner.height - 20, 3)
+    local function open()
+      test.click(corner.x + corner.width - 20, corner.y + corner.height - 20, 3)
+    end
+    open()
+    test.choose("Add a click")
+    test.match(state().clicks, clicks + 1, "the menu's entry")
+    -- test.menu reads the menu's entries: the heading cannot be chosen, the first entry that can is chosen, and a line is not an entry
+    open()
     test.match(test.menu(), {
+      { label = "Clicks", enabled = false, chosen = false },
       { label = "Add a click", enabled = true, chosen = true },
       { label = "Reset the clicks", enabled = true, chosen = false },
       { label = "More", enabled = true, chosen = false },
     }, "the menu's entries")
-    -- and the menu's rectangle is its popup's
-    local shown, popup = test.menu(), test.popup(1)
-    test.match({ shown.rect, shown.window }, { { x = popup.x, y = popup.y, width = popup.width, height = popup.height }, popup.window },
-      "the menu's rectangle")
     test.key("Down")
-    test.match(test.menu()[2].chosen, true, "Down goes past the line to Reset")
+    test.match(test.menu()[3].chosen, true, "Down goes to Reset")
     test.key("Return")
     test.match(state().clicks, 0, "Return runs Reset")
-    -- More opens its entries beside the menu, which stays open: Right opens it, Left closes it, Return opens it again, and Return runs its
-    -- first entry
-    test.click(corner.x + corner.width - 20, corner.y + corner.height - 20, 3)
     -- test.choose fails on an entry that is not enabled, as Reset is with no clicks, and on a label that no entry has
+    open()
     local chose, problem = pcall(test.choose, "Reset the clicks")
     test.match({ chose, problem:find('the entry "Reset the clicks" is not enabled', 1, true) ~= nil }, { false, true }, problem)
     chose, problem = pcall(test.choose, "Nothing")
     test.match({ chose, problem:find('the menu has no entry "Nothing"', 1, true) ~= nil }, { false, true }, problem)
+    -- the entries are the heading, Add, Reset and More, with the line before More, inside the menu's padding; a line is less high than an entry
+    local whole, pad = test.menu().rect, 6 * test.setting("ecs.scale")
+    local rowHeight = (whole.height - 2 * pad - (2 * pad + 1)) / 4
+    local function rowAt(index)
+      return whole.x + 10, whole.y + pad + rowHeight * (index - 0.5) + (index > 3 and 2 * pad + 1 or 0)
+    end
+    -- resting the pointer on the dimmed Reset shows why it is dimmed, and does not choose it
+    test.move(rowAt(3))
+    test.wait(0.8)
+    test.match({ test.tooltip(), test.menu()[3].chosen }, { { text = "There are no clicks to reset" }, false }, "the dimmed entry's tooltip")
+    -- More opens its entries beside the menu, which stays open: Up goes past the dimmed Reset to it, Right opens it, Left closes it, Return
+    -- opens it again, and Return runs its first entry
+    test.move(rowAt(2))
+    test.match(test.tooltip(), nil, "the tooltip goes with the pointer")
     test.key("Up")
+    test.match(test.menu()[4].chosen, true, "Up goes past the heading and the dimmed entry, round to More")
     test.key("Right")
-    local whole, more = test.popup(1), test.popup(2)
+    local more = test.menu().rect
     test.match(test.menu(), { { label = "Add ten clicks", chosen = true } }, "the submenu takes the keys")
-    test.match(more.x + more.width, whole.x, "the submenu beside the menu, on its left as the menu is at the window's right edge")
+    test.match(more.x < whole.x, true, "the submenu beside the menu, on its left as the menu is at the window's right edge")
     test.key("Left")
-    test.match({ pcall(test.popup, 2), test.menu()[3] }, { false, { label = "More", chosen = true } }, "Left closes the submenu alone")
-    -- pointing at More opens it too, with nothing chosen, and pointing at another entry closes it
-    test.move(whole.x + 10, whole.y + 6)
-    test.move(whole.x + 10, whole.y + whole.height - 6)
-    test.match(test.menu(), { { label = "Add ten clicks", chosen = false } }, "pointing opens the submenu")
-    test.move(whole.x + 10, whole.y + 6)
-    test.match(pcall(test.popup, 2), false, "pointing at another entry closes it")
-    test.move(whole.x + 10, whole.y + whole.height - 6)
+    test.match({ #test.menu(), test.menu()[4] }, { 4, { label = "More", chosen = true } }, "Left closes the submenu alone")
+    -- pointing at More opens it too, and pointing at another entry closes it
+    test.move(rowAt(2))
+    test.move(rowAt(4))
+    test.match(test.menu(), { { label = "Add ten clicks" } }, "pointing opens the submenu")
+    test.move(rowAt(2))
+    test.match(#test.menu(), 4, "pointing at another entry closes it")
+    test.move(rowAt(4))
     test.key("Escape")
-    test.match({ pcall(test.popup, 2), #test.menu() }, { false, 3 }, "Escape closes the submenu alone")
+    test.match(#test.menu(), 4, "Escape closes the submenu alone")
     test.key("Return")
     test.key("Return")
     test.match(state().clicks, 10, "the submenu's entry")

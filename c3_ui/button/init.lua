@@ -179,13 +179,17 @@ function Controls:openFinder()
     border = false,
     view = function()
       local rows = {}
+      local found = matching(self.query)
 
-      for i, index in ipairs(matching(self.query)) do
-        rows[i] = ui.row({ id = "match:" .. i, onClick = function() choose(index) end }, { ui.text(FRUITS[index]) })
+      -- each row shows a tooltip, as an element of a panel does; the list's onDrag drags a fruit out of the popup, onto the Fruit dropdown;
+      -- a list scrolls, so it grows into the popup's room
+      for i, index in ipairs(found) do
+        rows[i] = ui.row({ id = "match:" .. i, tooltip = "Drag it onto Fruit to choose it", onClick = function() choose(index) end },
+          { ui.text(FRUITS[index]) })
       end
 
       -- ui gives the popup its background and frame, so its elements need only room around them
-      return ui.column({ padding = 8, gap = 4 }, {
+      return ui.column({ padding = 8, gap = 4, grow = 1 }, {
         ui.field(self.query, { id = "query", placeholder = "A fruit", onChange = function(text) self.query = text end,
           onSubmit = function(text)
             local found = matching(text)
@@ -194,7 +198,7 @@ function Controls:openFinder()
               choose(found[1])
             end
           end }),
-        ui.column({}, rows),
+        ui.list({ id = "matches", grow = 1, onDrag = function(i) return "example.fruit", found[i] end }, rows),
       })
     end,
     closed = function()
@@ -251,8 +255,8 @@ end
 function Controls.create(panel)
   local controls = setmetatable(copy(START), Controls)
   controls.panel = panel
-  -- the panel takes the tree's nodes that are dragged onto it, as data of the core's drag and drop
-  panel:acceptDrops({ "example.node" })
+  -- the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
+  panel:acceptDrops({ "example.node", "example.fruit" })
   return controls
 end
 
@@ -298,12 +302,16 @@ function Controls:view(surface)
     items[#items + 1] = ui.text(("Item %d"):format(i), { id = "item:" .. i })
   end
 
-  -- a right click that no other element takes reaches the root's onMenu, which opens a menu there, in layout units as ui.menu takes them
-  local function menu(x, y)
-    ui.menu(self.panel, x, y, {
+  -- a right click that no other element takes reaches the root's onMenu, which opens the core's menu at the pointer: a heading names the
+  -- entries below it, a dimmed entry says why in its tooltip, and a line sets the next entries apart
+  local function menu()
+    self.panel:openMenu({
+      { label = "Clicks", heading = true },
       { label = "Add a click", onClick = function() self.clicks = self.clicks + 1 end },
+      { label = "Reset the clicks", enabled = self.clicks > 0, tooltip = self.clicks == 0 and "There are no clicks to reset" or nil, onClick = function()
+        self.clicks = 0
+      end },
       { line = true },
-      { label = "Reset the clicks", enabled = self.clicks > 0, onClick = function() self.clicks = 0 end },
       -- an entry with entries is a submenu, which opens beside the menu, and the menu stays open
       { label = "More", entries = {
         { label = "Add ten clicks", onClick = function() self.clicks = self.clicks + 10 end },
@@ -419,10 +427,10 @@ function Controls:view(surface)
               self.starred = on
             end
           end,
-          -- a right click on a node chooses it, unless it is chosen, and gives its id and the place, where the tree opens a menu about the node
-          onMenu = function(id, x, y)
+          -- a right click on a node chooses it, unless it is chosen, and gives its id, and the tree opens a menu about the node at the pointer
+          onMenu = function(id)
             self.menuNode = id
-            ui.menu(self.panel, x, y, { { label = "Rename", onClick = function()
+            self.panel:openMenu({ { label = "Rename", onClick = function()
               self.renamed = id
             end } })
           end,
@@ -471,7 +479,9 @@ function Controls:view(surface)
       ui.row({ style = LABELED },
         { ui.text("Size"), ui.selector(self.size, SIZES, { id = "size", onSelect = set("size") }) }),
       ui.row({ style = LABELED },
-        { ui.text("Fruit"), ui.dropdown(self.fruit, FRUITS, { id = "fruit", onSelect = set("fruit") }),
+        { ui.text("Fruit"), ui.dropdown(self.fruit, FRUITS, { id = "fruit", onSelect = set("fruit"),
+          -- a fruit dragged from the finder and dropped on the dropdown chooses it
+          onDrop = function(_, value) self.fruit = value end }),
           -- ui.popup opens a popup of ui's elements, which the panel describes as it describes its own
           ui.button("Find", { id = "find", onClick = function() self:openFinder() end }) }),
       ui.row({ style = LABELED },
@@ -552,7 +562,6 @@ function Controls:saveState()
     tab = TABS[self.tab],
     tool = TOOLS[self.tool],
     tip = ui.tooltip(self.panel),
-    tipText = ui.tooltipText(self.panel),
     inspected = ui.inspected(self.panel),
     selected = self.selected,
     name = self.name,

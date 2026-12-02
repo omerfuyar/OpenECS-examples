@@ -132,13 +132,28 @@ return function(test, number, title)
   test.click(finder.x + second.x + second.width / 2, finder.y + second.y + second.height / 2)
   test.wait(0.05)
   test.match({ state().fruit, (pcall(test.popup, 1)) }, { "Banana", false }, "a click on the second fruit found")
+  -- an element in a popup shows its tooltip, as a panel's does, through the core; a fruit dragged out of the finder and dropped on the Fruit
+  -- dropdown chooses it, and the finder stays open
+  test.click(at("find"))
+  test.wait(0.05)
+  test.text("e")
+  finder = test.popup(1)
+  second = state().secondMatch
+  local secondX, secondY = finder.x + second.x + second.width / 2, finder.y + second.y + second.height / 2
+  test.move(secondX, secondY)
+  test.wait(1)
+  test.match(test.tooltip(), { text = "Drag it onto Fruit to choose it" }, "the tooltip of a row in the finder")
+  test.drag(secondX, secondY, at("fruit"))
+  test.wait(0.05)
+  test.match({ state().fruit, state().finding }, { "Cherry", "e" }, "a fruit dragged from the finder onto the dropdown")
+  test.key("Escape")
   test.click(at("find"))
   test.wait(0.05)
   test.key("Escape")
-  test.match({ state().fruit, state().finding or false }, { "Banana", false }, "Escape closes the finder")
+  test.match({ state().fruit, state().finding or false }, { "Cherry", false }, "Escape closes the finder")
 
-  -- a dropdown of more choices than the window holds shows no more than its room, inside the window, and scrolls: the wheel moves
-  -- it three rows on, so its first row is the fourth choice; Down past the last row shown scrolls too
+  -- a dropdown of more choices than the window holds shows no more than its room, inside the window, and scrolls as every list does: a
+  -- wheel step moves it ui.wheelStep on, so the row at its top is the choice there; Down past the last row shown scrolls too
   local box = panel
   test.click(at("item"))
   local long = test.popup(1)
@@ -147,7 +162,7 @@ return function(test, number, title)
     "the long dropdown keeps inside the window")
   test.wheel(long.x + 10, long.y + 10, -1)
   test.click(long.x + 10, long.y + row / 2)
-  test.match(state().item, "Item 4", "the wheel scrolls the long dropdown")
+  test.match(state().item, "Item " .. math.floor((test.setting("ui.wheelStep") + row / 2) / row) + 1, "the wheel scrolls the long dropdown")
   test.click(at("item"))
   for _ = 1, 39 do
     test.key("Down")
@@ -435,10 +450,10 @@ return function(test, number, title)
   test.match(state().tool, "Move", "a click on the first icon")
 
   -- the tooltip over each choice shows its own text and keys; the third has no text of its own, so it shows the selector's
-  for i, shown in ipairs({ "Move\nW", "Turn\nE", "The tool\nR" }) do
+  for i, shown in ipairs({ { text = "Move", keys = "W" }, { text = "Turn", keys = "E" }, { text = "The tool", keys = "R" } }) do
     test.move(at("tool", (2 * i - 1) / 6))
     test.wait(0.8)
-    test.match({ state().tip, state().tipText }, { "tool", shown }, "the tooltip over choice " .. i)
+    test.match({ state().tip, test.tooltip() }, { "tool", shown }, "the tooltip over choice " .. i)
   end
 
   test.move(panel.x + 5, panel.y + 5)
@@ -507,12 +522,13 @@ return function(test, number, title)
   test.release(toX, toY)
   test.match(state().dropped, { node = "readme", where = "after", on = "main" }, "a drop at the place that onDragOver gives")
 
-  -- a right click on a node chooses it and gives it to onMenu, which opens a menu about it there; its entry gets the node
+  -- a right click on a node chooses it and gives it to onMenu, which opens the core's menu about it at the pointer; its entry gets the node
   test.click(row(2))
   test.click(x, y, 3)
   test.match({ state().node, state().menuNode }, { "readme", "readme" }, "a right click chooses a node, and gives it to onMenu")
   test.match(test.menu(), { { label = "Rename", enabled = true, chosen = true } }, "the node's menu")
-  local menu = test.popup(1)
+  local menu = test.menu().rect
+  test.match({ math.abs(menu.x - x) < 0.5, math.abs(menu.y - y) < 0.5 }, { true, true }, "the menu at the pointer")
   test.click(menu.x + 10, menu.y + 10)
   test.match(state().renamed, "readme", "the node's menu's entry")
 

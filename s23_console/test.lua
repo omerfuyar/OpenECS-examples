@@ -81,9 +81,8 @@ return {
     -- a right click opens the entry's menu, whose Copy copies it
     test.call("runner.forget")
     test.click(log.x + 400, log.y + 102, 3)
-    local menu = test.popup(1)
-    assert(menu, "a right click opens a menu")
-    test.click(menu.x + 20, menu.y + menu.height * 3 / 4)
+    assert(test.menu(), "a right click opens a menu")
+    test.choose("Copy")
     test.match(state(), { clipboard = "Running main.lua\nstarted" }, "the menu's Copy copies the entry")
 
     -- the Show dropdown shows the entries from a level up, at once, which the panel's state keeps: Error hides the info's entry,
@@ -96,7 +95,12 @@ return {
       test.click(levels.x + 20, levels.y + levels.height * (choice * 2 - 1) / 8)
       test.wait()
     end
-    -- the counts are taken from the console, as a machine may log a line meanwhile, such as one that its clipboard is missing
+    -- the counts are taken from the console, as a machine may log a line meanwhile, such as one that its clipboard is missing. A machine whose
+    -- GPU cannot present to a popup's window logs that once, at its first popup (OpenECS DESIGN 5.3), so the dropdown opens and closes first
+    local dropdown = test.panel(logId).state.rects.show
+    test.click(log.x + dropdown.x + dropdown.width / 2, log.y + dropdown.y + dropdown.height / 2)
+    test.key("Escape")
+    test.wait()
     local all = test.panel(logId).state.shown
     show(1)
     test.match(test.panel(logId).state.show, "error", "Error is chosen")

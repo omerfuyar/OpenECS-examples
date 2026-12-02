@@ -4,7 +4,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 
 - `c1_hello`: a preset and a panel in Lua.
 - `c2_native`: the same panel in C, a native plugin.
-- `c3_ui`: ui's controls, and a popup of ui's elements, in Lua and in C, on the GPU; `preset_pixels.lua` draws them into pixels.
+- `c3_ui`: ui's controls, a popup of ui's elements whose rows show tooltips and drag onto the panel, and menus of the panel that the core shows, in Lua and in C, on the GPU; `preset_pixels.lua` draws them into pixels.
 - `c4_settings`: settings, their layers, and the warning for a value of the wrong type.
 - `c5_services`: services, functions that plugins share.
 - `c6_keys`: keys that a plugin binds, and keys after the prefix.
