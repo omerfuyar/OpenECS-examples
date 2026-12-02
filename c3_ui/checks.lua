@@ -124,6 +124,10 @@ return function(test, number, title)
   test.wait(0.05)
   test.text("a")
   finder = test.popup(1)
+  -- the finder's look is its own: the colour selected below its rows and at its edge, where ui's frame would be
+  local selected = test.setting("ecs.colorSelected"):sub(1, 7)
+  test.match({ test.pixel(finder.x + finder.width / 2, finder.y + finder.height - 3), test.pixel(finder.x + 0.5, finder.y + finder.height / 2) },
+    { selected, selected }, "the finder's background, and no border")
   local second = state().secondMatch
   test.click(finder.x + second.x + second.width / 2, finder.y + second.y + second.height / 2)
   test.wait(0.05)

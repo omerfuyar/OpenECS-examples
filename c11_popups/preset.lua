@@ -13,7 +13,7 @@ return {
   keys = { ["Ctrl+F"] = "picker.find" },
   settings = {
     -- a button at the right of the title bar, drawn as a field with its keys; a click opens the finder below it
-    ["ecs.titleButtons"] = { { "picker.find", label = "Find a colour", side = "right", look = "field" } },
+    ["ecs.titleButtons"] = { { "picker.find", label = "Find a colour", side = "right", look = "field", width = 200 } },
   },
   workspaces = {
     { name = "Main", windows = { { panels = { { type = "picker.panel" } } } } },

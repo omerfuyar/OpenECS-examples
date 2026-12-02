@@ -23,6 +23,6 @@ return {
     test.key("Escape")
 
     submenu(test)
-    find(test)
+    find(test, "picker.find")
   end,
 }
