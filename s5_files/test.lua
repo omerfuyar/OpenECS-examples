@@ -1,6 +1,7 @@
 -- the files panel shows the tool's folder as a tree of its folders beside a grid of the chosen folder's files: a click on a folder of the
 -- tree chooses it, a double click or Return shows it in the grid, and its arrow, Right and Left open or close it; a click on a tile chooses a file and a double click opens it, through
--- the tool's handlers; it follows the folder's changes, and its right click's menu makes the tool's own kind of file, renames and deletes
+-- the tool's handlers; it follows the folder's changes, and its right click's menu makes the tool's own kind of file, renames, and deletes into the
+-- system's trash, a folder with all in it
 return {
   preset = "preset.lua",
   run = function(test)
@@ -15,13 +16,17 @@ return {
     local function notes()
       return test.panel(idOf("notes.opened")).state
     end
+    -- the test reads and writes files with fs, through test.call, as a plugin calls it
     local function exists(path)
-      local file = io.open(path, "rb")
-      if file then
-        file:close()
-      end
-      return file ~= nil
+      return test.call("fs.info", path) ~= nil
     end
+    local function write(path, text)
+      assert(test.call("fs.write", path, text))
+    end
+    -- a test's trash is in its own data folder, which the core gives it, never the user's (OpenECS DESIGN 17.5); Windows has none, and there the
+    -- trash is the Recycle Bin, which the test does not look in
+    local data = os.getenv("XDG_DATA_HOME")
+    local trash = data and (data .. "/Trash/")
     -- waits up to 5 seconds, as the panel follows the folder through fs's watch
     local function waitFor(condition)
       for _ = 1, 100 do
@@ -37,7 +42,10 @@ return {
     -- files that a run that stopped early left go first
     for _, name in ipairs({ "milk.txt", "bread.txt", "banana.txt", "dropped.txt", "dropped 2.txt", "fruit/dropped.txt", "fruit/dropped 2.txt",
       "fruit/apples.txt", "box/inside.txt", "box", "zebra crossing on a very long road.txt" }) do
-      os.remove(folder .. name)
+      test.call("fs.remove", folder .. name)
+    end
+    if trash then
+      test.call("fs.remove", trash)
     end
     test.wait(0.3)
 
@@ -178,15 +186,13 @@ return {
     test.wait(0.5)
 
     -- a file that another program writes into the folder shows in the grid, in its place by name
-    local file = assert(io.open(folder .. "banana.txt", "wb"))
-    file:write("Yellow.\n")
-    file:close()
+    write(folder .. "banana.txt", "Yellow.\n")
     x, y = tile(3)
     assert(waitFor(function()
       test.click(x, y)
       return notes().chosen == "banana.txt"
     end), "the panel follows the folder")
-    os.remove(folder .. "banana.txt")
+    test.call("fs.remove", folder .. "banana.txt")
     test.wait(1)
 
     -- a right click beside the tiles opens the menu of New: a folder, the tool's note, or a file; the note's entry asks for a name in a
@@ -217,9 +223,7 @@ return {
     -- a long name wraps onto a second line, and is cut there with an ellipsis at its tile's width, so nothing is drawn in the gap before the
     -- next tile
     local long = "zebra crossing on a very long road.txt"
-    file = assert(io.open(folder .. long, "wb"))
-    file:write("Long.\n")
-    file:close()
+    write(folder .. long, "Long.\n")
     test.wait(1)
     test.move(besideTiles[1], besideTiles[2])
     test.wait()
@@ -237,7 +241,7 @@ return {
       end
     end
     test.match(drawn, true, "the long name's second line")
-    os.remove(folder .. long)
+    test.call("fs.remove", folder .. long)
     test.wait(0.5)
 
     -- the search field in the top row shows in the grid only the files whose name holds its text, whatever its case, in every folder below
@@ -267,13 +271,17 @@ return {
     assert(waitFor(function()
       return not exists(folder .. "bread.txt")
     end), "the answer deletes the file")
+    -- it is in the trash, whose info file says where it came from, so the file manager puts it back
+    if trash then
+      test.match(exists(trash .. "files/bread.txt"), true, "bread.txt is in the trash")
+      local info = test.call("fs.read", trash .. "info/bread.txt.trashinfo") or ""
+      test.match(info:match("Path=[^\n]*bread%.txt\n") ~= nil, true, "the trash knows where bread.txt came from")
+    end
 
     -- a file that another application drops on the panel is copied into the folder under the pointer: beside the tiles, the shown folder;
     -- on a file's tile, its folder, under a free name; on a folder's tile, or on a folder in the tree, that folder
     local outside = folder .. "../dropped.txt"
-    file = assert(io.open(outside, "wb"))
-    file:write("From elsewhere.\n")
-    file:close()
+    write(outside, "From elsewhere.\n")
     test.dropFiles(besideTiles[1], besideTiles[2], { outside })
     assert(waitFor(function()
       return exists(folder .. "dropped.txt")
@@ -295,9 +303,9 @@ return {
       return exists(folder .. "fruit/dropped 2.txt")
     end), "dropped on a folder in the tree, into the folder")
     for _, name in ipairs({ "dropped.txt", "dropped 2.txt", "fruit/dropped.txt", "fruit/dropped 2.txt" }) do
-      os.remove(folder .. name)
+      test.call("fs.remove", folder .. name)
     end
-    os.remove(outside)
+    test.call("fs.remove", outside)
     -- the panel lists the folder again when fs's watch tells it of the change
     test.wait(0.5)
     top()
@@ -309,7 +317,7 @@ return {
     assert(waitFor(function()
       return exists(folder .. "fruit/apples.txt") and not exists(folder .. "apples.txt")
     end), "a tile dragged onto fruit in the tree moves apples.txt into it")
-    os.rename(folder .. "fruit/apples.txt", folder .. "apples.txt")
+    assert(test.call("fs.move", folder .. "fruit/apples.txt", folder .. "apples.txt"))
     test.wait(0.5)
     top()
 
@@ -357,16 +365,14 @@ return {
       test.click(x, y)
       return state().dir == "box/"
     end), "New folder makes a folder, first in the tree")
-    file = assert(io.open(folder .. "box/inside.txt", "wb"))
-    file:write("Inside.\n")
-    file:close()
+    write(folder .. "box/inside.txt", "Inside.\n")
     x, y = tile(1)
     assert(waitFor(function()
       test.click(x, y)
       return state().selected == "box/inside.txt"
     end), "the new folder is watched")
-    os.remove(folder .. "box/inside.txt")
-    -- a right click on a folder in the tree opens its menu, whose Delete asks about it; the grid shows the top again
+    -- a right click on a folder in the tree opens its menu, whose Delete asks about it; the folder goes to the trash with all in it, and the
+    -- grid shows the top again
     x, y = row(2)
     test.click(x, y, 3)
     test.choose("Delete")
@@ -374,6 +380,10 @@ return {
     test.key("Return")
     assert(waitFor(function()
       return not exists(folder .. "box") and state().dir == ""
-    end), "the folder is deleted")
+    end), "the folder is deleted, with the file in it")
+    if trash then
+      test.match(exists(trash .. "files/box/inside.txt"), true, "box is in the trash, with inside.txt")
+      test.call("fs.remove", trash)
+    end
   end,
 }
