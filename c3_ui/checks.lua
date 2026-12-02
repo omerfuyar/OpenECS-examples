@@ -22,6 +22,14 @@ return function(test, number, title)
     list = test.pixel(at("list", 0.5, 0.97)),
   }, { view = "#303030", button = "#4A4A4A", field = "#1E1E1E", list = "#303030" }, "the colours inside the elements")
 
+  -- the tint's swatch, an image made in memory: two pixels by one fit its square box's width, so the middle of the box is the tint, and its top
+  -- is the panel's colour
+  local function swatch(name)
+    test.match({ test.pixel(at("swatch", 0.5, 0.5)), test.pixel(at("swatch", 0.5, 0.05)) }, { state().tint:upper(), "#303030" }, name)
+  end
+
+  swatch("the swatch of the first tint")
+
   test.click(at("button"))
   test.click(at("button"))
   test.click(panel.x + 5, panel.y + 5)
@@ -215,6 +223,7 @@ return function(test, number, title)
   test.click(picker.x + picker.width * 0.75, picker.y + picker.height * 0.1)
   test.key("Return")
   test.match(#state().tint == 7 and state().tint ~= "#3366CC", true, "the picked colour")
+  swatch("a new swatch for the picked colour")
 
   -- the picker works from the keys too: the arrows move saturation and value, and Shift with Up and Down the hue; each move gives the colour
   test.click(at("tint"))
@@ -225,6 +234,7 @@ return function(test, number, title)
   test.key("Shift+Down")
   test.match(state().tint ~= picked, true, "the colour that Shift+Down gives")
   test.key("Return")
+  swatch("a new swatch for each colour")
 
   -- a click on the section's heading hides what is below it
   test.click(at("colors:heading"))

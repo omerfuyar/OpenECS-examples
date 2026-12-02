@@ -2,6 +2,8 @@
 -- A standard plugin ships with OpenECS for other plugins to build on: draw draws shapes and text, and ui builds user interfaces on it.
 
 local ecs = require("ecs")
+local ffi = require("ffi")
+local draw = require("draw")
 
 -- require with a plugin's name gives that plugin's functions; the manifest must depend on it, so it loads first
 -- editors complete them from the definitions that the build writes, which .luarc.json names (README.md)
@@ -106,7 +108,7 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
+  "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
 
 -- the rows of the Table tab, in the order the panel sorts them
 function Controls:sorted()
@@ -253,6 +255,24 @@ local function copy(value)
   return result
 end
 
+-- the tint's swatch: an image of two pixels side by side, which draw.newImage makes in memory and ui.image shows as it shows an image file.
+-- When the tint changes, the panel makes a new image and frees the old one with draw.freeImage; ui frees what it kept of the old one, such as
+-- its texture on the GPU, after the show that no longer draws it
+function Controls:swatch()
+  if self.swatchOf ~= self.tint then
+    local old = self.swatchImage
+    -- each pixel is ARGB: opaque, then the tint's red, green and blue
+    local pixel = 0xFF000000 + (tonumber(self.tint:sub(2, 7), 16) or 0)
+    self.swatchImage, self.swatchOf = draw.newImage(2, 1, ffi.new("uint32_t[2]", pixel, pixel)), self.tint
+
+    if old then
+      draw.freeImage(old)
+    end
+  end
+
+  return self.swatchImage
+end
+
 function Controls.create(panel)
   local controls = setmetatable(copy(START), Controls)
   controls.panel = panel
@@ -321,7 +341,11 @@ function Controls:view(surface)
   end
 
   return ui.column({ style = STYLES.view, onMenu = menu }, {
-    ui.text(("Clicked %d times"):format(self.clicks), { style = STYLES.title }),
+    -- an image of draw, made in memory, fits its width and height keeping its shape, as an image file does: two pixels by one fill the width
+    ui.row({ gap = 8, align = "center" }, {
+      ui.text(("Clicked %d times"):format(self.clicks), { style = STYLES.title }),
+      ui.image(self:swatch(), { id = "swatch", width = 24, height = 24, tooltip = "The tint" }),
+    }),
     -- a tooltip shows when the pointer rests on its element
     ui.button("Click me", {
       id = "button",

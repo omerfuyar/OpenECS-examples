@@ -3,6 +3,8 @@
 -- blocks to choose with a rectangle, from an output's pin to an input's to wire them; the wheel zooms, and the middle button moves the view.
 
 local ecs = require("ecs")
+local ffi = require("ffi")
+local draw = require("draw")
 local ui = require("ui")
 
 -- the kinds of blocks: their titles, their colours, and their pins' names, inputs on the left and outputs on the right
@@ -14,6 +16,10 @@ local KINDS = {
 
 -- the type of a pin's drag: the pin's id
 local PIN = "board.pin"
+
+-- a show's picture: a square of pixels made in memory, whose grey is what the show gets, a tenth of white for each 1
+local PICTURE_SIDE = 16
+local picturePixels = ffi.new("uint32_t[?]", PICTURE_SIDE * PICTURE_SIDE)
 
 -- the blocks the board starts with, and their wires
 local function startBlocks()
@@ -139,6 +145,7 @@ function Board:blockOf(block)
   elseif block.kind == "show" then
     local value = self:input(block.id .. ".value")
     rows[#rows + 1] = ui.text(value and tostring(value) or "nothing", { id = block.id .. ":shown" })
+    rows[#rows + 1] = self:pictureOf(block, value)
   end
 
   for _, name in ipairs(kind.outs or {}) do
@@ -146,6 +153,31 @@ function Board:blockOf(block)
   end
 
   return ui.block({ id = block.id, x = block.x, y = block.y, title = kind.title, color = kind.color }, rows)
+end
+
+-- a show's picture of what it gets. draw.newImage makes an image of pixels in memory, and ui.image shows it as it shows an image file; when
+-- the value changes, draw.setImagePixels gives the image new pixels, which ui draws at its next show, as it notices the image's new version.
+-- A square in a wider box fits its height, keeping its shape, in the middle
+function Board:pictureOf(block, value)
+  local grey = math.max(0, math.min(255, math.floor((value or 0) * 25.5 + 0.5)))
+
+  if not block.picture then
+    block.picture = draw.newImage(PICTURE_SIDE, PICTURE_SIDE, "")
+  end
+
+  if block.grey ~= grey then
+    block.grey = grey
+    -- each pixel is ARGB: opaque, and the same grey in red, green and blue
+    local pixel = 0xFF000000 + grey * 0x10101
+
+    for i = 0, PICTURE_SIDE * PICTURE_SIDE - 1 do
+      picturePixels[i] = pixel
+    end
+
+    draw.setImagePixels(block.picture, picturePixels)
+  end
+
+  return ui.image(block.picture, { id = block.id .. ":picture", width = 64, height = 32 })
 end
 
 -- a new block of a kind at a place of the board
@@ -257,7 +289,7 @@ function Board:saveState()
   local rects = {}
 
   for _, block in ipairs(self.blocks) do
-    local ids = { block.id, block.id .. ":value", block.id .. ":shown" }
+    local ids = { block.id, block.id .. ":value", block.id .. ":shown", block.id .. ":picture" }
 
     for _, name in ipairs(KINDS[block.kind].ins or {}) do
       ids[#ids + 1] = block.id .. "." .. name
