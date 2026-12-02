@@ -5,7 +5,7 @@ return {
   name = "notify",
   version = "0.1.0",
   app = { id = "openecs.example.notify", name = "Notify" },
-  hint = "Return sends a notification with two buttons; the tray icon's menu counts its clicks",
+  hint = "Return sends a notification with two buttons; the panel lists each click on a notification, its buttons, the tray icon and its menu",
   depends = { alerts = "0.1" },
   pluginsDir = ".",
   workspaces = {
