@@ -1,3 +1,6 @@
+-- A panel of moving bars that keeps the frames busy, so the profiler standard plugin has something to measure: its own Lua work, its calls
+-- into draw, and the profile that a plugin reads itself.
+
 local ecs = require("ecs")
 
 local draw = require("draw")
