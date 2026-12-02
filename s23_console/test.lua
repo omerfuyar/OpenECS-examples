@@ -95,7 +95,12 @@ return {
       test.click(levels.x + 20, levels.y + levels.height * (choice * 2 - 1) / 8)
       test.wait()
     end
-    -- the counts are taken from the console, as a machine may log a line meanwhile, such as one that its clipboard is missing
+    -- the counts are taken from the console, as a machine may log a line meanwhile, such as one that its clipboard is missing. A machine whose
+    -- GPU cannot present to a popup's window logs that once, at its first popup (OpenECS DESIGN 5.3), so the dropdown opens and closes first
+    local dropdown = test.panel(logId).state.rects.show
+    test.click(log.x + dropdown.x + dropdown.width / 2, log.y + dropdown.y + dropdown.height / 2)
+    test.key("Escape")
+    test.wait()
     local all = test.panel(logId).state.shown
     show(1)
     test.match(test.panel(logId).state.show, "error", "Error is chosen")
