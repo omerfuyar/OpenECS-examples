@@ -1,4 +1,4 @@
--- four workers count the primes below 100000 at once, and Stop ends them
+-- four workers count the primes below 100000 at once, the clock keeps going while they count, and Stop ends them
 
 return {
   preset = "preset.lua",
@@ -48,10 +48,13 @@ return {
     finish()
     test.match(state(), { primes = 9592, chunks = 40 }, "the second count")
 
-    -- Stop ends the workers at once: no count comes after it
+    -- the workers never block the main thread, so the panel's clock keeps going while they count the largest limit
     test.click(at("limit", 5 / 6))
     test.click(at("start"))
-    test.wait(0.1)
+    test.wait(0.3)
+    test.match({ state().running, state().seconds > 0 }, { true, true }, "the clock, going while the workers count")
+
+    -- Stop ends the workers at once: no count comes after it
     test.click(at("stop"))
     local chunks = state().chunks
     test.wait(0.3)
