@@ -113,6 +113,7 @@ typedef struct Controls
     } dropped;
     char menuNode[16]; // the node a right click gave to the tree's onMenu
     char renamed[16];  // the node whose menu's Rename was clicked
+    char marked[8];    // what the menu's submenu Mark as marked the node as: done or draft
     ECSPopup finder;   // the finder's popup while it is open, or nullptr
     char query[32];    // the finder's field
 } Controls;
@@ -315,15 +316,29 @@ static void TreeRename(void *user)
     snprintf(controls->renamed, sizeof(controls->renamed), "%s", controls->menuNode);
 }
 
-// a right click on a node chooses it, unless it is chosen, and gives its id, and the tree opens the core's menu about the node at the pointer
+static void TreeMarkDone(void *user)
+{
+    Controls *controls = user;
+    snprintf(controls->marked, sizeof(controls->marked), "done");
+}
+
+static void TreeMarkDraft(void *user)
+{
+    Controls *controls = user;
+    snprintf(controls->marked, sizeof(controls->marked), "draft");
+}
+
+// a right click on a node chooses it, unless it is chosen, and gives its id, and the tree opens the core's menu about the node at the pointer;
+// typing into the menu searches its entries and its submenus' (OpenECS DESIGN 6.8)
 static void TreeMenu(void *user, const ECSValue *item, f64 x, f64 y)
 {
     (void)x;
     (void)y;
     Controls *controls = user;
     snprintf(controls->menuNode, sizeof(controls->menuNode), "%s", ECSValue_GetString(item, ""));
-    const ECSMenuEntry entries[] = {{.label = "Rename", .Click = TreeRename, .data = controls}};
-    SHUResult result = ECSPanel_OpenMenu(controls->panel, entries, 1);
+    const ECSMenuEntry marks[] = {{.label = "Done", .Click = TreeMarkDone, .data = controls}, {.label = "Draft", .Click = TreeMarkDraft, .data = controls}};
+    const ECSMenuEntry entries[] = {{.label = "Rename", .Click = TreeRename, .data = controls}, {.label = "Mark as", .entries = marks, .count = COUNT(marks)}};
+    SHUResult result = ECSPanel_OpenMenu(controls->panel, entries, COUNT(entries));
     (void)ECS_Check(UI_PLUGIN.plugin, result == SHUResult_Ok, "The tree's menu does not open: %s", SHUResult_String(result));
 }
 
@@ -928,6 +943,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
 
     SHU_ReturnResult(SetString(retSavedState, "menuNode", state->menuNode[0] != '\0' ? state->menuNode : nullptr));
     SHU_ReturnResult(SetString(retSavedState, "renamed", state->renamed[0] != '\0' ? state->renamed : nullptr));
+    SHU_ReturnResult(SetString(retSavedState, "marked", state->marked[0] != '\0' ? state->marked : nullptr));
 
     if (state->dropped.node[0] != '\0')
     {

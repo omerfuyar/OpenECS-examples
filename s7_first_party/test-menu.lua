@@ -34,5 +34,20 @@ return {
     test.key("Right")
     test.choose("Open Panels")
     test.match(types(test), { "shapes.square", "settings.window", "panels.list" }, "the panel list opened from the menu Tools")
+
+    -- the key after the prefix that opens the menus types nothing into their search: a key's text comes between its press and its release
+    -- (OpenECS DESIGN 4.6). Then typing searches the open menu, Tools here, whose entries hold the text anywhere in their labels
+    test.key("Alt+W")
+    test.keyEvent("A", true, 1000)
+    test.text("a")
+    test.keyEvent("A", false, 1010)
+    test.match({ test.menu() ~= nil, test.menu() and test.menu().search }, { true, nil }, "the key that opens the menus types nothing")
+    test.key("Right")
+    test.key("Right")
+    test.text("set")
+    test.match(test.menu(), { search = "set", { label = "Open Settings", chosen = true } }, "the search in the menu Tools")
+    test.key("Escape")
+    test.key("Escape")
+    test.match(test.menu(), nil, "Escape clears the search, then closes the menu")
   end,
 }

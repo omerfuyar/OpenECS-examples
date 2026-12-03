@@ -144,7 +144,8 @@ function Board:blockOf(block)
     end })
   elseif block.kind == "show" then
     local value = self:input(block.id .. ".value")
-    rows[#rows + 1] = ui.text(value and tostring(value) or "nothing", { id = block.id .. ":shown" })
+    -- in a row, so the text is as wide as it is, which the checks read
+    rows[#rows + 1] = ui.row({}, { ui.text(value and tostring(value) or "nothing", { id = block.id .. ":shown" }) })
     rows[#rows + 1] = self:pictureOf(block, value)
   end
 

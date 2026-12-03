@@ -500,7 +500,11 @@ static void BoardView(void *data, ECSSurface *surface)
                             snprintf(shown, sizeof(shown), "%g", value);
                         }
 
-                        UI_TEXT(shown, .id = block->shownId);
+                        // in a row, so the text is as wide as it is, which the checks read
+                        UI_ROW()
+                        {
+                            UI_TEXT(shown, .id = block->shownId);
+                        }
                         Picture(block, value);
                     }
 
