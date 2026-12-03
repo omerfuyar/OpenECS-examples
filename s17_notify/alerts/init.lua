@@ -6,15 +6,14 @@ local ecs = require("ecs")
 local draw = require("draw")
 local notify = require("notify")
 
-local panels = {} -- every open panel's state
 local lines = {} -- what happened, newest last
+
+-- the plugin's own event, which every panel redraws on
+ecs.event.declare("noted", "A line was added to what happened: its text")
 
 local function note(text)
   lines[#lines + 1] = text
-
-  for _, state in pairs(panels) do
-    state.panel:redraw()
-  end
+  ecs.event.emit("alerts.noted", text)
 end
 
 -- each event's value names what was clicked: a notification by its id and its button, a tray by its name and its entry
@@ -37,7 +36,7 @@ end)
 -- the tray icon stays while its handle is kept; a plugin keeps it in a variable of its own, so it is not collected
 local tray, problem = notify.tray({
   name = "alerts",
-  icon = "resources/sample.png", -- a relative path starts at the executable's folder
+  icon = ecs.plugin.folder .. "icon.png",
   tooltip = "Alerts",
   entries = {
     { id = "hello", label = "Say hello" },
@@ -48,51 +47,58 @@ local tray, problem = notify.tray({
 })
 note(tray and "The tray icon is shown" or ("No tray icon: " .. problem))
 
-local function send(state)
+-- each panel's state is an object of Alerts, whose functions are methods
+local Alerts = {}
+Alerts.__index = Alerts
+
+function Alerts:send()
   local id, why = notify.send({
     title = "Alerts",
-    message = ("Notification number %d"):format(state.sent + 1),
+    message = ("Notification number %d"):format(self.sent + 1),
     buttons = { { id = "yes", label = "Yes" }, { id = "no", label = "No" } },
   })
 
-  state.sent = state.sent + 1
+  self.sent += 1
   note(id and ("sent notification " .. id) or ("not sent: " .. why))
-  state.answered = id ~= nil or type(why) == "string"
+  self.answered = id ~= nil or type(why) == "string"
+end
+
+function Alerts.create(panel)
+  return setmetatable({ panel = panel, sent = 0 }, Alerts)
+end
+
+function Alerts:event(event)
+  if event.type == "keyDown" and event.key == "Return" then
+    self:send()
+  end
+end
+
+function Alerts:draw(surface)
+  surface:fill(0, 0, surface.width, surface.height, "panel")
+  local font, y = draw.font("ui"), 16
+  draw.text(surface, font, "Return sends a notification", 16, y, 18, "text")
+
+  for i = math.max(1, #lines - 8), #lines do
+    y += 26
+    draw.text(surface, font, lines[i], 16, y, 18, "textDim")
+  end
+end
+
+-- what the test reads
+function Alerts:saveState()
+  return { sent = self.sent, answered = self.answered }
 end
 
 ecs.panel.registerType({
   name = "panel",
   title = "Alerts",
+  redrawOn = { "alerts.noted" },
 
-  create = function(panel)
-    local state = { panel = panel, sent = 0 }
-    panels[panel] = state
-    return state
-  end,
+  create = Alerts.create,
 
-  destroy = function(state)
-    panels[state.panel] = nil
-  end,
+  event = Alerts.event,
 
-  event = function(state, event)
-    if event.type == "keyDown" and event.key == "Return" then
-      send(state)
-    end
-  end,
+  draw = Alerts.draw,
 
-  draw = function(_, surface)
-    surface:fill(0, 0, surface.width, surface.height, "background")
-    local font, y = draw.font("ui"), 16
-    draw.text(surface, font, "Return sends a notification", 16, y, 18, "text")
-
-    for i = math.max(1, #lines - 8), #lines do
-      y = y + 26
-      draw.text(surface, font, lines[i], 16, y, 18, "textDim")
-    end
-  end,
-
-  -- what the test reads
-  saveState = function(state)
-    return { sent = state.sent, answered = state.answered }
-  end,
+  saveState = Alerts.saveState,
 })

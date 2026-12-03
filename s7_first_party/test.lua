@@ -27,11 +27,11 @@ local function count(test, type)
     local found = 0
 
     for _, panel in ipairs(node.panels or {}) do
-      found = found + (panel.type == type and 1 or 0)
+      found += (panel.type == type and 1 or 0)
     end
 
     for _, child in ipairs(node) do
-      found = found + search(child)
+      found += search(child)
     end
 
     return found
@@ -43,18 +43,32 @@ end
 return {
   preset = "preset.lua",
   run = function(test)
-    -- the core's settings file binds the panel list to Alt+W, then .
+    -- the panel list binds itself to Alt+W, then .
     test.key("Alt+W")
     test.key(".")
     local list = assert(find(test, "panels.list"), "the panel list is open")
 
-    -- the types are listed by plugin, then by title, and the list leaves itself out: the launcher's list, settings' window, then shapes' frame and square
+    -- the types are listed by plugin, then by title, and the list leaves itself out: the launcher's list, the spacer, settings' window,
+    -- then shapes' frame and square
     test.match(list.state.selected, "launcher.list", "the first type")
+    test.key("Down")
+    test.match(find(test, "panels.list").state.selected, "panels.spacer", "after Down")
+
+    -- Return opens a panel of the chosen type in the group of the panel that had the focus: a spacer, which fills a place in the
+    -- layout with the theme's panel colour alone, so its middle is that colour too
+    test.key("Return")
+    local spacer = assert(find(test, "panels.spacer"), "the spacer opened")
+    test.match(test.panel(spacer.id).title, "Spacer", "the spacer's title")
+    local rect = test.rect(spacer.id)
+    test.match(test.pixel(rect.x + 8, rect.y + 8), test.setting("ecs.colorPanel"), "the spacer's colour")
+    test.match(test.pixel(rect.x + rect.width / 2, rect.y + rect.height / 2), test.setting("ecs.colorPanel"), "the spacer's middle")
+
+    -- the list keeps the type it chose; a type chosen now opens where the spacer is
+    test.key("Alt+W")
+    test.key(".")
     test.key("Down")
     test.key("Down")
     test.match(find(test, "panels.list").state.selected, "shapes.frame", "after Down twice")
-
-    -- Return opens a panel of the chosen type in the group of the panel that had the focus
     test.key("Return")
     test.match(find(test, "shapes.frame"), { type = "shapes.frame" }, "the frame opened")
 

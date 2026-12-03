@@ -14,17 +14,56 @@ return function(test, number, title)
     return panel.x + rect.x + rect.width * (across or 0.5), panel.y + rect.y + rect.height * (down or 0.5)
   end
 
+  -- the panel looks the same on pixels and on the GPU: the colours inside its elements, away from their text and edges
+  test.match({
+    view = test.pixel(panel.x + 5, panel.y + 5),
+    button = test.pixel(at("button", 0.04)),
+    field = test.pixel(at("name", 0.97)),
+    list = test.pixel(at("list", 0.5, 0.97)),
+  }, { view = "#303030", button = "#4A4A4A", field = "#1E1E1E", list = "#303030" }, "the colours inside the elements")
+
+  -- the tint's swatch, an image made in memory: two pixels by one fit its square box's width, so the middle of the box is the tint, and its top
+  -- is the panel's colour
+  local function swatch(name)
+    test.match({ test.pixel(at("swatch", 0.5, 0.5)), test.pixel(at("swatch", 0.5, 0.05)) }, { state().tint:upper(), "#303030" }, name)
+  end
+
+  swatch("the swatch of the first tint")
+
   test.click(at("button"))
   test.click(at("button"))
   test.click(panel.x + 5, panel.y + 5)
   test.match(test.panel(number), { title = title .. " (2)" })
 
-  -- the button's tooltip shows when the pointer rests on it, and goes when the pointer leaves
+  -- a clickable row's click gets how many quick presses in a row made it: a test counts them on its own clock, which only test.wait moves on,
+  -- so a computer slow between two clicks still makes them a double click, and a wait longer than the system's double click time does not
+  test.click(at("twice"))
+  test.click(at("twice"))
+  test.match(state().doubled, 1, "a double click on a clickable row")
+  test.wait(0.6)
+  test.click(at("twice"))
+  test.match(state().doubled, 1, "a click after a wait is a first one")
+  local started = os.clock()
+  while os.clock() - started < 0.6 do
+  end
+  test.click(at("twice"))
+  test.match(state().doubled, 2, "a slow computer between two clicks makes them a double click")
+
+  -- the button's tooltip shows in a popup when the pointer rests on it, and goes when the pointer leaves
   test.move(at("button"))
   test.wait(0.8)
   test.match(state().tip, "button", "the tooltip")
+  test.match((pcall(test.popup, 1)), true, "the tooltip's popup")
   test.move(panel.x + 5, panel.y + 5)
   test.match(state().tip, nil, "the tooltip gone")
+  test.match((pcall(test.popup, 1)), false, "the tooltip's popup closed")
+
+  -- the pointer goes through a tooltip, so a click on the button counts while its tooltip shows, and hides the tooltip
+  test.move(at("button"))
+  test.wait(0.8)
+  test.click(at("button"))
+  test.match(state().clicks, 3, "a click while the tooltip shows")
+  test.match(state().tip, nil, "the tooltip gone at a click")
 
   -- a click on the first tab gives the tabs the keys, and Right and Left choose the next and the one before
   test.click(at("tab", 0.02))
@@ -32,6 +71,11 @@ return function(test, number, title)
   test.match(state().tab, "About", "the second tab")
   test.key("Left")
   test.match(state().tab, "Options", "the first tab")
+
+  -- the panel's own event gets only the keys that ui did not take: the tabs took Right and Left, and no element takes x
+  test.match(state().untaken, 0, "the keys that ui took")
+  test.key("x")
+  test.match(state().untaken, 1, "a key that ui did not take")
 
   test.click(at("sound", 0.05))
   test.match(state().sound, true, "the toggle")
@@ -43,6 +87,19 @@ return function(test, number, title)
   test.match(state().volume, 1.0, "the slider")
   test.match(state().kept, 1.0, "the slider's release")
 
+  -- while the left button drags the knob, a click of the middle button leaves the drag to the left one: the knob follows the pointer out of the
+  -- panel, and only the left button's release ends the drag
+  test.press(x, y)
+  test.click(x, y, 2)
+  test.move(panel.x - 20, y)
+  test.match(state().kept, 1.0, "the slider kept while its drag goes on")
+  test.match(state().volumeDragging, true, "the slider's drag tells onChange it is one")
+  test.release(panel.x - 20, y)
+  test.match({ state().volume, state().kept }, { 0.0, 0.0 }, "the slider dragged while another button is clicked")
+  -- the slider has the keys after its drag: Right gives the next value, and onChange hears it is no drag
+  test.key("Right")
+  test.match({ state().volume, state().volumeDragging }, { 0.1, false }, "Right on the slider is no drag")
+
   test.click(at("size", 5 / 6))
   test.match(state().size, "L", "the selector")
 
@@ -50,7 +107,12 @@ return function(test, number, title)
   test.click(at("fruit"))
   local menu = test.popup(1)
   test.click(menu.x + 10, menu.y + menu.height * 2.5 / 3)
-  test.match(state().fruit, "Cherry", "the dropdown")
+  test.match({ state().fruit, state().fruitChanges }, { "Cherry", 1 }, "the dropdown")
+  -- onChange runs only for another value, and a macro in C gives only that: choosing the chosen fruit again changes nothing
+  test.click(at("fruit"))
+  menu = test.popup(1)
+  test.click(menu.x + 10, menu.y + menu.height * 2.5 / 3)
+  test.match({ state().fruit, state().fruitChanges }, { "Cherry", 1 }, "the chosen fruit chosen again")
   -- typing in it shows only the choices that hold the text, and Return chooses the first of them
   test.click(at("fruit"))
   test.key("A")
@@ -58,9 +120,73 @@ return function(test, number, title)
   test.key("Return")
   test.match(state().fruit, "Banana", "the dropdown's search")
 
+  -- the Find button opens a popup of ui's elements below it: its field has the keys at once, so typing filters the fruits, and Return
+  -- chooses the first; a click on a row chooses its fruit, and both close the popup. A panel in C takes a click or Return at its next draw,
+  -- which opens or closes the popup, so the test waits for a frame
+  test.click(at("find"))
+  test.wait(0.05)
+  local finder = test.popup(1)
+  local find = state().rects.find
+  test.match({ finder.y >= panel.y + find.y + find.height - 1, state().finding }, { true, "" }, "the finder below the Find button")
+  test.text("rr")
+  test.match(state().finding, "rr", "the finder's field takes typing")
+  test.key("Return")
+  test.wait(0.05)
+  test.match({ fruit = state().fruit, finding = state().finding or false, open = (pcall(test.popup, 1)) }, { fruit = "Cherry", finding = false, open = false }, "Return chooses the first fruit found")
+  test.click(at("find"))
+  test.wait(0.05)
+  test.text("a")
+  finder = test.popup(1)
+  -- the finder's look is its own: the colour selected below its rows and at its edge, where ui's frame would be
+  local selected = test.setting("ecs.colorSelected"):sub(1, 7)
+  test.match({ test.pixel(finder.x + finder.width / 2, finder.y + finder.height - 3), test.pixel(finder.x + 0.5, finder.y + finder.height / 2) },
+    { selected, selected }, "the finder's background, and no border")
+  local second = state().secondMatch
+  test.click(finder.x + second.x + second.width / 2, finder.y + second.y + second.height / 2)
+  test.wait(0.05)
+  test.match({ state().fruit, (pcall(test.popup, 1)) }, { "Banana", false }, "a click on the second fruit found")
+  -- an element in a popup shows its tooltip, as a panel's does, through the core; a fruit dragged out of the finder and dropped on the Fruit
+  -- dropdown chooses it, and the finder stays open
+  test.click(at("find"))
+  test.wait(0.05)
+  test.text("e")
+  finder = test.popup(1)
+  second = state().secondMatch
+  local secondX, secondY = finder.x + second.x + second.width / 2, finder.y + second.y + second.height / 2
+  test.move(secondX, secondY)
+  test.wait(1)
+  test.match(test.tooltip(), { text = "Drag it onto Fruit to choose it" }, "the tooltip of a row in the finder")
+  test.drag(secondX, secondY, at("fruit"))
+  test.wait(0.05)
+  test.match({ state().fruit, state().finding }, { "Cherry", "e" }, "a fruit dragged from the finder onto the dropdown")
+  test.key("Escape")
+  test.click(at("find"))
+  test.wait(0.05)
+  test.key("Escape")
+  test.match({ state().fruit, state().finding or false }, { "Cherry", false }, "Escape closes the finder")
+
+  -- a dropdown of more choices than the window holds shows no more than its room, inside the window, and scrolls as every list does: a
+  -- wheel step moves it ui.wheelStep on, so the row at its top is the choice there; Down past the last row shown scrolls too
+  local box = panel
+  test.click(at("item"))
+  local long = test.popup(1)
+  local row = long.height / math.floor(long.height / (menu.height / 3) + 0.5)
+  test.match({ long.y >= 0, long.y + long.height <= box.y + box.height, long.height < 40 * row }, { true, true, true },
+    "the long dropdown keeps inside the window")
+  test.wheel(long.x + 10, long.y + 10, -1)
+  test.click(long.x + 10, long.y + row / 2)
+  test.match(state().item, "Item " .. math.floor((test.setting("ui.wheelStep") + row / 2) / row) + 1, "the wheel scrolls the long dropdown")
+  test.click(at("item"))
+  for _ = 1, 39 do
+    test.key("Down")
+  end
+  test.key("Return")
+  test.match(state().item, "Item 40", "Down scrolls to the last choice")
+
   -- the number field keeps its number from 0 to 10; Up and Down change it by 1, a text that is not a number is not taken, and a sum is
   test.click(at("count"))
   test.text("7")
+  test.match(state().countDragging, false, "a typed number is no drag")
   test.key("Return")
   test.match(state().count, 10, "the number, kept to its maximum")
   test.click(at("count"))
@@ -79,6 +205,10 @@ return function(test, number, title)
 
   -- a drag sideways on the number changes it by a step each unit, kept from 0 to 10, and a tenth of that with Shift
   local x, y = at("count")
+  test.press(x, y)
+  test.move(x - 20, y)
+  test.match(state().countDragging, true, "a drag sideways tells onChange it is one")
+  test.release(x - 20, y)
   test.drag(x, y, x - 40, y)
   test.match(state().count, 0, "a drag to the left, down to the least")
   test.drag(x, y, x + 100, y)
@@ -93,13 +223,40 @@ return function(test, number, title)
   test.click(picker.x + picker.width * 0.75, picker.y + picker.height * 0.1)
   test.key("Return")
   test.match(#state().tint == 7 and state().tint ~= "#3366CC", true, "the picked colour")
+  swatch("a new swatch for the picked colour")
+
+  -- the picker works from the keys too: the arrows move saturation and value, and Shift with Up and Down the hue; each move gives the colour
+  test.click(at("tint"))
+  local picked = state().tint
+  test.key("Left")
+  test.match(state().tint ~= picked, true, "the colour that Left gives")
+  picked = state().tint
+  test.key("Shift+Down")
+  test.match(state().tint ~= picked, true, "the colour that Shift+Down gives")
+  test.key("Return")
+  swatch("a new swatch for each colour")
 
   -- a click on the section's heading hides what is below it
   test.click(at("colors:heading"))
   test.match({ state().colors, state().rects.tint }, { false, nil }, "the closed section")
 
+  -- the list has anchor = "start": at its start it names no item to keep in place, and scrolled down it names the one at its top
+  test.match(state().anchored, nil, "the list at its start keeps no item in place")
+  local listX, listY = at("list")
+  test.wheel(listX, listY, -1)
+  test.wait()
+  test.wait()
+  local anchored = state().anchored
+  assert(type(anchored) == "string" and anchored:match("^item:%d+$") and anchored ~= "item:1", "scrolled down, the list keeps its top item in place: " .. tostring(anchored))
+  test.wheel(listX, listY, 1)
+  test.wait()
+  test.wait()
+
   test.click(at("item:2"))
-  test.match(state().selected, 2, "the list")
+  test.match({ state().selected, state().listChanges }, { 2, 1 }, "the list")
+  -- a press on the chosen item chooses it again, which is no change: UI_CHANGED in C, and a comparison in Lua's onSelect
+  test.click(at("item:2"))
+  test.match({ state().selected, state().listChanges }, { 2, 1 }, "the chosen item pressed again")
 
   -- the click gave the list the keys, so Down chooses the next item; a list is one stop of Tab, which leaves it and comes back to it
   test.key("Down")
@@ -145,6 +302,10 @@ return function(test, number, title)
   test.drag(fromX, fromY, toX, fromY)
   test.text("Z")
   test.match(state().name, "Z", "the dragged selection replaced")
+  -- Return submits the field: onSubmit in Lua, UI_SUBMITTED in C
+  test.match(state().submitted, nil, "nothing submitted while typing")
+  test.key("Return")
+  test.match(state().submitted, "Z", "the field submitted with Return")
 
   -- the note wraps into more than one line
   test.match(state().rects.note.height > state().rects.name.height, true, "the wrapped text")
@@ -153,7 +314,7 @@ return function(test, number, title)
   test.key("Escape")
   test.key("Tab")
   test.key("Space")
-  test.match(state().clicks, 3, "the keys")
+  test.match(state().clicks, 4, "the keys")
 
   -- a path is typed as a field is, and Return gives it; its button would open the file dialog
   test.click(at("file", 0.1))
@@ -172,23 +333,226 @@ return function(test, number, title)
   -- the tags' row wraps in its narrow column: the first two share a line, and the last is on a line below
   local tags = state().rects
   test.match({ tags["tag:2"].y == tags["tag:1"].y, tags["tag:6"].y > tags["tag:1"].y }, { true, true }, "the wrapped row")
+  -- a text with maxLines = 2 takes two lines, as a text of two lines does, however long it is; the last ends with an ellipsis, which makes
+  -- it wider than the same lines without one
+  local lines = state().rects.lines
+  test.match({ tags.cut.height, tags.cutLines.height, tags.cutSpans.height }, { lines.height, lines.height, lines.height }, "the texts cut to two lines")
+  test.match({ tags.cutLines.width > lines.width, tags.cutSpans.width > lines.width }, { true, true }, "the ellipsis of the cut texts")
   local _, srcY = at("tree:src")
   test.click(panel.x + state().rects["tree:src"].x + 14, srcY)
   test.match(state().open, { src = true }, "the opened node")
   test.click(at("tree:lib"))
   test.match(state().node, "lib", "the chosen node")
 
-  -- Right opens the chosen node, then chooses its first child; Left on a node without children chooses its parent, then closes it
+  -- every tree's rule (OpenECS-std DESIGN 5): with the ring on the chosen node itself, Right opens it when it is closed, and on an open
+  -- node goes on to the parts of its row, its arrow and its marks, where Space presses the part; the ring keeps its place in the row as Up
+  -- and Down choose other nodes
   test.key("Right")
-  test.match(state().open, { src = true, lib = true }, "the node opened with Right")
+  test.match(state().open, { src = true, lib = true }, "Right opens the chosen node")
   test.key("Right")
-  test.match(state().node, "util", "the first child, after Right on an open node")
+  test.key("Space")
+  test.match(state().open, { src = true }, "the node closed with Space on its arrow")
+  test.key("Space")
+  test.match(state().open, { src = true, lib = true }, "the node opened with Space on its arrow")
+  -- lib holds a hundred files, so the tree builds only the rows in view and near it: End brings the last into view, and builds it then
+  test.match(state().rects["tree:f100"], nil, "a long tree builds the rows in view")
+  test.key("End")
+  test.match(state().rects["tree:f100"] ~= nil, true, "a long tree builds the rows that come into view")
+  test.key("Home")
+  test.key("Down")
+  test.match(state().node, "util", "the first child")
+  -- back on lib, the ring is on its arrow: Left goes to the node itself, and Left there closes it
+  test.key("Up")
   test.key("Left")
-  test.match(state().node, "lib", "the parent")
   test.key("Left")
-  test.match(state().open, { src = true }, "the node closed with Left")
+  test.match(state().open, { src = true }, "Left closes the chosen node")
   test.key("Down")
   test.match(state().node, "readme", "the node below the closed one")
+
+  -- README.md has no arrow, so Right goes to its mark, which Space turns on; Left goes back to the node itself, where Space does nothing
+  test.key("Right")
+  test.key("Space")
+  test.match(state().starred, true, "Space on the mark")
+  test.key("Left")
+  test.key("Space")
+  test.match(state().starred, true, "Space on the node itself")
+  test.key("Right")
+  test.key("Space")
+  test.match(state().starred, false, "Space on the mark again")
+
+  -- Return opens the chosen node, as a double click does: a second click on it, which the test counts on its clock; two clicks with a longer wait between do not, and
+  -- a quick second click on a node's arrow toggles it twice and opens nothing
+  test.key("Return")
+  test.match(state().opened, "readme", "Return opens the chosen node")
+  test.click(at("tree:main"))
+  test.wait(0.6)
+  test.click(at("tree:main"))
+  test.match(state().opened, "readme", "two clicks apart open nothing")
+  -- the computer is slow between the two clicks, which the test's clock does not count
+  local slow = os.clock()
+  while os.clock() - slow < 0.6 do
+  end
+  test.click(at("tree:main"))
+  test.match(state().opened, "main", "a double click opens the node")
+  test.click(panel.x + state().rects["tree:src"].x + 14, srcY)
+  test.click(panel.x + state().rects["tree:src"].x + 14, srcY)
+  test.match({ state().opened, state().open.src }, { "main", true }, "a double click on an arrow opens nothing")
+
+  -- README.md's mark, at the end of its row, turns on and off with a click, and keeps the chosen node
+  test.click(at("tree:main"))
+  test.click(at("tree:readme:star"))
+  test.match({ state().starred, state().node }, { true, "main" }, "a click turns a mark on, and chooses no node")
+  test.click(at("tree:readme:star"))
+  test.match(state().starred, false, "and another turns it off")
+  -- its second mark is an icon, a padlock, as wide as it is high: a click locks the file and leaves the star, and another opens it
+  local lock = state().rects["tree:readme:lock"]
+  test.match(lock ~= nil and lock.width <= lock.height + 1, true, "an icon mark is a square")
+  test.click(at("tree:readme:lock"))
+  test.match({ state().locked, state().starred, state().node }, { true, false, "main" }, "a click on the icon locks the file")
+  test.click(at("tree:readme:lock"))
+  test.match(state().locked, false, "and another opens it")
+  -- each icon is a square a line of text high
+  local barIcons = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop" }
+  local icons = { "eye", "eyeClosed", "lock", "lockOpen" }
+
+  for _, name in ipairs(barIcons) do
+    icons[#icons + 1] = name
+  end
+
+  for _, name in ipairs(icons) do
+    local icon = state().rects["icon:" .. name]
+    test.match(icon ~= nil and math.abs(icon.width - icon.height) <= 1 and icon.height > 8, true, "the icon " .. name)
+  end
+
+  -- each icon of a tool's bar draws in its colour inside its square: a point of a grid over the square shows it, and the corner, where no
+  -- icon draws, shows the panel
+  for _, name in ipairs(barIcons) do
+    local found = false
+
+    for down = 1, 5 do
+      for across = 1, 5 do
+        found = found or test.pixel(at("icon:" .. name, across / 6, down / 6)) == "#E5C07B"
+      end
+    end
+
+    test.match({ found, test.pixel(at("icon:" .. name, 0.02, 0.02)) }, { true, "#303030" }, "the icon " .. name .. " in its colour")
+  end
+
+  -- each picture of a file or a folder draws in its colour, at the size that its width and height give; a label is written inside a page,
+  -- below its middle, where a page without one shows the panel
+  local fileIcons = { "folder", "folderPackage", "file", "fileText", "fileCode", "fileData", "fileNode", "fileSound", "fileFont", "fileShader", "fileSettings" }
+  for _, name in ipairs(fileIcons) do
+    local found = false
+
+    for down = 1, 15 do
+      for across = 1, 15 do
+        found = found or test.pixel(at("icon:" .. name, across / 16, down / 16)) == "#E5C07B"
+      end
+    end
+
+    test.match({ found, math.floor(state().rects["icon:" .. name].height / test.setting("ecs.scale") + 0.5) }, { true, 32 }, "the picture " .. name)
+  end
+  local function written(id)
+    local any = false
+
+    for across = 6, 10 do
+      any = any or test.pixel(at(id, across / 16, 0.6)) ~= test.pixel(at(id, 0.5, 0.3))
+    end
+
+    return any
+  end
+  test.match({ written("icon:label"), written("icon:file") }, { true, false }, "a label is written inside its page")
+
+  -- a selector of icons: each choice is as wide as its icon with padding of 8 on both sides, and a click chooses it
+  local tool, side = state().rects.tool, state().rects["icon:move"].height
+  test.match(tool ~= nil and math.abs(tool.width - 3 * (side + 16 * test.setting("ecs.scale"))) <= 1, true, "a choice of an icon alone is as narrow as the icon")
+  test.click(at("tool", 5 / 6))
+  test.match(state().tool, "Scale", "a click on the third icon")
+  test.click(at("tool", 1 / 6))
+  test.match(state().tool, "Move", "a click on the first icon")
+
+  -- the tooltip over each choice shows its own text and keys; the third has no text of its own, so it shows the selector's
+  for i, shown in ipairs({ { text = "Move", keys = "W" }, { text = "Turn", keys = "E" }, { text = "The tool", keys = "R" } }) do
+    test.move(at("tool", (2 * i - 1) / 6))
+    test.wait(0.8)
+    test.match({ state().tip, test.tooltip() }, { "tool", shown }, "the tooltip over choice " .. i)
+  end
+
+  test.move(panel.x + 5, panel.y + 5)
+  -- a button's label of an icon and words is wider than the words by the icon, and its click locks the file, as the mark's does
+  local button = state().rects.lockButton
+  test.match(button ~= nil and button.width > button.height * 2, true, "a label of an icon and words")
+  test.click(at("lockButton"))
+  test.match(state().locked, true, "the button with an icon locks the file")
+  test.click(at("lockButton"))
+  test.match(state().locked, false, "and unlocks it")
+
+  -- the rows: src, its children main and lib, then readme, with src open and lib closed; the tree's onDrag, onDragOver, onDrop and onMenu are
+  -- Lua functions in Lua and C functions in C
+  local src = state().rects["tree:src"]
+  local height = state().rects["tree:lib"].y - state().rects["tree:main"].y
+  local function row(i)
+    return panel.x + src.x + src.width * 0.6, panel.y + src.y + src.height / 2 + height * (i - 1)
+  end
+
+  local function top(i)
+    return panel.y + src.y + height * (i - 1) + 0.5
+  end
+
+  local left = panel.x + src.x + 0.5
+
+  -- a node dragged onto the middle of another's row drops into it, and onto the upper quarter of a row before it. While it is dragged, the
+  -- tree marks where it will land, as the core gives it dragOver, though the drag started in it: a box around the row it goes into, and a
+  -- line along the top of the row it goes before. The rows beside them show what an unmarked row looks like
+  local x, y = row(4)
+  local toX, toY = row(1)
+  test.press(x, y)
+  test.move(x, y - height / 2)
+  test.move(toX, toY)
+  test.match(test.pixel(left, toY) ~= test.pixel(left, toY + height), true, "a box marks the row the node goes into")
+  local accent = test.pixel(left, toY)
+  test.release(toX, toY)
+  test.match(test.pixel(left, toY) == test.pixel(left, toY + height), true, "the box goes with the drop")
+  test.match(state().dropped, { node = "readme", where = "into", on = "src" }, "a drop into a node")
+  x, y = row(2)
+  toX, toY = row(3)
+  test.press(x, y)
+  test.move(x, y + height / 2)
+  test.move(toX, toY - height * 0.4)
+  test.match({ test.pixel(toX, top(3)) == accent, test.pixel(left, toY) ~= accent }, { true, true }, "a line marks the row the node goes before")
+  test.release(toX, toY - height * 0.4)
+  test.match(state().dropped, { node = "main", where = "before", on = "lib" }, "a drop before a node")
+
+  -- the tree's onDragOver says where a node may land. src dragged onto the middle of main, its own child, is refused: no box marks main, and
+  -- the release drops nothing
+  x, y = row(1)
+  toX, toY = row(2)
+  test.press(x, y)
+  test.move(x, y + height / 2)
+  test.move(toX, toY)
+  test.match(test.pixel(left, toY) ~= accent, true, "no box marks a landing that onDragOver refuses")
+  test.release(toX, toY)
+  test.match(state().dropped, { node = "main", where = "before", on = "lib" }, "a refused landing drops nothing")
+
+  -- README.md dragged onto the middle of main, a file that holds nothing, goes after it, as onDragOver gives: a line marks main's bottom, and
+  -- no box marks it
+  x, y = row(4)
+  test.press(x, y)
+  test.move(x, y - height / 2)
+  test.move(toX, toY)
+  test.match({ test.pixel(left, toY) ~= accent, test.pixel(toX, top(3) - 1.5) == accent }, { true, true }, "a line marks the place that onDragOver gives")
+  test.release(toX, toY)
+  test.match(state().dropped, { node = "readme", where = "after", on = "main" }, "a drop at the place that onDragOver gives")
+
+  -- a right click on a node chooses it and gives it to onMenu, which opens the core's menu about it at the pointer; its entry gets the node
+  test.click(row(2))
+  test.click(x, y, 3)
+  test.match({ state().node, state().menuNode }, { "readme", "readme" }, "a right click chooses a node, and gives it to onMenu")
+  test.match(test.menu(), { { label = "Rename", enabled = true, chosen = true } }, "the node's menu")
+  local menu = test.menu().rect
+  test.match({ math.abs(menu.x - x) < 0.5, math.abs(menu.y - y) < 0.5 }, { true, true }, "the menu at the pointer")
+  test.click(menu.x + 10, menu.y + 10)
+  test.match(state().renamed, "readme", "the node's menu's entry")
 
   -- the Table tab: the rows are sorted by name, a click on a title sorts by its column, and a second click reverses the order
   test.click(at("tab", 0.02))

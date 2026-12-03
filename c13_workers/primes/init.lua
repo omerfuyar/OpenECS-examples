@@ -33,13 +33,13 @@ local function start(counter)
   stop(counter)
 
   local limit = tonumber((LIMITS[counter.limit]:gsub(" ", "")))
-  local size = (limit - 2) // CHUNKS + 1
+  local size = math.floor((limit - 2) / CHUNKS) + 1
   local next, finished = 1, 0
   counter.primes, counter.chunks, counter.seconds, counter.done, counter.running = 0, 0, 0, {}, true
 
   -- the clock counts tenths of a second; a repeating timer skips the calls it missed, so it would fall behind if the main thread were busy
   counter.clock = ecs.timer.start(0.1, true, function()
-    counter.seconds = counter.seconds + 0.1
+    counter.seconds += 0.1
     counter.panel:redraw()
   end)
 
@@ -51,7 +51,7 @@ local function start(counter)
     end
 
     worker:send({ from = (next - 1) * size + 1, to = math.min(next * size, limit - 1) })
-    next = next + 1
+    next += 1
   end
 
   for i = 1, WORKERS do
@@ -63,8 +63,8 @@ local function start(counter)
 
       -- each message the worker sends comes here, on the main thread: a chunk's count
       message = function(message)
-        counter.primes = counter.primes + message.primes
-        counter.chunks = counter.chunks + 1
+        counter.primes += message.primes
+        counter.chunks += 1
         counter.done[i] = (counter.done[i] or 0) + 1
         give(worker)
         counter.panel:redraw()
@@ -73,7 +73,7 @@ local function start(counter)
       -- the script ended: ok is true and chunks is what it returned, or ok is false and chunks is the error
       done = function(ok, chunks)
         ecs.log.debug(("worker %d ended: %s, %s"):format(i, ok, chunks))
-        finished = finished + 1
+        finished += 1
 
         if finished == WORKERS then
           stop(counter)
@@ -83,77 +83,90 @@ local function start(counter)
     }))
 
     counter.workers[i] = worker
+
+    -- a function, a handle or a struct cannot be encoded as a message, so sending one is an error; a struct's fields go as a table
+    counter.refused = not pcall(worker.send, worker, print)
     give(worker)
   end
 end
 
-ecs.panel.registerType({
+-- each panel's state is an object of Primes, whose functions are methods
+local Primes = {}
+Primes.__index = Primes
+
+function Primes.create(panel)
+  return setmetatable({ panel = panel, limit = 2, running = false, primes = 0, chunks = 0, seconds = 0, done = {}, workers = {} }, Primes)
+end
+
+function Primes:view(surface)
+  self.scale = surface.scale
+  -- a bar shows a share of the chunks: the first one all the workers' together, and the others each worker's own
+  local function bar(label, done)
+    return ui.row({ gap = 8, align = "center" }, {
+      ui.text(label, { width = 70 }),
+      ui.row({ width = BAR, height = 12, background = "tabRow" }, {
+        ui.row({ width = BAR * done / CHUNKS, height = 12, background = "accent" }),
+      }),
+      ui.text(("%d chunks"):format(done), { style = STYLES.note }),
+    })
+  end
+
+  local bars = { bar("All", self.chunks) }
+
+  for i = 1, WORKERS do
+    bars[i + 1] = bar(("Worker %d"):format(i), self.done[i] or 0)
+  end
+
+  local status = self.running and ("Counting: %d of %d chunks, %.1f s"):format(self.chunks, CHUNKS, self.seconds)
+      or self.chunks == CHUNKS and ("%d primes below %s, in about %.1f s"):format(self.primes, LIMITS[self.limit], self.seconds)
+      or "Press Start to count the primes."
+
+  return ui.column({ style = STYLES.view }, {
+    ui.text("Four workers count the primes, each on a thread of its own. Drag the panel or open its menu while they count: it stays free.", { wrap = true }),
+    ui.row({ gap = 8, align = "center" }, {
+      ui.text("Below"),
+      ui.selector(self.limit, LIMITS, { id = "limit", onChange = function(limit) self.limit = limit end }),
+    }),
+    ui.row({ gap = 8 }, {
+      ui.button("Start", { id = "start", onClick = function() start(self) end }),
+      ui.button("Stop", { id = "stop", onClick = function() stop(self) end }),
+    }),
+    ui.column({ gap = 6 }, bars),
+    ui.text(status, { size = 16 }),
+  })
+end
+
+function Primes:destroy()
+  stop(self)
+end
+
+-- the rectangles of the elements in the last show, in the panel's surface pixels; ui.rect gives nil for an element that is not shown, such as one
+-- on another tab
+local function rects(panel, scale)
+  local found = {}
+
+  for _, id in ipairs(IDS) do
+    local rect = ui.rect(panel, id)
+    found[id] = rect and { x = rect.x * scale, y = rect.y * scale, width = rect.width * scale, height = rect.height * scale }
+  end
+
+  return found
+end
+
+-- the counts and the clock are saved, so the test can read them
+function Primes:saveState()
+  return { limit = LIMITS[self.limit], running = self.running, primes = self.primes, chunks = self.chunks, seconds = self.seconds, done = self.done, rects = rects(self.panel, self.scale), refused = self.refused }
+end
+
+ecs.panel.registerType(ui.panelType({
   name = "panel",
   title = "Workers",
 
-  create = function(panel)
-    return { panel = panel, limit = 2, running = false, primes = 0, chunks = 0, seconds = 0, done = {}, workers = {}, rects = {} }
-  end,
+  create = Primes.create,
 
-  draw = function(state, surface)
-    -- a bar shows a share of the chunks: the first one all the workers' together, and the others each worker's own
-    local function bar(label, done)
-      return ui.row({ gap = 8, align = "center" }, {
-        ui.text(label, { width = 70 }),
-        ui.row({ width = BAR, height = 12, background = "tabRow" }, {
-          ui.row({ width = BAR * done / CHUNKS, height = 12, background = "accent" }),
-        }),
-        ui.text(("%d chunks"):format(done), { style = STYLES.note }),
-      })
-    end
+  view = Primes.view,
 
-    local bars = { bar("All", state.chunks) }
+  destroy = Primes.destroy,
 
-    for i = 1, WORKERS do
-      bars[i + 1] = bar(("Worker %d"):format(i), state.done[i] or 0)
-    end
-
-    local status = state.running and ("Counting: %d of %d chunks, %.1f s"):format(state.chunks, CHUNKS, state.seconds)
-        or state.chunks == CHUNKS and ("%d primes below %s, in about %.1f s"):format(state.primes, LIMITS[state.limit], state.seconds)
-        or "Press Start to count the primes."
-
-    ui.show(state.panel, surface, ui.column({ style = STYLES.view }, {
-      ui.text("Four workers count the primes, each on a thread of its own. Drag the panel or open its menu while they count: it stays free.", { wrap = true }),
-      ui.row({ gap = 8, align = "center" }, {
-        ui.text("Below"),
-        ui.selector(state.limit, LIMITS, { id = "limit", onSelect = function(limit) state.limit = limit end }),
-      }),
-      ui.row({ gap = 8 }, {
-        ui.button("Start", { id = "start", onClick = function() start(state) end }),
-        ui.button("Stop", { id = "stop", onClick = function() stop(state) end }),
-      }),
-      ui.column({ gap = 6 }, bars),
-      ui.text(status, { size = 16 }),
-    }))
-
-    -- the rectangles of the elements, in the panel's surface pixels
-    for _, id in ipairs(IDS) do
-      local rect = ui.rect(state.panel, id)
-      state.rects[id] = rect and {
-        x = rect.x * surface.scale,
-        y = rect.y * surface.scale,
-        width = rect.width * surface.scale,
-        height = rect.height * surface.scale,
-      }
-    end
-  end,
-
-  event = function(state, event)
-    ui.event(state.panel, event)
-  end,
-
-  destroy = function(state)
-    stop(state)
-    ui.forget(state.panel)
-  end,
-
-  -- the counts are saved, so the test can read them
-  saveState = function(state)
-    return { limit = LIMITS[state.limit], running = state.running, primes = state.primes, chunks = state.chunks, done = state.done, rects = state.rects }
-  end,
-})
+  saveState = Primes.saveState,
+}))

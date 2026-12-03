@@ -2,8 +2,8 @@
 return {
   name = "button",
   version = "0.1.0",
-  api = 3,
+  api = 4,
   description = "A button that counts clicks, and the other controls of the ui plugin",
-  depends = { ui = "0.1" }, -- ui loads first, so its functions exist when init.lua runs
+  depends = { draw = "0.1", ui = "0.1" }, -- draw and ui load first, so their functions exist when init.lua runs
   type = "lua",
 }

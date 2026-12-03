@@ -14,7 +14,23 @@ return {
   run = function(test)
     test.match(test.panel(1), { title = "Square, #A3BE8C" }, "the square shows the default colour")
 
-    -- the core's settings file binds the settings window to Alt+W, then ","
+    -- settings.show opens the window at a setting: it is chosen, and the list scrolls to it, far below the core's settings
+    test.call("settings.show", "shapes.color")
+    test.wait()
+    test.match(window(test).state, { selected = "shapes.color", inView = true }, "the window opened at shapes.color")
+    -- in the open window too, and the list has the keys, so Up chooses the setting above
+    test.call("settings.show", "ecs.focus")
+    test.match(window(test).state, { selected = "ecs.focus", inView = true }, "the open window at ecs.focus")
+    test.call("settings.show", "shapes.color")
+    test.match(window(test).state, { selected = "shapes.color", inView = true }, "back at shapes.color")
+    test.key("Up")
+    test.match(window(test).state.selected ~= "shapes.color", true, "Up from shapes.color")
+    -- a name that no plugin declared is a misuse
+    local shown, problem = pcall(test.call, "settings.show", "shapes.nothing")
+    test.match({ shown, tostring(problem):find("the name of a declared setting", 1, true) ~= nil }, { false, true }, tostring(problem))
+    test.misuses()
+
+    -- the settings window binds itself to Alt+W, then ","
     test.key("Alt+W")
     test.key(",")
     assert(window(test), "the settings window is open")

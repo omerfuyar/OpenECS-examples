@@ -6,6 +6,10 @@ return {
       return test.session().workspaces[1].windows[1].panels[1].state
     end
 
+    test.text("help")
+    test.key("Return")
+    test.match(state().output, "help, echo TEXT, bold TEXT, time, clear", "help")
+
     test.text("echo hello")
     test.key("Return")
     test.match(state().output, "hello", "echo")
@@ -26,6 +30,9 @@ return {
     test.match(state().cells, { "h", "i", " ", " ", " ", " " }, "the cells of bold text")
     test.match(state().styles, { "bold", "bold", "", "", "", "" }, "the bold style")
 
+    -- a full row keeps the cursor on its last column, inside the grid
+    test.match(state().edge, { 3, 0 }, "the cursor of a full row")
+
     -- Ctrl and + makes the font larger, so fewer columns fit; Ctrl and - makes it smaller, and Ctrl+0 sets it back
     local columns = state().columns
     test.key("Ctrl+=")
@@ -34,7 +41,7 @@ return {
 
     -- a line that no longer fits wraps onto the next row instead of losing its end, and joins again when it fits;
     -- it fills most of a row now, however wide the window is
-    local long = string.rep("wrap me ", (state().columns - 12) // 8) .. "end"
+    local long = string.rep("wrap me ", math.floor((state().columns - 12) / 8)) .. "end"
     test.text("echo " .. long)
     test.key("Return")
 
@@ -55,5 +62,10 @@ return {
     test.match(state().size, 14, "the smaller font")
     test.key("Ctrl+0")
     test.match({ state().size, state().columns }, { 16, columns }, "the font size set back")
+
+    -- clear empties the grid, so only the command line is left on it
+    test.text("clear")
+    test.key("Return")
+    test.match({ state().output, state().screen:match("^> %s*$") ~= nil }, { "", true }, "clear")
   end,
 }

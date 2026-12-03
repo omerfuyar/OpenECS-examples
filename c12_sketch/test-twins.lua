@@ -15,5 +15,13 @@ return {
     local luaStrokes = canvases[2].panels[1].state.strokes
     test.match(#cStrokes, 1, "strokes on the C canvas")
     test.match(luaStrokes, { { points = cStrokes[1].points, size = cStrokes[1].size } })
+
+    -- each canvas counts its changes since its last save in a badge after its title, in the theme's warning colour, set from C and from Lua alike;
+    -- a lone canvas shows its grip, with the badge, all the time
+    local warning = test.setting("ecs.colorWarning") .. "FF"
+    test.match(test.panel(canvases[1].panels[1].id), { badge = "1", badgeColor = warning }, "the C canvas's badge")
+    test.match(test.panel(canvases[2].panels[1].id), { badge = "1", badgeColor = warning }, "the Lua canvas's badge")
+    test.drag(lua.x + 50, lua.y + 160, lua.x + 200, lua.y + 200)
+    test.match(test.panel(canvases[2].panels[1].id).badge, "2", "a second change")
   end,
 }

@@ -5,7 +5,27 @@ local checks = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "chec
 return {
   preset = "preset.lua",
   run = function(test)
+    -- the setting ui.gpu, on by default, puts ui's panels on the GPU; test_pixels.lua runs the same checks on pixels
+    test.match(test.session().workspaces[1].windows[1].panels[1].state.surface, "gpu", "the panel draws on the GPU")
     checks(test, 1, "Controls")
+
+    -- an icon that ui does not know is a misuse, in an icon element and in a span, and so is a dropdown's choice that is not a text: the
+    -- call fails with what the check says
+    local function problem(...)
+      local called, said = pcall(test.call, ...)
+      return not called and tostring(said) or "no misuse"
+    end
+
+    test.match({
+      problem("ui.icon", "spin"):find("'spin' is not an icon: eye,", 1, true) ~= nil,
+      problem("ui.text", { { icon = "spin" } }):find("'spin' is not an icon", 1, true) ~= nil,
+      problem("ui.dropdown", 1, { { { icon = "move" } } }):find("A dropdown's choices are texts.", 1, true) ~= nil,
+    }, { true, true, true }, "the misuses of icons and of a dropdown's choices")
+    test.match(#test.misuses(), 3, "the misuses, each once")
+
+    -- the note beside a label breaks at nearly the column's width, so it takes about as many lines as the note alone, not twice as many
+    local rects = test.session().workspaces[1].windows[1].panels[1].state.rects
+    test.match(rects.beside.height < rects.note.height * 1.5, true, "wrapped text in a growing column of a row")
 
     -- in Lua, the tree chooses many nodes: Ctrl adds a node to the chosen ones or takes it out, and Shift chooses the shown nodes from the first
     -- chosen one to the pressed one
@@ -42,34 +62,69 @@ return {
     test.match(state().nodes, { "lib", "readme" }, "Shift chooses the nodes from the first chosen one")
     test.click(row(2))
     test.match(state().nodes, { "main" }, "a press alone chooses one again")
-    x, y = row(4)
-    test.click(x, y, 3)
-    test.match(state().nodes, { "readme" }, "a right click chooses a node that is not chosen")
-    test.match(state().menuNode, "readme", "and gives it to onMenu")
 
-    -- a node dragged onto the middle of another's row drops into it, and onto the upper quarter of a row before it
-    local toX, toY
-    x, y = row(4)
-    toX, toY = row(1)
-    test.drag(x, y, toX, toY)
-    test.match(state().dropped, { node = "readme", where = "into", on = "src" }, "a drop into a node")
-    x, y = row(2)
-    toX, toY = row(3)
-    test.drag(x, y, toX, toY - height * 0.4)
-    test.match(state().dropped, { node = "main", where = "before", on = "lib" }, "a drop before a node")
-
-    -- a right click beside the elements reaches the root's onMenu, which opens the panel's menu there: its entries are a row each, with a line between the
-    -- first and the second, and Reset is enabled only when there are clicks
+    -- a right click beside the elements reaches the root's onMenu, which opens the core's menu at the pointer (OpenECS DESIGN 4.7): a heading
+    -- names the clicks' entries, a line sets More apart, and Reset is dimmed when there are no clicks, with why in its tooltip
     local clicks = state().clicks
     local corner = test.rect(1)
-    test.click(corner.x + corner.width - 20, corner.y + corner.height - 20, 3)
-    local menu = test.popup(1)
-    test.click(menu.x + 10, menu.y + 10)
-    test.match(state().clicks, clicks + 1, "the menu's first entry")
-    test.click(corner.x + corner.width - 20, corner.y + corner.height - 20, 3)
+    local function open()
+      test.click(corner.x + corner.width - 20, corner.y + corner.height - 20, 3)
+    end
+    open()
+    test.choose("Add a click")
+    test.match(state().clicks, clicks + 1, "the menu's entry")
+    -- test.menu reads the menu's entries: the heading cannot be chosen, the first entry that can is chosen, and a line is not an entry
+    open()
+    test.match(test.menu(), {
+      { label = "Clicks", enabled = false, chosen = false },
+      { label = "Add a click", enabled = true, chosen = true },
+      { label = "Reset the clicks", enabled = true, chosen = false },
+      { label = "More", enabled = true, chosen = false },
+    }, "the menu's entries")
     test.key("Down")
+    test.match(test.menu()[3].chosen, true, "Down goes to Reset")
     test.key("Return")
-    test.match(state().clicks, 0, "Down goes past the line to the last entry")
+    test.match(state().clicks, 0, "Return runs Reset")
+    -- test.choose fails on an entry that is not enabled, as Reset is with no clicks, and on a label that no entry has
+    open()
+    local chose, problem = pcall(test.choose, "Reset the clicks")
+    test.match({ chose, problem:find('the entry "Reset the clicks" is not enabled', 1, true) ~= nil }, { false, true }, problem)
+    chose, problem = pcall(test.choose, "Nothing")
+    test.match({ chose, problem:find('the menu has no entry "Nothing"', 1, true) ~= nil }, { false, true }, problem)
+    -- the entries are the heading, Add, Reset and More, with the line before More, inside the menu's padding; a line is less high than an entry
+    local whole, pad = test.menu().rect, 6 * test.setting("ecs.scale")
+    local rowHeight = (whole.height - 2 * pad - (2 * pad + 1)) / 4
+    local function rowAt(index)
+      return whole.x + 10, whole.y + pad + rowHeight * (index - 0.5) + (index > 3 and 2 * pad + 1 or 0)
+    end
+    -- resting the pointer on the dimmed Reset shows why it is dimmed, and does not choose it
+    test.move(rowAt(3))
+    test.wait(0.8)
+    test.match({ test.tooltip(), test.menu()[3].chosen }, { { text = "There are no clicks to reset" }, false }, "the dimmed entry's tooltip")
+    -- More opens its entries beside the menu, which stays open: Up goes past the dimmed Reset to it, Right opens it, Left closes it, Return
+    -- opens it again, and Return runs its first entry
+    test.move(rowAt(2))
+    test.match(test.tooltip(), nil, "the tooltip goes with the pointer")
+    test.key("Up")
+    test.match(test.menu()[4].chosen, true, "Up goes past the heading and the dimmed entry, round to More")
+    test.key("Right")
+    local more = test.menu().rect
+    test.match(test.menu(), { { label = "Add ten clicks", chosen = true } }, "the submenu takes the keys")
+    test.match(more.x < whole.x, true, "the submenu beside the menu, on its left as the menu is at the window's right edge")
+    test.key("Left")
+    test.match({ #test.menu(), test.menu()[4] }, { 4, { label = "More", chosen = true } }, "Left closes the submenu alone")
+    -- pointing at More opens it too, and pointing at another entry closes it
+    test.move(rowAt(2))
+    test.move(rowAt(4))
+    test.match(test.menu(), { { label = "Add ten clicks" } }, "pointing opens the submenu")
+    test.move(rowAt(2))
+    test.match(#test.menu(), 4, "pointing at another entry closes it")
+    test.move(rowAt(4))
+    test.key("Escape")
+    test.match(#test.menu(), 4, "Escape closes the submenu alone")
+    test.key("Return")
+    test.key("Return")
+    test.match(state().clicks, 10, "the submenu's entry")
 
     -- a graph's bars fill its width in the given order, each as high as its share of the highest; the checks left the rows sorted by price,
     -- so the stock is 25, 40 and 12, and the line marks 20 across it
@@ -97,5 +152,29 @@ return {
     state = test.session().workspaces[1].windows[1].panels[1].state
     test.match(state.inspected, { type = "button", id = "button" }, "the inspected element")
     test.call("ui.inspect")
+
+    -- a list that only scrolled moves its pixels, and ui draws only what they do not show: the items that came into view, its border's
+    -- top and bottom, and its scroll bar. Another tab and back draws the list whole, which shows the same pixels
+    local tab = state.rects.tab
+    test.click(panel.x + tab.x + tab.width * 0.02, panel.y + tab.y + tab.height / 2)
+    test.key("Left")
+    test.key("Left")
+    local list = test.session().workspaces[1].windows[1].panels[1].state.rects.list
+    local folder = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+    local function picture(name)
+      local path = folder .. name
+      test.screenshot(path)
+      local file = assert(io.open(path, "rb"))
+      local bytes = file:read("a")
+      file:close()
+      os.remove(path)
+      return bytes
+    end
+
+    test.wheel(panel.x + list.x + list.width / 2, panel.y + list.y + list.height / 2, -1)
+    local moved = picture("scrolled.png")
+    test.key("Right")
+    test.key("Left")
+    test.match(picture("whole.png") == moved, true, "a scrolled list's moved pixels")
   end,
 }

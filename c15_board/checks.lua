@@ -1,0 +1,132 @@
+-- the checks of the board, which the Lua plugin and the C plugin pass alike: blocks at their places, choosing with a click, Ctrl and a
+-- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, and the
+-- show's picture, made in memory, whose pixels change with what it gets.
+-- number is the panel's workspace's number
+return function(test, number)
+  local function state()
+    return test.session().workspaces[number].windows[1].panels[1].state
+  end
+
+  local panel = test.rect(number)
+
+  -- the place of a part of an element in the window, across and down it from its top left
+  local function at(id, across, down)
+    local rect = state().rects[id]
+    return panel.x + rect.x + rect.width * (across or 0.5), panel.y + rect.y + rect.height * (down or 0.5)
+  end
+
+  -- a place on the board, by its view at zoom 1 from the board's top left
+  local function onBoard(x, y)
+    local board = state().rects.board
+    return panel.x + board.x + x, panel.y + board.y + y
+  end
+
+  -- the show's picture: the middle of its box is the grey of what the show gets, and its box's left edge, beside the square that fits the
+  -- box's height, is the block's own colour
+  local function picture(grey, name)
+    local middle, edge = test.pixel(at("show:picture", 0.5, 0.5)), test.pixel(at("show:picture", 0.05, 0.5))
+    test.match({ middle, edge ~= middle }, { grey, true }, name)
+  end
+
+  -- each block is at its place on the board, where the view at its start shows the board's 0, 0 at its top left
+  local board, add = state().rects.board, state().rects.add
+  test.match({ add.x - board.x, add.y - board.y }, { 240, 80 }, "a block at its place")
+  test.match(state().shown, 2, "the wired show gets the first number")
+  picture("#333333", "the picture of the first number")
+
+  -- a click on a block chooses it alone, Ctrl adds another or takes it out, and a click beside the blocks chooses none
+  test.click(at("add", 0.5, 0.1))
+  test.match(state().chosen, { "add" }, "a click chooses a block")
+  local x, y = at("one", 0.5, 0.1)
+  test.click(x, y, 1, "Ctrl")
+  test.match(state().chosen, { "add", "one" }, "Ctrl adds a block")
+  test.click(x, y, 1, "Ctrl")
+  test.match(state().chosen, { "add" }, "Ctrl takes a chosen block out")
+  test.click(onBoard(600, 400))
+  test.match(state().chosen, {}, "a click beside the blocks chooses none")
+
+  -- a drag beside the blocks draws a rectangle, which chooses the blocks it touches, and with Shift adds them to the chosen ones
+  local fromX, fromY = onBoard(8, 8)
+  local toX, toY = onBoard(140, 300)
+  test.drag(fromX, fromY, toX, toY)
+  test.match(state().chosen, { "one", "two" }, "a rectangle chooses the blocks it touches")
+  test.click(at("show", 0.5, 0.1))
+  fromX, fromY = onBoard(8, 8)
+  toX, toY = onBoard(60, 60)
+  test.drag(fromX, fromY, toX, toY, "Shift")
+  test.match(state().chosen, { "one", "show" }, "Shift adds the rectangle's blocks to the chosen ones")
+
+  -- a drag of a block moves the chosen blocks with it when it is one of them, its place on the grid, and gives the places once, at the release
+  x, y = at("one", 0.5, 0.1)
+  test.drag(x, y, x + 50, y + 30)
+  test.match({ state().places.one, state().places.show, state().moves }, { { x = 80, y = 64 }, { x = 480, y = 128 }, 1 }, "a drag moves the chosen blocks")
+  -- a press on a chosen block that does not move chooses it alone
+  test.click(at("show", 0.5, 0.1))
+  test.match(state().chosen, { "show" }, "a click on a chosen block chooses it alone")
+  -- the arrows move the chosen blocks a grid's step
+  test.key("Right")
+  test.key("Down")
+  test.match({ state().places.show, state().moves }, { { x = 496, y = 144 }, 3 }, "the arrows move the chosen blocks")
+
+  -- a double click on a block, or Return, opens it
+  test.click(at("add", 0.5, 0.1))
+  test.click(at("add", 0.5, 0.1))
+  test.match(state().opened, "add", "a double click opens a block")
+
+  -- a drag from an output's pin to an input's wires them: the wire follows the pointer, which shows over the board
+  local fromPinX, fromPinY = at("two.value")
+  local toPinX, toPinY = at("add.b")
+  local midX, midY = (fromPinX + toPinX) / 2, (fromPinY + toPinY) / 2
+  local plain = test.pixel(midX, midY)
+  test.press(fromPinX, fromPinY)
+  test.move(fromPinX + 20, fromPinY)
+  test.move(midX, midY)
+  test.match(test.pixel(midX, midY) ~= plain, true, "the dragged wire reaches the pointer")
+  test.move(toPinX, toPinY)
+  test.release(toPinX, toPinY)
+  test.match({ state().wires, state().shown }, { { "add.sum>show.value", "one.value>add.a", "two.value>add.b" }, 5 }, "a wire from an output to an input")
+  picture("#808080", "the picture of the sum")
+  -- an input refuses a wire from its own block, and a right click on a pin takes its wires away
+  x, y = at("add.b")
+  test.click(x, y, 3)
+  test.match({ state().wires, state().shown }, { { "add.sum>show.value", "one.value>add.a" }, 2 }, "a right click takes a pin's wires away")
+  picture("#333333", "the picture of the first number again")
+
+  -- the wheel zooms around the pointer: the point under it stays, and the blocks grow
+  local width = state().rects.add.width
+  x, y = at("add", 0.5, 0.5)
+  test.wheel(x, y, 1)
+  test.match(math.abs(state().rects.add.width - width * 1.2) < 1, true, "the wheel zooms in")
+  local afterX, afterY = at("add", 0.5, 0.5)
+  test.match(math.abs(afterX - x) < 1 and math.abs(afterY - y) < 1, true, "the point under the pointer stays")
+
+  -- a field in a zoomed block takes the pointer and the keys where it shows
+  test.click(at("two:value", 0.5, 0.5))
+  test.click(at("two:value", 0.5, 0.5))
+  test.key("Ctrl+A")
+  test.text("7")
+  test.key("Return")
+  x, y = at("two.value")
+  test.drag(x, y, at("add.b"))
+  test.match(state().shown, 9, "a number typed in a zoomed block")
+  picture("#E6E6E6", "the picture in a zoomed block")
+
+  -- the middle button moves the view
+  local before = state().rects.one
+  x, y = onBoard(600, 400)
+  test.press(x, y, 2)
+  test.move(x + 30, y + 20)
+  test.release(x + 30, y + 20, 2)
+  local after = state().rects.one
+  test.match({ math.floor(after.x - before.x + 0.5), math.floor(after.y - before.y + 0.5) }, { 30, 20 }, "the middle button moves the view")
+
+  -- Fit shows every block whole
+  test.click(at("fit"))
+  board = state().rects.board
+
+  for _, id in ipairs({ "one", "two", "add", "show" }) do
+    local rect = state().rects[id]
+    test.match(rect.x >= board.x and rect.y >= board.y and rect.x + rect.width <= board.x + board.width and rect.y + rect.height <= board.y + board.height, true,
+      id .. " shows whole after Fit")
+  end
+end

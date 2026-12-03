@@ -37,48 +37,63 @@ local function read(format, text)
   return parse[format:lower()].read(text)
 end
 
-local function convert(state)
+-- each panel's state is an object of Formats, whose functions are methods
+local Formats = {}
+Formats.__index = Formats
+
+function Formats:convert()
   -- a function that fails gives nothing and why
-  local text, problem = write(state.format, samples[state.format])
-  local data = text and read(state.format, text)
-  state.text = text or problem
-  state.same = data ~= nil and write(state.format, data) == text
-  state.panel.title = state.format
+  local text, problem = write(self.format, samples[self.format])
+  local data = text and read(self.format, text)
+  self.text = text or problem
+  self.same = data ~= nil and write(self.format, data) == text
+  self.panel.title = self.format
 end
 
-ecs.panel.registerType({
+function Formats.create(panel, saved)
+  local state = setmetatable({ panel = panel, format = saved and samples[saved.format] and saved.format or "Json" }, Formats)
+  state:convert()
+
+  -- a text that cannot be read gives nothing and why, with where it is
+  local _, problem = parse.json.read('{ "name": "Paint", }}')
+  state.problem = problem
+
+  -- lists and tables nest at most 512 deep, so a text nested deeper fails too
+  local _, deep = parse.json.read(("["):rep(100000) .. ("]"):rep(100000))
+  state.deep = deep
+
+  -- each format fails on its own broken text, and says where: a TOML value left out, an INI section that is not closed, a .env value
+  -- whose quote is not closed, and a CSV field whose quote is not closed
+  state.broken = {
+    Toml = select(2, parse.toml.read("name = \n")),
+    Ini = select(2, parse.ini.read("[size\nwidth = 800\n")),
+    Env = select(2, parse.env.read('NAME="Paint\n')),
+    Csv = select(2, parse.csv.read('tool,key\n"brush,B\n', "")),
+  }
+  return state
+end
+
+function Formats:view()
+  -- a text keeps its own lines; wrap also breaks them at spaces to fit the column, and a scroll shows what does not fit
+  return ui.scroll({ id = "text", padding = 12, gap = 8 }, {
+    ui.text(self.text, { wrap = true }),
+    ui.text(self.same and "It reads back the same." or "It does not read back the same."),
+    ui.text("A broken JSON text: " .. self.problem, { wrap = true }),
+  })
+end
+
+function Formats:saveState()
+  return { format = self.format, text = self.text, same = self.same, problem = self.problem, deep = self.deep, broken = self.broken }
+end
+
+ecs.panel.registerType(ui.panelType({
   name = "panel",
   title = "Formats",
   stateVersion = 1,
 
-  create = function(panel, saved)
-    local state = { panel = panel, format = saved and samples[saved.format] and saved.format or "Json" }
-    convert(state)
+  create = Formats.create,
 
-    -- a text that cannot be read gives nothing and why, with where it is
-    local _, problem = parse.json.read('{ "name": "Paint", }}')
-    state.problem = problem
-    return state
-  end,
+  view = Formats.view,
 
-  draw = function(state, surface)
-    -- a text keeps its own lines; wrap also breaks them at spaces to fit the column, and a scroll shows what does not fit
-    ui.show(state.panel, surface, ui.scroll({ id = "text", padding = 12, gap = 8 }, {
-      ui.text(state.text, { wrap = true }),
-      ui.text(state.same and "It reads back the same." or "It does not read back the same."),
-      ui.text("A broken JSON text: " .. state.problem, { wrap = true }),
-    }))
-  end,
-
-  event = function(state, event)
-    ui.event(state.panel, event)
-  end,
-
-  destroy = function(state)
-    ui.forget(state.panel)
-  end,
-
-  saveState = function(state)
-    return { format = state.format, text = state.text, same = state.same, problem = state.problem }
-  end,
-})
+  saveState = Formats.saveState,
+}))

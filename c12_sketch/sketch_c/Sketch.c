@@ -58,6 +58,7 @@ typedef struct SketchCanvas
     usz strokeCapacity;
     bool drawing;       // the main button is held, and the last stroke grows
     bool unsaved;       // changed since the last save
+    usz changes;        // changes since the last save, which the canvas's badge shows
     SketchBrush *brush; // a brush from sketch_c.useBrush, or nullptr for the settings' brush
     i32 width;          // size of the last surface, for exporting
     i32 height;
@@ -105,6 +106,7 @@ static struct
     u8 *pixels;       // the buffer sketch_c.pixels returned last; valid until its next call
     ECSTimer statsTimer;
     SketchEachCanvasFunction eachCanvas; // sketch_c.eachCanvas, through its lookup
+    bool highlighting;                   // the brush is yellow for this run, in the settings' run layer
 } SKETCH = {0};
 
 #pragma region Strokes
@@ -394,12 +396,29 @@ static void SketchCanvasTitle(SketchCanvas *canvas)
     ECSPanel_SetTitle(canvas->panel, title);
 }
 
-/// @brief Marks a canvas changed: unsaved, retitled and redrawn.
+/// @brief Shows how many changes the canvas has since its last save in a badge after its title, in the theme's warning colour; none once it is saved.
+static void SketchCanvasBadge(SketchCanvas *canvas)
+{
+    char badge[32] = "";
+    ECSColor color = 0;
+    (void)ECSColor_Parse("warning", &color);
+
+    if (canvas->changes > 0)
+    {
+        snprintf(badge, sizeof(badge), "%zu", canvas->changes);
+    }
+
+    ECSPanel_SetBadge(canvas->panel, badge, color);
+}
+
+/// @brief Marks a canvas changed: unsaved, retitled, badged and redrawn.
 static void SketchCanvasChanged(SketchCanvas *canvas)
 {
     canvas->unsaved = true;
+    canvas->changes++;
     ECSPanel_SetUnsaved(canvas->panel, true);
     SketchCanvasTitle(canvas);
+    SketchCanvasBadge(canvas);
     ECSPanel_Redraw(canvas->panel);
 }
 
@@ -635,7 +654,7 @@ static void SketchCanvasPress(SketchCanvas *canvas, const ECSPanelEvent *event)
         return;
     }
 
-    if (event->modifiers & ECSModifier_Shift)
+    if ((event->modifiers & (u32)ECSModifier_Shift) != 0)
     {
         SketchDragStrokes(canvas);
         return;
@@ -762,8 +781,10 @@ static SHUResult SketchCanvasSave(void *data)
 {
     SketchCanvas *state = data;
     state->unsaved = false;
+    state->changes = 0;
     SKETCH.saves++;
     ECSPanel_SetUnsaved(state->panel, false);
+    SketchCanvasBadge(state);
     ECS_LogInfo(SKETCH.plugin, "%s is saved.", ECSPanel_GetTitle(state->panel));
     return SHUResult_Ok;
 }
@@ -833,8 +854,9 @@ static void SketchClockDraw(void *data, ECSSurface *surface, f64 seconds)
 
     f32 angle = (f32)(fmod(state->time, 60.0) / 60.0 * 2.0 * 3.14159265);
 
-    for (f32 distance = 0.0f; distance < radius; distance += 1.0f)
+    for (i32 step = 0; (f32)step < radius; step++)
     {
+        f32 distance = (f32)step;
         i32 pixelX = (i32)(centerX + sinf(angle) * distance);
         i32 pixelY = (i32)(centerY - cosf(angle) * distance);
 
@@ -881,7 +903,7 @@ static bool SketchWritePpm(const char *path, const u32 *pixels, i32 width, i32 h
 
     for (usz i = 0; i < (usz)width * (usz)height; i++)
     {
-        u8 rgb[3] = {(u8)(pixels[i] >> 16), (u8)(pixels[i] >> 8), (u8)pixels[i]};
+        u8 rgb[3] = {(u8)(pixels[i] >> 16U), (u8)(pixels[i] >> 8U), (u8)pixels[i]};
         fwrite(rgb, 1, sizeof(rgb), file);
     }
 
@@ -1124,6 +1146,21 @@ static void SketchOpenBeside(ECSPanel panel)
     }
 }
 
+/// @brief Focuses an open canvas, one in the current workspace first, or opens one, as a menu entry that shows a panel does.
+static void SketchShowCanvas(void)
+{
+    ECSPanel shown = ECSLayout_FindByType(SKETCH_NAME("canvas"));
+
+    if (shown != nullptr)
+    {
+        ECSLayout_Focus(shown);
+    }
+    else if (ECSLayout_Open(SKETCH.plugin, &shown, SKETCH_NAME("canvas"), nullptr, nullptr, ECSZone_Default))
+    {
+        ECS_LogWarn(SKETCH.plugin, "Cannot open a canvas.");
+    }
+}
+
 /// @brief Moves every other canvas into the group of a panel, and focuses the panel.
 static void SketchGather(ECSPanel panel)
 {
@@ -1150,6 +1187,40 @@ static i32 SketchCloseOthers(ECSPanel panel)
     }
 
     return closed;
+}
+
+/// @brief Draws in yellow with a wide brush for this run only, in the settings' run layer, which no file keeps; again, the brush's own
+/// colour and size come back.
+static void SketchHighlight(void)
+{
+    ECSValue *color = nullptr;
+    ECSValue *size = nullptr;
+
+    if (ECSValue_Create(&color) || ECSValue_Create(&size))
+    {
+        ECSValue_Destroy(&color);
+        return;
+    }
+
+    SKETCH.highlighting = !SKETCH.highlighting;
+
+    // nil takes the run's values away, so the values of the layers below apply again
+    if (SKETCH.highlighting)
+    {
+        ECSValue_SetInteger(size, 12);
+    }
+
+    if (SKETCH.highlighting && ECSValue_SetString(color, "yellow"))
+    {
+        ECS_LogWarn(SKETCH.plugin, "Cannot make the highlight's colour.");
+    }
+    else if (ECSSetting_SetForRun(SKETCH_NAME("brushColor"), color) || ECSSetting_SetForRun(SKETCH_NAME("brushSize"), size))
+    {
+        ECS_LogWarn(SKETCH.plugin, "Cannot change the brush for this run.");
+    }
+
+    ECSValue_Destroy(&color);
+    ECSValue_Destroy(&size);
 }
 
 static void SketchNextWorkspace(void)
@@ -1243,8 +1314,8 @@ static SHUSlice SketchPixels(ECSPanel panel)
 
     for (usz i = 0; i < count; i++)
     {
-        buffer[headerLength + i * 3] = (u8)(pixels[i] >> 16);
-        buffer[headerLength + i * 3 + 1] = (u8)(pixels[i] >> 8);
+        buffer[headerLength + i * 3] = (u8)(pixels[i] >> 16U);
+        buffer[headerLength + i * 3 + 1] = (u8)(pixels[i] >> 8U);
         buffer[headerLength + i * 3 + 2] = (u8)pixels[i];
     }
 
@@ -1281,15 +1352,27 @@ static void SketchBrushDestroy(void *object)
     SketchReleaseBrush(object);
 }
 
+/// @brief Frees a brush now, before Lua lets go of its handle: the handle becomes invalid, so using it raises an error, and a canvas that uses
+/// the brush keeps it. A Lua plugin's handle has no such function; it lives until Lua lets go of it.
+static void SketchFreeBrush(void *brush)
+{
+    ECSHandle_Free(SKETCH.plugin, "brush", brush);
+}
+
 static void SketchUseBrush(void *brushHandle, ECSPanel panel)
 {
     SketchBrush *brush = brushHandle;
 
     SketchCanvas *canvas = SketchFindCanvas(panel);
 
-    if (canvas != nullptr && brush != nullptr)
+    // no brush gives the canvas the settings' brush again
+    if (canvas != nullptr)
     {
-        brush->references++;
+        if (brush != nullptr)
+        {
+            brush->references++;
+        }
+
         SketchReleaseBrush(canvas->brush);
         canvas->brush = brush;
     }
@@ -1414,8 +1497,6 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         .name = "canvas",
         .title = "C canvas",
         .stateVersion = SKETCH_STATE_VERSION,
-        .minWidth = 64.0f,
-        .minHeight = 64.0f,
         .Create = SketchCanvasCreate,
         .Destroy = SketchCanvasDestroy,
         .Draw = SketchCanvasDraw,
@@ -1451,14 +1532,17 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         {"paste", (ECSFunction)SketchPaste, "void(handle<ecs.panel>)", "Paste strokes"},
         {"open", (ECSFunction)SketchOpen, "void(string)", "Open a canvas with the strokes of a file"},
         {"openBeside", (ECSFunction)SketchOpenBeside, "void(handle<ecs.panel>)", "Open a canvas beside this one"},
+        {"showCanvas", (ECSFunction)SketchShowCanvas, "void()", "Focus an open canvas, or open one"},
         {"gather", (ECSFunction)SketchGather, "void(handle<ecs.panel>)", "Gather every canvas into this group"},
         {"closeOthers", (ECSFunction)SketchCloseOthers, "int(handle<ecs.panel>)", "Close the other canvases"},
         {"nextWorkspace", (ECSFunction)SketchNextWorkspace, "void()", "Switch to the next workspace"},
+        {"highlight", (ECSFunction)SketchHighlight, "void()", "Draw in yellow for this run, or with the brush's own colour again"},
         {"stats", (ECSFunction)SketchStats, "int(out value)", "Counts strokes, canvases and saves"},
         {"eachCanvas", (ECSFunction)SketchEachCanvas, "int(fn<void(handle<ecs.panel>, int)>)", "Calls a function with every canvas and its number of strokes"},
         {"pixels", (ECSFunction)SketchPixels, "buffer(handle<ecs.panel>)", "Gives a canvas as a PPM image"},
         {"brush", (ECSFunction)SketchNewBrush, "handle<sketch_c.brush>(int, string)", "Makes a brush of a size and a colour"},
-        {"useBrush", (ECSFunction)SketchUseBrush, "void(handle<sketch_c.brush>, handle<ecs.panel>)", "Makes a canvas draw with a brush"},
+        {"useBrush", (ECSFunction)SketchUseBrush, "void(handle<sketch_c.brush>? brush, handle<ecs.panel>)", "Makes a canvas draw with a brush, or with the settings' brush again for nil"},
+        {"freeBrush", (ECSFunction)SketchFreeBrush, "void(handle<sketch_c.brush>)", "Frees a brush now; its handle becomes invalid, and a canvas that uses it keeps it"},
     };
 
     for (usz i = 0; i < sizeof(services) / sizeof(*services); i++)
@@ -1481,6 +1565,9 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         SHU_ReturnResult(ECSKey_Bind(plugin, SKETCH_NAME("canvas"), bindings[i][0], bindings[i][1]));
         SHU_ReturnResult(ECSPanelType_AddMenuEntry(plugin, SKETCH_NAME("canvas"), bindings[i][1]));
     }
+
+    // the plugin's own name as the scope binds a key for all of its panel types: Ctrl+H highlights while the canvas or the clock has the focus
+    SHU_ReturnResult(ECSKey_Bind(plugin, "sketch_c", "Ctrl+H", SKETCH_NAME("highlight")));
 
     SHU_ReturnResult(ECSEvent_Declare(plugin, "strokeAdded", "A canvas has a new stroke: { panel = id, strokes = count }"));
 

@@ -1,4 +1,4 @@
--- a right click on the title bar opens the tool's menu, whose entries the core's settings file names: the settings window first
+-- the title bar's menu Tools holds what the standard plugins add, by mouse and by keys
 
 -- the types of the panels of the main window
 local function types(test)
@@ -16,15 +16,23 @@ return {
   run = function(test)
     test.match(types(test), { "shapes.square" }, "the square alone")
 
-    -- the title bar is at the top of the window, left of its buttons; a menu opens with its first entry chosen, and Return runs it
-    test.click(100, 10, 3)
-    test.key("Return")
-    test.match(types(test), { "shapes.square", "settings.window" }, "the settings window opened from the tool's menu")
+    -- the title bar's menu Tools holds what the standard plugins add, by their labels: the launcher, the panel list, then the settings window.
+    -- A click on its part opens it with its first entry chosen
+    local tools
+    for _, part in ipairs(test.titleBar()) do
+      tools = part.label == "Tools" and part.rect or tools
+    end
+    test.click(tools.x + tools.width / 2, tools.y + tools.height / 2)
+    test.match(test.menu(), { { label = "Open Launcher", chosen = true }, { label = "Open Panels" }, { label = "Open Settings" } },
+      "the menu Tools")
+    test.choose("Open Settings")
+    test.match(types(test), { "shapes.square", "settings.window" }, "the settings window opened from the menu Tools")
 
-    -- ecs.app.menu opens the same menu with keys; Down chooses the second entry, the panel list
+    -- ecs.app.menu opens the title bar's first menu, File, with keys; Right goes to the next menu, Window, then Tools
     test.call("ecs.app.menu")
-    test.key("Down")
-    test.key("Return")
-    test.match(types(test), { "shapes.square", "settings.window", "panels.list" }, "the panel list opened from the tool's menu")
+    test.key("Right")
+    test.key("Right")
+    test.choose("Open Panels")
+    test.match(types(test), { "shapes.square", "settings.window", "panels.list" }, "the panel list opened from the menu Tools")
   end,
 }

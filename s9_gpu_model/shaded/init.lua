@@ -6,10 +6,12 @@
 -- Drag to turn the model, and turn the wheel to come nearer or go back; let go, and it turns on by itself.
 
 local ecs = require("ecs")
+local ffi = require("ffi")
 local draw = require("draw")
 local gltf = require("gltf")
 local gpu = require("gpu")
 local cglm = require("cglm")
+local buffer = require("string.buffer")
 
 local BACKGROUND = "#101418"
 
@@ -17,20 +19,23 @@ local BACKGROUND = "#101418"
 local model = gltf.load(ecs.plugin.folder .. "torus.gltf")
 local info = assert(model:describe())
 local primitive = info.meshes[1].primitives[1]
-local VERTICES, TRIANGLES = primitive.vertices, primitive.indices // 3
+local VERTICES, TRIANGLES = primitive.vertices, primitive.indices / 3
 
--- each call of attribute or indices replaces the buffer of the last one, so each is copied before the next
+-- each call of attribute or indices replaces the buffer of the last one, so each is copied before the next; the FFI reads their floats
 local positions = model:attribute(1, 1, "POSITION")
 local normals = model:attribute(1, 1, "NORMAL")
-local vertices = {}
+local position, normal = ffi.cast("const float *", positions), ffi.cast("const float *", normals)
+local vertices = ffi.new("float[?]", VERTICES * 6)
 
 -- a vertex is its position and its normal, six floats, as the pipeline's attributes say
 for i = 0, VERTICES - 1 do
-  vertices[i + 1] = positions:sub(i * 12 + 1, i * 12 + 12) .. normals:sub(i * 12 + 1, i * 12 + 12)
+  for j = 0, 2 do
+    vertices[i * 6 + j], vertices[i * 6 + 3 + j] = position[i * 3 + j], normal[i * 3 + j]
+  end
 end
 
 -- nil without a GPU renderer; the panel then draws only its shapes
-local vertexBuffer = gpu.buffer("vertex", table.concat(vertices))
+local vertexBuffer = gpu.buffer("vertex", vertices)
 local indexBuffer = gpu.buffer("index", model:indices(1, 1))
 
 -- the shaders, in GLSL in the shaders folder: gpu compiles them to SPIR-V, which Vulkan's drivers take, and turns that into DXBC for Direct3D 12's;
@@ -87,23 +92,113 @@ end
 -- the material's colour, the way the light goes, from the top left and from in front, and the camera's place, as the fragment shader's uniforms
 local BASE = info.materials[primitive.material].color
 
--- cglm's matrices are 16 floats column by column, as the shaders read them, and its vectors are floats too; bytes gives their floats as a string,
--- so the uniforms are the bytes of the matrices and vectors joined together
+-- cglm's matrices are 16 floats column by column, as the shaders read them, and its vectors are floats too; a struct is laid out as C lays it out,
+-- so the uniforms are the matrices and vectors one after another in a string.buffer; in gpu.draw's table, a struct alone would be its fields
+local function join(...)
+  local joined = buffer.new()
+
+  for i = 1, select("#", ...) do
+    local struct = select(i, ...)
+    joined:putcdata(struct, ffi.sizeof(struct) --[[@as integer]])
+  end
+
+  return joined
+end
+
 local X, Y, Z = cglm.vec3(1, 0, 0), cglm.vec3(0, 1, 0), cglm.vec3(0, 0, 1)
 
 -- the shadow under the model: a fan of triangles, dark in the middle and clear at its edge, which gpu's mesh blends
 local function shadow(x, y, width, height)
-  local points, colors, indices = { string.pack("=ff", x, y) }, { string.pack("=I4", 0x90000000) }, {}
   local SIDES = 32
+  -- the FFI's arrays start at zero, so the edge is clear and only the middle is dark
+  local points, colors, indices = ffi.new("float[?]", (SIDES + 1) * 2, x, y), ffi.new("uint32_t[?]", SIDES + 1), ffi.new("uint32_t[?]", SIDES * 3)
+  colors[0] = 0x90000000
 
   for i = 0, SIDES - 1 do
     local angle = i / SIDES * 2 * math.pi
-    points[#points + 1] = string.pack("=ff", x + math.cos(angle) * width / 2, y + math.sin(angle) * height / 2)
-    colors[#colors + 1] = string.pack("=I4", 0x00000000)
-    indices[#indices + 1] = string.pack("=I4I4I4", 0, i + 1, (i + 1) % SIDES + 1)
+    points[i * 2 + 2], points[i * 2 + 3] = x + math.cos(angle) * width / 2, y + math.sin(angle) * height / 2
+    indices[i * 3], indices[i * 3 + 1], indices[i * 3 + 2] = 0, i + 1, (i + 1) % SIDES + 1
   end
 
-  return table.concat(points), table.concat(colors), table.concat(indices)
+  return points, colors, indices
+end
+
+-- each panel's state is an object of Shaded, whose functions are methods
+local Shaded = {}
+Shaded.__index = Shaded
+
+function Shaded.create()
+  return setmetatable({ turn = 0.6, tilt = 0.3, distance = 5.5, drawn = 0, dragging = nil, labelParts = 0 }, Shaded)
+end
+
+function Shaded:draw(surface, seconds)
+  self.drawn += 1
+
+  if not self.dragging then
+    self.turn += seconds * 0.7
+  end
+
+  local width, height = surface.width / surface.scale, surface.height / surface.scale
+  gpu.clear(surface, BACKGROUND)
+  gpu.mesh(surface, shadow(width / 2, height * 0.85, math.min(width, height) * 0.9, math.min(width, height) * 0.12))
+
+  -- the ring leans on its side, so it tumbles as it turns, then the drag's turn and tilt move it; the camera is in front of it, at its distance
+  if pipeline and vertexBuffer and indexBuffer then
+    local modelMatrix = cglm.rotateMake(self.tilt, X) * cglm.rotateMake(self.turn, Y) * cglm.rotateMake(math.rad(60), Z)
+    local camera = cglm.translateMake(cglm.vec3(0, 0, -self.distance))
+    -- a perspective that sees down -z from the camera, with depth from 0, near, to 1, far, as SDL's GPU API takes it
+    local viewProjection = cglm.perspective(math.rad(45), width / height, 0.1, 50) * camera
+
+    gpu.draw(surface, pipeline, {
+      vertices = vertexBuffer,
+      indices = indexBuffer,
+      vertexUniforms = join(modelMatrix, viewProjection),
+      fragmentUniforms = join(cglm.vec4(BASE[1], BASE[2], BASE[3], 1), cglm.vec4(0.45, -0.65, -0.6, 0), cglm.vec4(0, 0, self.distance, 1)),
+    })
+
+    -- the label starts a little to the right of its point, with its line's middle at the point's height
+    if labelPipeline then
+      local glyphs = labelAt(surface.scale)
+      local screen = cglm.vec4(surface.width, surface.height, 10 * surface.scale, -glyphs.height / 2)
+
+      for _, part in ipairs(glyphs.parts) do
+        gpu.draw(surface, labelPipeline, {
+          vertices = part.vertices,
+          indices = part.indices,
+          count = part.count,
+          atlas = part.atlas,
+          vertexUniforms = join(modelMatrix, viewProjection, LABEL_POINT, screen),
+          fragmentUniforms = join(cglm.vec4(1, 1, 1, 1)),
+        })
+      end
+
+      self.labelParts = #glyphs.parts
+    end
+  end
+
+  -- shapes drawn after the model go over it
+  gpu.line(surface, width * 0.1, height - 12, width * 0.9, height - 12, 2, "accent")
+end
+
+-- a drag turns and tilts the model; the wheel moves it nearer or farther
+function Shaded:event(event)
+  if event.type == "pointerDown" and event.button == 1 then
+    self.dragging = { x = event.x, y = event.y }
+  elseif event.type == "pointerUp" then
+    self.dragging = nil
+  elseif event.type == "pointerMove" and self.dragging then
+    self.turn += (event.x - self.dragging.x) * 0.01
+    self.tilt = math.max(-1.5, math.min(1.5, self.tilt + (event.y - self.dragging.y) * 0.01))
+    self.dragging = { x = event.x, y = event.y }
+  elseif event.type == "wheel" then
+    self.distance = math.max(2, math.min(12, self.distance - event.scrollY * 0.5))
+  end
+end
+
+-- what the test checks: the model's size, how many frames it drew, where the camera is, and what gpu.compile gave
+function Shaded:saveState()
+  return { vertices = VERTICES, triangles = TRIANGLES, drawn = self.drawn, turn = self.turn, distance = self.distance, pipeline = pipeline ~= nil, labelParts = self.labelParts,
+    compiled = COMPILED, compileError = COMPILE_ERROR }
 end
 
 ecs.panel.registerType({
@@ -112,78 +207,11 @@ ecs.panel.registerType({
   surface = "gpu",
   continuous = true,
 
-  create = function()
-    return { turn = 0.6, tilt = 0.3, distance = 5.5, drawn = 0, dragging = nil, labelParts = 0 }
-  end,
+  create = Shaded.create,
 
-  draw = function(state, surface, seconds)
-    state.drawn = state.drawn + 1
+  draw = Shaded.draw,
 
-    if not state.dragging then
-      state.turn = state.turn + seconds * 0.7
-    end
+  event = Shaded.event,
 
-    local width, height = surface.width / surface.scale, surface.height / surface.scale
-    gpu.clear(surface, BACKGROUND)
-    gpu.mesh(surface, shadow(width / 2, height * 0.85, math.min(width, height) * 0.9, math.min(width, height) * 0.12))
-
-    -- the ring leans on its side, so it tumbles as it turns, then the drag's turn and tilt move it; the camera is in front of it, at its distance
-    if pipeline and vertexBuffer and indexBuffer then
-      local modelMatrix = cglm.rotateMake(state.tilt, X) * cglm.rotateMake(state.turn, Y) * cglm.rotateMake(math.rad(60), Z)
-      local camera = cglm.translateMake(cglm.vec3(0, 0, -state.distance))
-      -- a perspective that sees down -z from the camera, with depth from 0, near, to 1, far, as SDL's GPU API takes it
-      local viewProjection = cglm.perspective(math.rad(45), width / height, 0.1, 50) * camera
-      local matrices = modelMatrix:bytes() .. viewProjection:bytes()
-
-      gpu.draw(surface, pipeline, {
-        vertices = vertexBuffer,
-        indices = indexBuffer,
-        vertexUniforms = matrices,
-        fragmentUniforms = cglm.vec4(BASE[1], BASE[2], BASE[3], 1):bytes() .. cglm.vec4(0.45, -0.65, -0.6, 0):bytes() .. cglm.vec4(0, 0, state.distance, 1):bytes(),
-      })
-
-      -- the label starts a little to the right of its point, with its line's middle at the point's height
-      if labelPipeline then
-        local glyphs = labelAt(surface.scale)
-        local screen = cglm.vec4(surface.width, surface.height, 10 * surface.scale, -glyphs.height / 2)
-
-        for _, part in ipairs(glyphs.parts) do
-          gpu.draw(surface, labelPipeline, {
-            vertices = part.vertices,
-            indices = part.indices,
-            count = part.count,
-            atlas = part.atlas,
-            vertexUniforms = matrices .. LABEL_POINT:bytes() .. screen:bytes(),
-            fragmentUniforms = cglm.vec4(1, 1, 1, 1):bytes(),
-          })
-        end
-
-        state.labelParts = #glyphs.parts
-      end
-    end
-
-    -- shapes drawn after the model go over it
-    gpu.line(surface, width * 0.1, height - 12, width * 0.9, height - 12, 2, "accent")
-  end,
-
-  -- a drag turns and tilts the model; the wheel moves it nearer or farther
-  event = function(state, event)
-    if event.type == "pointerDown" and event.button == 1 then
-      state.dragging = { x = event.x, y = event.y }
-    elseif event.type == "pointerUp" then
-      state.dragging = nil
-    elseif event.type == "pointerMove" and state.dragging then
-      state.turn = state.turn + (event.x - state.dragging.x) * 0.01
-      state.tilt = math.max(-1.5, math.min(1.5, state.tilt + (event.y - state.dragging.y) * 0.01))
-      state.dragging = { x = event.x, y = event.y }
-    elseif event.type == "wheel" then
-      state.distance = math.max(2, math.min(12, state.distance - event.scrollY * 0.5))
-    end
-  end,
-
-  -- what the test checks: the model's size, how many frames it drew, where the camera is, and what gpu.compile gave
-  saveState = function(state)
-    return { vertices = VERTICES, triangles = TRIANGLES, drawn = state.drawn, turn = state.turn, distance = state.distance, pipeline = pipeline ~= nil, labelParts = state.labelParts,
-      compiled = COMPILED, compileError = COMPILE_ERROR }
-  end,
+  saveState = Shaded.saveState,
 })

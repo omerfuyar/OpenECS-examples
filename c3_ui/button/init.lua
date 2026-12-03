@@ -2,9 +2,11 @@
 -- A standard plugin ships with OpenECS for other plugins to build on: draw draws shapes and text, and ui builds user interfaces on it.
 
 local ecs = require("ecs")
+local ffi = require("ffi")
+local draw = require("draw")
 
 -- require with a plugin's name gives that plugin's functions; the manifest must depend on it, so it loads first
--- editors complete them from the definitions that the build writes, which .luarc.json names (README.md, "Editors")
+-- editors complete them from the definitions that the build writes, which .luarc.json names (README.md)
 local ui = require("ui")
 
 -- a style is a table of the props of an element's look, kept in a variable so elements share it; an element's style prop takes it, and the
@@ -13,9 +15,21 @@ local LABELED = { gap = 8 }
 local STYLES = ui.styles()
 
 local FRUITS = { "Apple", "Banana", "Cherry" }
+-- more choices than a window holds, so the dropdown's popup scrolls
+local ITEMS = {}
+for i = 1, 40 do
+  ITEMS[i] = "Item " .. i
+end
 local SIZES = { "S", "M", "L" }
 local TABS = { "Options", "About", "Table" }
-local ITEMS = { "First item", "Second item", "Third item" }
+-- the tools of a scene's editor, which a selector of icons chooses between, as its bar does
+local TOOLS = { "Move", "Turn", "Scale" }
+-- the icons for a tool's bar: a tool's mark, and a player's buttons
+local BAR_ICONS = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop" }
+local ICON_COLOR = "#E5C07B"
+-- the pictures of files and folders, which a files panel draws large in its grid
+local FILE_ICONS = { "folder", "folderPackage", "file", "fileText", "fileCode", "fileData", "fileNode", "fileSound", "fileFont", "fileShader", "fileSettings" }
+const ITEM_COUNT = 40
 local TAGS = { "Lua", "C", "SDL", "Clay", "libffi", "stb" }
 
 -- the Table tab's columns and rows; the panel sorts the rows, and the table shows them in its order
@@ -37,13 +51,67 @@ local NODES = {
   { id = "readme", label = "README.md" },
 }
 
+-- lib holds a hundred files, so its tree is long when it is open
+for i = 2, 100 do
+  NODES[1].children[2].children[i] = { id = "f" .. i, label = ("file%d.c"):format(i) }
+end
+
+-- the nodes by id, and the node of each id's parent, so the tree knows where a dragged node may land
+local NODE_OF, PARENT_OF = {}, {}
+
+local function index(nodes, parent)
+  for _, node in ipairs(nodes) do
+    NODE_OF[node.id], PARENT_OF[node.id] = node, parent
+
+    if node.children then
+      index(node.children, node)
+    end
+  end
+end
+
+index(NODES, nil)
+
+-- whether a node is the one with an id, or one of its parents
+local function holds(node, id)
+  while id ~= nil do
+    if id == node.id then
+      return true
+    end
+
+    id = PARENT_OF[id] and PARENT_OF[id].id
+  end
+
+  return false
+end
+
+-- each panel's state is an object of Controls, whose functions are methods
+local Controls = {}
+Controls.__index = Controls
+
+-- the tree's nodes: a node's marks are short labels at the end of its row, on or off; README.md has a star, and a padlock that
+-- shows locked or open, which the panel keeps
+function Controls:nodesOf()
+  NODES[2].marks = {
+    { id = "star", label = "Star", on = self.starred == true, tooltip = "A click stars the file, or takes the star off" },
+    { id = "lock", label = { ui.icon(self.locked and "lock" or "lockOpen") }, on = self.locked == true, tooltip = "A click locks the file, or unlocks it" },
+  }
+  return NODES
+end
+
+-- the text that wraps, twice: alone in the column, and beside a label in a row
+local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, " ..
+  "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. " ..
+  "In a field, Home and End move the cursor to its start and end, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste."
+
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
-local IDS = { "button", "tab", "sound", "volume", "size", "fruit", "count", "item:2", "name", "note", "tree:src",
-  "tree:lib", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "colors:heading", "tag:1", "tag:2", "tag:6", "file" }
+local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
+  "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
+  "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool",
+  "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
+  "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
 
 -- the rows of the Table tab, in the order the panel sorts them
-local function sorted(controls)
+function Controls:sorted()
   local rows = {}
 
   for i, row in ipairs(FRUIT_ROWS) do
@@ -51,38 +119,115 @@ local function sorted(controls)
   end
 
   table.sort(rows, function(a, b)
-    if controls.ascending then
-      return a[controls.sort] < b[controls.sort]
+    if self.ascending then
+      return a[self.sort] < b[self.sort]
     end
 
-    return a[controls.sort] > b[controls.sort]
+    return a[self.sort] > b[self.sort]
   end)
 
   return rows
 end
 
 -- the stock of each row, in the table's order, for the graph
-local function stock(controls)
+function Controls:stock()
   local values = {}
 
-  for i, row in ipairs(sorted(controls)) do
+  for i, row in ipairs(self:sorted()) do
     values[i] = row.stock
   end
 
   return values
 end
 
+-- the fruits whose names hold a text, ignoring case, for the finder
+local function matching(query)
+  local found = {}
+
+  for i, fruit in ipairs(FRUITS) do
+    if fruit:lower():find(query:lower(), 1, true) then
+      found[#found + 1] = i
+    end
+  end
+
+  return found
+end
+
+-- opens the finder: a popup below the Find button that shows ui's elements, as a panel does, a field and the fruits that hold its text;
+-- the field has the keys at once, Return chooses the first fruit, and a click on a row chooses it
+function Controls:openFinder()
+  local button = ui.rect(self.panel, "find")
+
+  if not button then
+    return
+  end
+
+  self.query = ""
+  local popup
+
+  local function choose(index)
+    self.fruit = index
+    popup:close()
+    self.panel:redraw()
+  end
+
+  popup = ui.popup(self.panel, {
+    anchor = { x = button.x * self.scale, y = button.y * self.scale, height = button.height * self.scale },
+    width = 160,
+    height = 120,
+    edit = "query",
+    -- its look: the colour selected behind its elements, and no line around it, in place of ui's overlay and frame
+    background = "selected",
+    border = false,
+    view = function()
+      local rows = {}
+      local found = matching(self.query)
+
+      -- each row shows a tooltip, as an element of a panel does; the list's onClick chooses the clicked row's fruit, and its onDrag drags a
+      -- fruit out of the popup, onto the Fruit dropdown; a list scrolls, so it grows into the popup's room
+      for i, index in ipairs(found) do
+        rows[i] = ui.row({ id = "match:" .. i, tooltip = "Drag it onto Fruit to choose it" }, { ui.text(FRUITS[index]) })
+      end
+
+      -- ui gives the popup its background and frame, so its elements need only room around them
+      return ui.column({ padding = 8, gap = 4, grow = 1 }, {
+        ui.field(self.query, { id = "query", placeholder = "A fruit", onChange = function(text) self.query = text end,
+          onSubmit = function(text)
+            local found = matching(text)
+
+            if found[1] then
+              choose(found[1])
+            end
+          end }),
+        ui.list({ id = "matches", grow = 1, onClick = function(i) choose(found[i]) end, onDrag = function(i) return "example.fruit", found[i] end }, rows),
+      })
+    end,
+    closed = function()
+      self.finder = nil
+    end,
+  })
+  self.finder = popup
+end
+
 -- the state a new panel starts with: the value of each control, and the rectangles of the elements the test clicks
 local START = {
   clicks = 0,
+  doubled = 0,
+  untaken = 0,
   sound = false,
   dark = true,
   volume = 0.5,
   kept = 0.5,
+  volumeDragging = false,
+  countDragging = false,
   size = 2,
   fruit = 1,
+  fruitChanges = 0,
+  listChanges = 0,
+  item = 1,
   count = 3,
   tab = 1,
+  tool = 1,
   selected = 1,
   name = "",
   file = "",
@@ -93,7 +238,6 @@ local START = {
   ascending = true,
   tint = "#3366CC",
   colors = true,
-  rects = {},
 }
 
 -- a copy of a table and of the tables in it, so each panel changes its own state, not START
@@ -111,238 +255,393 @@ local function copy(value)
   return result
 end
 
-ecs.panel.registerType({
+-- the tint's swatch: an image of two pixels side by side, which draw.newImage makes in memory and ui.image shows as it shows an image file.
+-- When the tint changes, the panel makes a new image and frees the old one with draw.freeImage; ui frees what it kept of the old one, such as
+-- its texture on the GPU, after the show that no longer draws it
+function Controls:swatch()
+  if self.swatchOf ~= self.tint then
+    local old = self.swatchImage
+    -- each pixel is ARGB: opaque, then the tint's red, green and blue
+    local pixel = 0xFF000000 + (tonumber(self.tint:sub(2, 7), 16) or 0)
+    self.swatchImage, self.swatchOf = draw.newImage(2, 1, ffi.new("uint32_t[2]", pixel, pixel)), self.tint
+
+    if old then
+      draw.freeImage(old)
+    end
+  end
+
+  return self.swatchImage
+end
+
+function Controls.create(panel)
+  local controls = setmetatable(copy(START), Controls)
+  controls.panel = panel
+  -- the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
+  panel:acceptDrops({ "example.node", "example.fruit" })
+  return controls
+end
+
+-- draw runs only when the panel needs drawing; a panel type that draws every frame says continuous = true
+-- ui lays out and draws the elements that draw describes each time, so the panel keeps only its own state
+function Controls:view(surface)
+  self.scale = surface.scale
+  -- pixels, or gpu when the setting ui.gpu puts ui's panels on the GPU
+  self.surface = surface.type
+  -- each callback changes the panel's self; ui then asks the core to draw the panel again
+  local function set(key)
+    return function(value)
+      self[key] = value
+    end
+  end
+
+  local items, tags, barIcons = {}, {}, {}
+
+  for i, text in ipairs(TAGS) do
+    tags[i] = ui.button(text, { id = "tag:" .. i })
+  end
+
+  for i, name in ipairs(BAR_ICONS) do
+    barIcons[i] = ui.icon(name, { id = "icon:" .. name, color = ICON_COLOR })
+  end
+
+  -- files' and folders' pictures, drawn large with a width and a height; a label is written small inside one, as a file's ending on its page
+  local fileIcons = {}
+  for i, name in ipairs(FILE_ICONS) do
+    fileIcons[i] = ui.icon(name, { id = "icon:" .. name, color = ICON_COLOR, width = 32, height = 32 })
+  end
+  fileIcons[#fileIcons + 1] = ui.icon("file", { id = "icon:label", label = "ZIP", color = ICON_COLOR, width = 32, height = 32 })
+
+  -- a selector's choices are labels, as a button's: an icon alone makes a choice as narrow as the icon with padding beside it; tooltips
+  -- and keys, one for each choice, name each in the tooltip over it, and a choice without a text of its own shows tooltip
+  barIcons[#barIcons + 1] = ui.selector(self.tool, { { ui.icon("move") }, { ui.icon("turn") }, { ui.icon("scale") } },
+    { id = "tool", tooltip = "The tool", tooltips = { "Move", "Turn" }, keys = { "W", "E", "R" }, onChange = set("tool") })
+
+  -- a long list builds only the items in view and near it, which ui.range gives; the list gets count, its number of items, and first
+  local first, last = ui.range(self.panel, "list", ITEM_COUNT)
+
+  for i = first, last do
+    items[#items + 1] = ui.text(("Item %d"):format(i), { id = "item:" .. i })
+  end
+
+  -- a right click that no other element takes reaches the root's onMenu, which opens the core's menu at the pointer: a heading names the
+  -- entries below it, a dimmed entry says why in its tooltip, and a line sets the next entries apart
+  local function menu()
+    self.panel:openMenu({
+      { label = "Clicks", heading = true },
+      { label = "Add a click", onClick = function() self.clicks = self.clicks + 1 end },
+      { label = "Reset the clicks", enabled = self.clicks > 0, tooltip = self.clicks == 0 and "There are no clicks to reset" or nil, onClick = function()
+        self.clicks = 0
+      end },
+      { line = true },
+      -- an entry with entries is a submenu, which opens beside the menu, and the menu stays open
+      { label = "More", entries = {
+        { label = "Add ten clicks", onClick = function() self.clicks = self.clicks + 10 end },
+      } },
+    })
+  end
+
+  return ui.column({ style = STYLES.view, onMenu = menu }, {
+    -- an image of draw, made in memory, fits its width and height keeping its shape, as an image file does: two pixels by one fill the width
+    ui.row({ gap = 8, align = "center" }, {
+      ui.text(("Clicked %d times"):format(self.clicks), { style = STYLES.title }),
+      ui.image(self:swatch(), { id = "swatch", width = 24, height = 24, tooltip = "The tint" }),
+    }),
+    -- a tooltip shows when the pointer rests on its element
+    ui.button("Click me", {
+      id = "button",
+      tooltip = "Counts the clicks in the panel's title",
+      onClick = function()
+        self.clicks += 1
+        self.panel.title = ("Controls (%d)"):format(self.clicks)
+      end,
+    }),
+    -- a clickable row's onClick gets how many quick presses in a row made the click, as the system counts them: 2 for a double click
+    ui.row({ id = "twice", tooltip = "Counts double clicks", onClick = function(clicks)
+      if clicks >= 2 then
+        self.doubled = self.doubled + 1
+      end
+    end }, { ui.text(("Double-clicked %d times"):format(self.doubled)) }),
+    ui.separator(),
+    -- tabs choose what shows below them; the panel keeps the chosen one and describes only its elements
+    ui.tabs(self.tab, TABS, { id = "tab", onChange = set("tab") }),
+    -- a table lines its cells up below its columns' titles; a click on a title sorts by that column, and a second one reverses the order
+    TABS[self.tab] == "Table" and ui.column({ gap = 8 }, {
+    ui.table(COLUMNS, self:sorted(),
+      {
+        id = "table",
+        height = 110,
+        grow = 0,
+        stretch = true,
+        border = "frame",
+        sort = self.sort,
+        ascending = self.ascending,
+        selected = self.row,
+        onSelect = set("row"),
+        onSort = function(column)
+          self.ascending = column ~= self.sort or not self.ascending
+          self.sort, self.row = column, nil
+        end
+      }),
+      -- a graph draws a bar for each number, in the rows' order, as high as its share of the highest; a line marks a value across it
+      ui.graph(self:stock(), { id = "graph", height = 40, colors = { GRAPH_COLOR }, lines = { { value = 20, color = LINE_COLOR } } }),
+    }) or
+    -- a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one
+    TABS[self.tab] == "About" and ui.column({ gap = 8 }, {
+      -- a text of spans mixes styles; a click on a span with a link gives the link to onLink
+      ui.text({ "The controls of ", { text = "ui", bold = true }, ", each changing the panel's self: ", { text = "ui's design", link = "https://github.com/omerfuyar/OpenECS-std/blob/dev/DESIGN.md" } },
+        { id = "about", color = "textDim", onLink = set("link") }),
+      -- icons are small pictures drawn from shapes, a line of text high, in a colour
+      ui.row({ gap = 8 }, {
+        ui.icon("eye", { id = "icon:eye", tooltip = "Shown" }),
+        ui.icon("eyeClosed", { id = "icon:eyeClosed", tooltip = "Hidden" }),
+        ui.icon("lock", { id = "icon:lock", color = "accent", tooltip = "Locked" }),
+        ui.icon("lockOpen", { id = "icon:lockOpen", tooltip = "Open" }),
+        -- a label is a text, or spans of words and pictures, wherever one shows: a button's, a tree's node and mark, a section's title
+        ui.button({ ui.icon(self.locked and "lock" or "lockOpen"), self.locked and " Unlock" or " Lock" },
+          { id = "lockButton", onClick = function() self.locked = not self.locked end }),
+      }),
+      -- the icons of a tool's bar, and a selector of tools by their icons
+      ui.row({ gap = 8 }, barIcons),
+      ui.row({ gap = 4, wrap = true }, fileIcons),
+      -- a tree is given every node, and builds only the rows in view and near it
+      ui.tree(self:nodesOf(),
+        {
+          id = "tree",
+          height = 110,
+          grow = 0,
+          border = "frame",
+          open = self.open,
+          -- the tree chooses many nodes: selected is the list of the chosen ones, and the first is where Up and Down move from;
+          -- a press with Ctrl adds a node or takes it out, and one with Shift chooses the shown nodes from the first chosen one to it
+          selected = self.nodes,
+          onSelect = function(id, how, between)
+            if how == "toggle" then
+              local kept = {}
+
+              for _, other in ipairs(self.nodes) do
+                if other ~= id then
+                  kept[#kept + 1] = other
+                end
+              end
+
+              if #kept == #self.nodes then
+                kept[#kept + 1] = id
+              end
+
+              self.nodes = kept
+            elseif how == "range" then
+              self.nodes = between
+            else
+              self.nodes = { id }
+            end
+
+            self.node = self.nodes[1]
+          end,
+          onToggle = function(id, open)
+            self.open[id] = open or nil
+          end,
+          -- a double click on a node, or Return, opens it (OpenECS-std DESIGN 5)
+          onOpen = function(id)
+            self.opened = id
+          end,
+          -- a click on a mark gives its node, the mark and its new self, and does not choose the node
+          onMark = function(_, mark, on)
+            if mark == "lock" then
+              self.locked = on
+            else
+              self.starred = on
+            end
+          end,
+          -- a right click on a node chooses it, unless it is chosen, and gives its id, and the tree opens a menu about the node at the pointer
+          onMenu = function(id)
+            self.menuNode = id
+            self.panel:openMenu({ { label = "Rename", onClick = function()
+              self.renamed = id
+            end } })
+          end,
+          -- a press on a node and a move of the pointer drag what onDrag gives, as data of the core's drag and drop
+          onDrag = function(id)
+            return "example.node", id
+          end,
+          -- a node dropped on the tree gives the node it landed on, and where: before it, into it, or after it, by where on its row
+          onDrop = function(id, where, _, value)
+            self.dropped = { node = value, where = where, on = id }
+          end,
+          -- while a node is dragged, the tree asks where it may land, with what onDrop would get: a node may not land on itself or inside
+          -- itself, so false refuses it, and the tree marks nothing there; a file holds nothing, so a node dropped into one goes after it
+          onDragOver = function(id, where, _, value)
+            if id ~= nil and holds(NODE_OF[value], id) then
+              return false
+            elseif where == "into" and not NODE_OF[id].children then
+              return "after"
+            end
+          end,
+        }),
+      -- a row with wrap = true puts the children that do not fit the rest of a line on the next line, as a toolbar does in a narrow panel;
+      -- this one is in a narrow column, so its buttons take two lines
+      ui.column({ width = 160 }, { ui.row({ wrap = true, gap = 4 }, tags) }),
+      -- a text with maxLines wraps, and shows at most that many lines; the last one ends with an ellipsis when more follow, as a long
+      -- file's name does under its icon. Spans do the same
+      ui.column({ width = 160 }, {
+        ui.text(NOTE, { id = "cut", maxLines = 2 }),
+        ui.text("Lua\nLua", { id = "lines" }),
+        ui.text("Lua\nLua\nC", { id = "cutLines", maxLines = 2 }),
+        ui.text({ "Lua\n", { text = "Lua\nC" } }, { id = "cutSpans", maxLines = 2 }),
+      }),
+    }) or ui.group({ title = "Options", gap = 8 }, {
+      ui.toggle(self.sound, { id = "sound", label = "Sound", onChange = set("sound") }),
+      ui.toggle(self.dark, { id = "dark", label = "Dark", look = "switch", onChange = set("dark") }),
+      ui.row({ style = LABELED },
+        { ui.text("Volume"), ui.slider(self.volume,
+          -- onChange would get each value of a drag; onSubmit gets the one that its release ends on, which a tool keeps as one change,
+          -- and the slider shows the dragged value until then
+          -- onChange's second tells whether a drag gave the value, as a tool shows a dragged value at once
+          { id = "volume", step = 0.1, grow = 1, onChange = function(_, dragging)
+            self.volumeDragging = dragging
+          end, onSubmit = function(value)
+            self.volume, self.kept = value, value
+          end }) }),
+      ui.row({ style = LABELED },
+        { ui.text("Size"), ui.selector(self.size, SIZES, { id = "size", onChange = set("size") }) }),
+      ui.row({ style = LABELED },
+        { ui.text("Fruit"), ui.dropdown(self.fruit, FRUITS, { id = "fruit",
+          -- onChange runs only when the user chooses another fruit, so choosing the chosen one again counts nothing
+          onChange = function(fruit)
+            self.fruit, self.fruitChanges = fruit, self.fruitChanges + 1
+          end,
+          -- a fruit dragged from the finder and dropped on the dropdown chooses it
+          onDrop = function(_, value) self.fruit = value end }),
+          -- ui.popup opens a popup of ui's elements, which the panel describes as it describes its own
+          ui.button("Find", { id = "find", onClick = function() self:openFinder() end }) }),
+      ui.row({ style = LABELED },
+        { ui.text("Item"), ui.dropdown(self.item, ITEMS, { id = "item", onChange = set("item") }) }),
+      -- a number field takes a number from min to max: Return gives what is typed to onSubmit, and Up and Down change it by step;
+      -- onChange gets the number at each edit, with whether a drag sideways gave it second
+      ui.row({ style = LABELED },
+        { ui.text("Count"), ui.number(self.count,
+          { id = "count", min = 0, max = 10, step = 1, grow = 1, onChange = function(_, dragging)
+            self.countDragging = dragging
+          end, onSubmit = set("count") }) }),
+      -- a section's heading shows and hides what is below it, at a click, which gives onChange the new state, as a toggle does; the panel
+      -- keeps whether it is open
+      -- a colour element is a swatch, which a click opens in a picker; onChange gets the colour a press in the picker ends on
+      ui.section("Colour", { id = "colors", open = self.colors, onChange = set("colors") }, {
+        ui.row({ style = LABELED }, { ui.text("Tint"), ui.color(self.tint, { id = "tint", onChange = set("tint") }) }),
+      }),
+    }),
+    ui.list(
+      {
+        id = "list",
+        anchor = "start",
+        count = ITEM_COUNT,
+        first = first,
+        height = 90,
+        grow = 0,
+        border = "frame",
+        selected = self.selected,
+        -- a press gives onSelect the item it chooses, also the chosen one, so the panel counts only the presses that choose another
+        onSelect = function(item)
+          self.listChanges = self.listChanges + (item ~= self.selected and 1 or 0)
+          self.selected = item
+        end,
+      },
+      items),
+    -- a path is a field with a button that opens the system's file dialog; the chosen file goes to onSubmit, as a typed path does at Return
+    ui.row({ style = LABELED }, { ui.text("File"), ui.path(self.file, { id = "file", grow = 1, pattern = "lua", onSubmit = set("file") }) }),
+    -- a field keeps what is typed while it has the keys; Left, Right, Home and End move its cursor, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste
+    ui.row({ style = LABELED }, { ui.text("Name"), ui.field(self.name, { id = "name", grow = 1, placeholder = "Your name", onChange = set("name"), onSubmit = set("submitted") }) }),
+    -- text with wrap = true breaks into lines at the width of its column
+    ui.text(NOTE, { id = "note", style = STYLES.note, wrap = true }),
+    -- in a row, wrapped text and columns share what the other children leave, and a growing column's text breaks at the width it grows to
+    ui.row({ gap = 8 }, { ui.text("Keys", { wrap = true }), ui.column({ grow = 1 }, { ui.text(NOTE, { id = "beside", style = STYLES.note, wrap = true }) }) }),
+  })
+end
+
+-- the rectangles of the elements in the last show, in the panel's surface pixels; ui.rect gives nil for an element that is not shown, such as one
+-- on another tab
+local function rects(panel, scale)
+  local found = {}
+
+  for _, id in ipairs(IDS) do
+    local rect = ui.rect(panel, id)
+    found[id] = rect and { x = rect.x * scale, y = rect.y * scale, width = rect.width * scale, height = rect.height * scale }
+  end
+
+  return found
+end
+
+-- the values and the rectangles are saved, so the test can read them
+function Controls:saveState()
+  -- the second row of the finder, in its popup's pixels; ui's functions take a popup of ui.popup in place of a panel
+  local second = self.finder and ui.rect(self.finder --[[@as ecs.Panel]], "match:2")
+  return {
+    surface = self.surface,
+    clicks = self.clicks,
+    doubled = self.doubled,
+    untaken = self.untaken,
+    sound = self.sound,
+    volume = self.volume,
+    kept = self.kept,
+    volumeDragging = self.volumeDragging,
+    countDragging = self.countDragging,
+    dropped = self.dropped,
+    renamed = self.renamed,
+    size = SIZES[self.size],
+    fruit = FRUITS[self.fruit],
+    fruitChanges = self.fruitChanges,
+    listChanges = self.listChanges,
+    submitted = self.submitted,
+    finding = self.finder ~= nil and self.query or nil,
+    secondMatch = second and { x = second.x * self.scale, y = second.y * self.scale, width = second.width * self.scale, height = second.height * self.scale },
+    item = ITEMS[self.item],
+    count = self.count,
+    tab = TABS[self.tab],
+    tool = TOOLS[self.tool],
+    tip = ui.tooltip(self.panel),
+    inspected = ui.inspected(self.panel),
+    selected = self.selected,
+    name = self.name,
+    file = self.file,
+    node = self.node,
+    nodes = self.nodes,
+    menuNode = self.menuNode,
+    opened = self.opened,
+    -- the list has anchor = "start", so it keeps the item at the top of its view in place as items come before it; ui.anchored names
+    -- that item while the list is scrolled away from its start, and ui.anchorMoved, before ui.range, would give its number when items came
+    anchored = ui.anchored(self.panel, "list"),
+    starred = self.starred == true,
+    locked = self.locked == true,
+    open = self.open,
+    sort = self.sort,
+    ascending = self.ascending,
+    row = self.row,
+    first = TABS[self.tab] == "Table" and self:sorted()[1].name or nil,
+    link = self.link,
+    tint = self.tint,
+    colors = self.colors,
+    rects = rects(self.panel, self.scale)
+  }
+end
+
+-- the panel's own event gets only the events that ui did not take, such as a key while no element has the keys; it counts those keys
+function Controls:event(event)
+  if event.type == "keyDown" then
+    self.untaken += 1
+  end
+end
+
+-- ui.panelType completes the type with ui's part: its draw shows what view gives, and its events go to ui, which calls the callbacks of the
+-- elements they reach; Up and Down choose a list's or the tree's next item and the one before, and Right and Left open and close the tree's chosen
+-- node
+ecs.panel.registerType(ui.panelType({
   name = "panel",
   title = "Controls",
 
-  create = function(panel)
-    local controls = copy(START)
-    controls.panel = panel
-    -- the panel takes the tree's nodes that are dragged onto it, as data of the core's drag and drop
-    panel:acceptDrops({ "example.node" })
-    return controls
-  end,
+  create = Controls.create,
 
-  -- draw runs only when the panel needs drawing; a panel type that draws every frame says continuous = true
-  -- ui lays out and draws the elements that draw describes each time, so the panel keeps only its own state
-  draw = function(state, surface)
-    -- each callback changes the panel's state; ui then asks the core to draw the panel again
-    local function set(key)
-      return function(value)
-        state[key] = value
-      end
-    end
+  view = Controls.view,
 
-    local items, tags = {}, {}
+  event = Controls.event,
 
-    for i, text in ipairs(TAGS) do
-      tags[i] = ui.button(text, { id = "tag:" .. i })
-    end
-
-    for i, text in ipairs(ITEMS) do
-      items[i] = ui.text(text, { id = "item:" .. i })
-    end
-
-    -- a right click that no other element takes reaches the root's onMenu, which opens a menu there, in layout units as ui.menu takes them
-    local function menu(x, y)
-      ui.menu(state.panel, x, y, {
-        { label = "Add a click", onClick = function() state.clicks = state.clicks + 1 end },
-        { line = true },
-        { label = "Reset the clicks", enabled = state.clicks > 0, onClick = function() state.clicks = 0 end },
-      })
-    end
-
-    ui.show(state.panel, surface, ui.column({ style = STYLES.view, onMenu = menu }, {
-      ui.text(("Clicked %d times"):format(state.clicks), { style = STYLES.title }),
-      -- a tooltip shows when the pointer rests on its element
-      ui.button("Click me", {
-        id = "button",
-        tooltip = "Counts the clicks in the panel's title",
-        onClick = function()
-          state.clicks = state.clicks + 1
-          state.panel.title = ("Controls (%d)"):format(state.clicks)
-        end,
-      }),
-      ui.separator(),
-      -- tabs choose what shows below them; the panel keeps the chosen one and describes only its elements
-      ui.tabs(state.tab, TABS, { id = "tab", onSelect = set("tab") }),
-      -- a table lines its cells up below its columns' titles; a click on a title sorts by that column, and a second one reverses the order
-      TABS[state.tab] == "Table" and ui.column({ gap = 8 }, {
-      ui.table(COLUMNS, sorted(state),
-        {
-          id = "table",
-          height = 110,
-          grow = 0,
-          stretch = true,
-          border = "tabShown",
-          sort = state.sort,
-          ascending = state.ascending,
-          selected = state.row,
-          onSelect = set("row"),
-          onSort = function(column)
-            state.ascending = column ~= state.sort or not state.ascending
-            state.sort, state.row = column, nil
-          end
-        }),
-        -- a graph draws a bar for each number, in the rows' order, as high as its share of the highest; a line marks a value across it
-        ui.graph(stock(state), { id = "graph", height = 40, colors = { GRAPH_COLOR }, lines = { { value = 20, color = LINE_COLOR } } }),
-      }) or
-      -- a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one
-      TABS[state.tab] == "About" and ui.column({ gap = 8 }, {
-        -- a text of spans mixes styles; a click on a span with a link gives the link to onLink
-        ui.text({ "The controls of ", { text = "ui", bold = true }, ", each changing the panel's state: ", { text = "ui's design", link = "https://github.com/omerfuyar/OpenECS-std/blob/dev/DESIGN.md" } },
-          { id = "about", color = "textDim", onLink = set("link") }),
-        ui.tree(NODES,
-          {
-            id = "tree",
-            height = 110,
-            grow = 0,
-            border = "tabShown",
-            open = state.open,
-            -- the tree chooses many nodes: selected is the list of the chosen ones, and the first is where Up and Down move from;
-            -- a press with Ctrl adds a node or takes it out, and one with Shift chooses the shown nodes from the first chosen one to it
-            selected = state.nodes,
-            onSelect = function(id, how, between)
-              if how == "toggle" then
-                local kept = {}
-
-                for _, other in ipairs(state.nodes) do
-                  if other ~= id then
-                    kept[#kept + 1] = other
-                  end
-                end
-
-                if #kept == #state.nodes then
-                  kept[#kept + 1] = id
-                end
-
-                state.nodes = kept
-              elseif how == "range" then
-                state.nodes = between
-              else
-                state.nodes = { id }
-              end
-
-              state.node = state.nodes[1]
-            end,
-            onToggle = function(id, open)
-              state.open[id] = open or nil
-            end,
-            -- a right click on a node chooses it, unless it is chosen, and gives its id, as a menu about it would take it
-            onMenu = function(id)
-              state.menuNode = id
-            end,
-            -- a press on a node and a move of the pointer drag what onDrag gives, as data of the core's drag and drop
-            onDrag = function(id)
-              return "example.node", id
-            end,
-            -- a node dropped on the tree gives the node it landed on, and where: before it, into it, or after it, by where on its row
-            onDrop = function(id, where, _, value)
-              state.dropped = { node = value, where = where, on = id }
-            end,
-          }),
-        -- a row with wrap = true puts the children that do not fit the rest of a line on the next line, as a toolbar does in a narrow panel;
-        -- this one is in a narrow column, so its buttons take two lines
-        ui.column({ width = 160 }, { ui.row({ wrap = true, gap = 4 }, tags) }),
-      }) or ui.group({ title = "Options", gap = 8 }, {
-        ui.toggle(state.sound, { id = "sound", label = "Sound", onChange = set("sound") }),
-        ui.toggle(state.dark, { id = "dark", label = "Dark", look = "switch", onChange = set("dark") }),
-        ui.row({ style = LABELED },
-          { ui.text("Volume"), ui.slider(state.volume,
-            -- onChange would get each value of a drag; onSubmit gets the one that its release ends on, which a tool keeps as one change,
-            -- and the slider shows the dragged value until then
-            { id = "volume", step = 0.1, grow = 1, onSubmit = function(value)
-              state.volume, state.kept = value, value
-            end }) }),
-        ui.row({ style = LABELED },
-          { ui.text("Size"), ui.selector(state.size, SIZES, { id = "size", onSelect = set("size") }) }),
-        ui.row({ style = LABELED },
-          { ui.text("Fruit"), ui.dropdown(state.fruit, FRUITS, { id = "fruit", onSelect = set("fruit") }) }),
-        -- a number field takes a number from min to max: Return gives what is typed to onSubmit, and Up and Down change it by step;
-        -- onChange would get the number at each edit
-        ui.row({ style = LABELED },
-          { ui.text("Count"), ui.number(state.count,
-            { id = "count", min = 0, max = 10, step = 1, grow = 1, onSubmit = set("count") }) }),
-        -- a section's heading shows and hides what is below it, at a click; the panel keeps whether it is open
-        -- a colour element is a swatch, which a click opens in a picker; onChange gets the colour a press in the picker ends on
-        ui.section("Colour", { id = "colors", open = state.colors, onToggle = set("colors") }, {
-          ui.row({ style = LABELED }, { ui.text("Tint"), ui.color(state.tint, { id = "tint", onChange = set("tint") }) }),
-        }),
-      }),
-      ui.list(
-        {
-          id = "list",
-          height = 90,
-          grow = 0,
-          border = "tabShown",
-          selected = state.selected,
-          onSelect = set(
-            "selected")
-        },
-        items),
-      -- a path is a field with a button that opens the system's file dialog; the chosen file goes to onSubmit, as a typed path does at Return
-      ui.row({ style = LABELED }, { ui.text("File"), ui.path(state.file, { id = "file", grow = 1, pattern = "lua", onSubmit = set("file") }) }),
-      -- a field keeps what is typed while it has the keys; Left, Right, Home and End move its cursor, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste
-      ui.row({ style = LABELED }, { ui.text("Name"), ui.field(state.name, { id = "name", grow = 1, placeholder = "Your name", onChange = set("name") }) }),
-      -- text with wrap = true breaks into lines at the width of its column
-      ui.text(
-        "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, " ..
-        "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. " ..
-        "In a field, Home and End move the cursor to its start and end, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste.",
-        { id = "note", style = STYLES.note, wrap = true }),
-    }))
-
-    -- the rectangles of the elements, in the panel's surface pixels; ui.rect gives nil for an element that is not shown, such as one on another tab
-    for _, id in ipairs(IDS) do
-      local rect = ui.rect(state.panel, id)
-      state.rects[id] = rect and {
-        x = rect.x * surface.scale,
-        y = rect.y * surface.scale,
-        width = rect.width * surface.scale,
-        height = rect.height * surface.scale,
-      }
-    end
-  end,
-
-  -- the panel's events go to ui, which calls the callbacks of the elements they reach; Up and Down choose a list's or the tree's next item and
-  -- the one before, and Right and Left open and close the tree's chosen node
-  event = function(state, event)
-    ui.event(state.panel, event)
-  end,
-
-  destroy = function(state)
-    ui.forget(state.panel)
-  end,
-
-  -- the values and the rectangles are saved, so the test can read them
-  saveState = function(state)
-    return {
-      clicks = state.clicks,
-      sound = state.sound,
-      volume = state.volume,
-      kept = state.kept,
-      dropped = state.dropped,
-      size = SIZES[state.size],
-      fruit = FRUITS[state.fruit],
-      count = state.count,
-      tab = TABS[state.tab],
-      tip = ui.tooltip(state.panel),
-      inspected = ui.inspected(state.panel),
-      selected = state.selected,
-      name = state.name,
-      file = state.file,
-      node = state.node,
-      nodes = state.nodes,
-      menuNode = state.menuNode,
-      open = state.open,
-      sort = state.sort,
-      ascending = state.ascending,
-      row = state.row,
-      first = TABS[state.tab] == "Table" and sorted(state)[1].name or nil,
-      link = state.link,
-      tint = state.tint,
-      colors = state.colors,
-      rects = state.rects
-    }
-  end,
-})
+  saveState = Controls.saveState,
+}))

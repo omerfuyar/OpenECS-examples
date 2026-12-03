@@ -9,7 +9,8 @@ return {
   depends = { runner = "0.1", console = "0.1" },
   pluginsDir = ".",
   -- the command that opens a file at a line; here it only marks the file, so the test sees that a click ran it
-  settings = { ["console.editor"] = "touch {file}.{line}" },
+  -- and a new console shows Info, and the levels above it, as the program's prints are info, the oldest first, as a program's output reads
+  settings = { ["console.editor"] = "touch {file}.{line}", ["console.show"] = "Info", ["console.sort"] = "Oldest first" },
   workspaces = {
     {
       name = "Main",
