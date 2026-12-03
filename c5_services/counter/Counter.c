@@ -79,6 +79,12 @@ static i32 CounterGet(const char *name)
     return value == nullptr ? 0 : (i32)*value;
 }
 
+// the tool's data folder, which every plugin of the tool shares, for what it keeps or downloads; the core owns the text
+static const char *CounterFolder(void)
+{
+    return ECSPath_GetData();
+}
+
 // a callback of type "keep fn<...>" stays valid after the call, so the plugin can call it later; a plain "fn<...>" is valid only during the call
 static bool CounterWatch(CounterWatchFunction watcher, const char **retError)
 {
@@ -120,6 +126,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     // a function that can fail says why in "out string error", its last parameter
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "add", (ECSFunction)CounterAdd, "int(string name, int amount, out string error)", "Adds to a named counter, and gives its new value"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "get", (ECSFunction)CounterGet, "int(string name)", "Gives a named counter's value"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "folder", (ECSFunction)CounterFolder, "string()", "Gives the tool's data folder"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "watch", (ECSFunction)CounterWatch, "bool(keep fn<void(string name, int value)> watcher, out string error)", "Calls a function with each change of a counter, until the program exits"));
     return SHUResult_Ok;
 }

@@ -77,11 +77,14 @@ return function(test, number)
   local fromPinX, fromPinY = at("two.value")
   local toPinX, toPinY = at("add.b")
   local midX, midY = (fromPinX + toPinX) / 2, (fromPinY + toPinY) / 2
-  local plain = test.pixel(midX, midY)
+  -- the wire leaves its end level, so it lies a few pixels before the pointer on the pointer's row; the core draws nothing over the panel
+  -- during the drag (OpenECS DESIGN 7.9), so the wire alone changes that pixel, and the pixel the pointer leaves the board's
+  local plain, beside = test.pixel(midX - 4, midY), test.pixel(midX, midY + 40)
   test.press(fromPinX, fromPinY)
   test.move(fromPinX + 20, fromPinY)
   test.move(midX, midY)
-  test.match(test.pixel(midX, midY) ~= plain, true, "the dragged wire reaches the pointer")
+  test.match({ test.pixel(midX - 4, midY) ~= plain, test.pixel(midX, midY + 40) }, { true, beside },
+    "the dragged wire reaches the pointer, and nothing else marks the board")
   test.move(toPinX, toPinY)
   test.release(toPinX, toPinY)
   test.match({ state().wires, state().shown }, { { "add.sum>show.value", "one.value>add.a", "two.value>add.b" }, 5 }, "a wire from an output to an input")

@@ -24,5 +24,15 @@ return {
     test.match(test.call("counter.get", "clicks"), 15, "counter.get's result")
     -- a function that no key runs, as it gives a value, runs with no values too
     test.match(test.call("tally.clicks"), 15, "tally.clicks's result")
+
+    -- the tool's data folder is data/ in its folder of OpenECS's folder, the same from C and from Lua; a test's is in its own home
+    -- (OpenECS DESIGN 16, 17.5), and it is made when it is first asked for
+    local folder = test.call("tally.folder")
+    test.match(test.call("counter.folder"), folder, "the data folder from C and from Lua")
+    test.match(folder:sub(-#"/tools/openecs.example.services/data/"), "/tools/openecs.example.services/data/", "the tool's data folder")
+    local file = assert(io.open(folder .. "kept.txt", "wb"))
+    file:write("kept")
+    file:close()
+    test.match(os.remove(folder .. "kept.txt"), true, "a file written in the data folder")
   end,
 }
