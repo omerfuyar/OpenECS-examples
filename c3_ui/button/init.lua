@@ -452,12 +452,17 @@ function Controls:view(surface)
               self.starred = on
             end
           end,
-          -- a right click on a node chooses it, unless it is chosen, and gives its id, and the tree opens a menu about the node at the pointer
+          -- a right click on a node chooses it, unless it is chosen, and gives its id, and the tree opens a menu about the node at the pointer;
+          -- typing into the menu searches its entries and its submenus' (OpenECS DESIGN 6.8)
           onMenu = function(id)
             self.menuNode = id
-            self.panel:openMenu({ { label = "Rename", onClick = function()
-              self.renamed = id
-            end } })
+            self.panel:openMenu({
+              { label = "Rename", onClick = function() self.renamed = id end },
+              { label = "Mark as", entries = {
+                { label = "Done", onClick = function() self.marked = "done" end },
+                { label = "Draft", onClick = function() self.marked = "draft" end },
+              } },
+            })
           end,
           -- a press on a node and a move of the pointer drag what onDrag gives, as data of the core's drag and drop
           onDrag = function(id)
@@ -586,6 +591,7 @@ function Controls:saveState()
     countDragging = self.countDragging,
     dropped = self.dropped,
     renamed = self.renamed,
+    marked = self.marked,
     size = SIZES[self.size],
     fruit = FRUITS[self.fruit],
     fruitChanges = self.fruitChanges,

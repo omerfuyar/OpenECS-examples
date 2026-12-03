@@ -548,11 +548,47 @@ return function(test, number, title)
   test.click(row(2))
   test.click(x, y, 3)
   test.match({ state().node, state().menuNode }, { "readme", "readme" }, "a right click chooses a node, and gives it to onMenu")
-  test.match(test.menu(), { { label = "Rename", enabled = true, chosen = true } }, "the node's menu")
+  test.match(test.menu(), { { label = "Rename", enabled = true, chosen = true }, { label = "Mark as" } }, "the node's menu")
   local menu = test.menu().rect
   test.match({ math.abs(menu.x - x) < 0.5, math.abs(menu.y - y) < 0.5 }, { true, true }, "the menu at the pointer")
   test.click(menu.x + 10, menu.y + 10)
   test.match(state().renamed, "readme", "the node's menu's entry")
+
+  -- typing into an open menu searches it (OpenECS DESIGN 6.8): the menu shows the search at its top, and in one list the entries of every level
+  -- whose labels hold it, whatever its case, those that start with it first, each with the submenus it is in as its place; an entry that opens
+  -- a submenu is not found itself
+  test.click(x, y, 3)
+  test.text("r")
+  test.match(test.menu(), {
+    search = "r",
+    { label = "Rename", chosen = true },
+    { label = "Draft", place = "Mark as", chosen = false },
+  }, "the entries that start with the search come first")
+  test.text("A")
+  test.match(test.menu(), { search = "rA", { label = "Draft", place = "Mark as", chosen = true } }, "the search's case does not matter")
+  -- Backspace takes the last character off, Escape clears the search and shows the menu again, and the next Escape closes it
+  test.key("Backspace")
+  test.match(#test.menu(), 2, "Backspace takes a character off")
+  test.key("Escape")
+  test.match({ test.menu().search == nil, test.menu() }, { true, { { label = "Rename" }, { label = "Mark as" } } }, "Escape clears the search")
+  test.text("zz")
+  test.match(test.menu(), { search = "zz", { label = "No entry matches", enabled = false } }, "a search that finds nothing")
+  test.key("Escape")
+  test.key("Escape")
+  test.match(test.menu(), nil, "the second Escape closes the menu")
+  -- Return runs the chosen entry found, and Space types into the search, as it runs an entry only while nothing is typed
+  test.click(x, y, 3)
+  test.text("do")
+  test.key("Space")
+  test.match(test.menu(), { search = "do", { label = "Done", place = "Mark as", chosen = true } }, "Space with a search runs nothing")
+  test.key("Return")
+  test.match({ test.menu(), state().marked }, { nil, "done" }, "Return runs the entry found")
+  -- a click runs an entry found: the search is the menu's first row, and the entry the second
+  test.click(x, y, 3)
+  test.text("dr")
+  local found = test.menu().rect
+  test.click(found.x + 10, found.y + found.height * 3 / 4)
+  test.match({ test.menu(), state().marked }, { nil, "draft" }, "a click runs the entry found")
 
   -- the Table tab: the rows are sorted by name, a click on a title sorts by its column, and a second click reverses the order
   test.click(at("tab", 0.02))
