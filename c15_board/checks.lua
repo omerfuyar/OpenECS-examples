@@ -1,5 +1,5 @@
 -- the checks of the board, which the Lua plugin and the C plugin pass alike: blocks at their places, choosing with a click, Ctrl and a
--- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, Tab between the chosen blocks' fields, which submits, the
+-- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, Tab between the chosen blocks' fields, which submits as a press elsewhere does, the
 -- show's picture, made in memory, whose pixels change with what it gets, and a zoomed text that stays inside its width.
 -- number is the panel's workspace's number
 return function(test, number)
@@ -133,6 +133,13 @@ return function(test, number)
   test.text("4")
   test.key("Return")
   test.match(state().shown, 9, "Shift+Tab goes back to the field before")
+  -- a press elsewhere, as on the board beside the blocks, gives what a field typed to onSubmit too
+  test.click(at("two:value", 0.5, 0.5))
+  test.click(at("two:value", 0.5, 0.5))
+  test.key("Ctrl+A")
+  test.text("1")
+  test.click(onBoard(900, 600))
+  test.match(state().shown, 5, "a press elsewhere submits a field")
 
   -- the middle button moves the view
   local before = state().rects.one
