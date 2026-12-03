@@ -88,6 +88,15 @@ ecs.service.register({
     fn = addTo,
   },
 
+  -- the tool's data folder, as Lua gets it; counter.folder gets the same one in C
+  folder = {
+    sig = "string()",
+    doc = "Gives the tool's data folder",
+    fn = function()
+      return ecs.path.data()
+    end,
+  },
+
   -- a function without parameters that gives a value, which no key runs
   clicks = {
     sig = "int()",
