@@ -1,5 +1,5 @@
 -- the checks of the board, which the Lua plugin and the C plugin pass alike: blocks at their places, choosing with a click, Ctrl and a
--- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, the
+-- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, Tab between the chosen blocks' fields, the
 -- show's picture, made in memory, whose pixels change with what it gets, and a zoomed text that stays inside its width.
 -- number is the panel's workspace's number
 return function(test, number)
@@ -113,6 +113,24 @@ return function(test, number)
   test.drag(x, y, at("add.b"))
   test.match(state().shown, 9, "a number typed in a zoomed block")
   picture("#E6E6E6", "the picture in a zoomed block")
+
+  -- Tab goes from a field to the next field of the chosen blocks, passing the pins, which take no keys, and Shift+Tab back; a press in a
+  -- field of a chosen block keeps the blocks chosen
+  test.click(at("one", 0.5, 0.1))
+  x, y = at("two", 0.5, 0.1)
+  test.click(x, y, nil, "Ctrl")
+  test.click(at("one:value", 0.5, 0.5))
+  test.click(at("one:value", 0.5, 0.5))
+  test.key("Tab")
+  test.key("Ctrl+A")
+  test.text("5")
+  test.key("Return")
+  test.match({ state().chosen, state().shown }, { { "one", "two" }, 7 }, "Tab goes from a field to the next field, past the pins")
+  test.key("Shift+Tab")
+  test.key("Ctrl+A")
+  test.text("4")
+  test.key("Return")
+  test.match(state().shown, 9, "Shift+Tab goes back to the field before")
 
   -- the middle button moves the view
   local before = state().rects.one
