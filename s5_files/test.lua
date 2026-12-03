@@ -334,6 +334,11 @@ return {
     test.wait()
     test.match(state(), { selected = "apples.txt", dir = "" }, "Show in Files chooses the opened note")
     test.match(notes(), { chosen = "plumber.txt" }, "without the tool's choose")
+    for _, other in ipairs(test.panels()) do
+      if other.type == "files.tree" and other.workspace == 2 then
+        assert(test.panel(other.id).state.selected ~= "apples.txt", "a files panel that is not shown, in another workspace, stays where it is")
+      end
+    end
     test.click(x, y)
     test.call("files.lock")
     test.click(opened.x + 50, opened.y + 20)
