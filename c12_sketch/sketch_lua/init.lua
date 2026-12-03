@@ -601,11 +601,12 @@ function services.openBeside(panel)
   end
 end
 
--- focuses an open canvas, one in the current workspace first, or opens one, as a menu entry that shows a panel does
+-- focuses an open canvas of the current workspace, or opens one in it, as a menu entry that shows a panel does: a canvas in another
+-- workspace is left there
 function services.showCanvas()
   local shown = ecs.layout.findByType(name("canvas"))
 
-  if shown then
+  if shown and shown.workspace == ecs.workspace.getCurrent() then
     ecs.layout.focus(shown)
   elseif not ecs.layout.open(name("canvas")) then
     ecs.log.warn("Cannot open a canvas.")
@@ -726,7 +727,7 @@ ecs.service.register({
   open = { sig = "void(string)", doc = "Open a canvas with the strokes of a file", fn = services.open },
   openBeside = { sig = "void(handle<ecs.panel>)", doc = "Open a canvas beside this one", fn = services.openBeside },
   gather = { sig = "void(handle<ecs.panel>)", doc = "Gather every canvas into this group", fn = services.gather },
-  showCanvas = { sig = "void()", doc = "Focus an open canvas, or open one", fn = services.showCanvas },
+  showCanvas = { sig = "void()", doc = "Focus an open canvas of this workspace, or open one here", fn = services.showCanvas },
   closeOthers = { sig = "int(handle<ecs.panel>)", doc = "Close the other canvases", fn = services.closeOthers },
   nextWorkspace = { sig = "void()", doc = "Switch to the next workspace", fn = services.nextWorkspace },
   highlight = { sig = "void()", doc = "Draw in yellow for this run, or with the brush's own colour again", fn = services.highlight },
