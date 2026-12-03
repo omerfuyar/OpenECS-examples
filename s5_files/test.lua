@@ -321,6 +321,20 @@ return {
     test.wait(0.5)
     top()
 
+    -- a tile dragged onto a folder of the grid's path above it moves its file there, as with the tree hidden: kiwi.txt, in fruit, onto
+    -- the path's first folder, the top
+    test.click(tile(1))
+    test.click(tile(1))
+    test.match(state().dir, "fruit/", "fruit shows, for the drag onto its path")
+    x, y = tile(2)
+    test.drag(x, y, panel.x + 210, panel.y + 50)
+    assert(waitFor(function()
+      return exists(folder .. "kiwi.txt") and not exists(folder .. "fruit/kiwi.txt")
+    end), "a tile dragged onto the path's top moves kiwi.txt into it")
+    assert(test.call("fs.move", folder .. "kiwi.txt", folder .. "fruit/kiwi.txt"))
+    test.wait(0.5)
+    top()
+
     -- Show in Files chooses the opened note in the files panel, without the tool's choose, and shows its folder in the grid and the tree;
     -- a locked panel stays where it is
     local opened = test.rect(idOf("notes.opened"))
