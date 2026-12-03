@@ -19,5 +19,10 @@ return {
         },
       },
     },
+    -- a files panel in another workspace, which Show in Files leaves where it is, as it is not shown
+    {
+      name = "Other",
+      windows = { { panels = { { type = "files.tree" } } } },
+    },
   },
 }

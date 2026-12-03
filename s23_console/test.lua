@@ -107,6 +107,8 @@ return {
     test.match(test.setting("console.show"), "Info", "a console's Show does not change the setting")
     assert(test.panel(logId).state.shown < all, "Error hides the info's entry, at once")
     test.match(test.panel(logId).state.sources.program, 2, "a source's checkbox counts the entries of the level shown: the error, twice")
+    test.match(test.panel(logId).state.tallies.error, 2, "the bar counts the errors whatever Show shows")
+    assert((test.panel(logId).state.tallies.info or 0) > 0, "and the info entries that Error hides")
     show(3)
     test.match(test.panel(logId).state, { show = "info", shown = all }, "and Info shows every entry again")
     test.match(test.panel(logId).state.sources.program, 3, "and the source counts the info too")
