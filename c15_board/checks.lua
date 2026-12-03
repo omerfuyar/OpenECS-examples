@@ -1,6 +1,6 @@
 -- the checks of the board, which the Lua plugin and the C plugin pass alike: blocks at their places, choosing with a click, Ctrl and a
--- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, and the
--- show's picture, made in memory, whose pixels change with what it gets.
+-- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, the
+-- show's picture, made in memory, whose pixels change with what it gets, and a zoomed text that stays inside its width.
 -- number is the panel's workspace's number
 return function(test, number)
   local function state()
@@ -151,4 +151,31 @@ return function(test, number)
     end
   end
   test.match({ x2 - x1 > 20, broken }, { true, {} }, "a zoomed out wire is whole")
+
+  -- at each zoom, a block's text is drawn inside the width that it was laid out with, as a font's letters do not scale evenly with its
+  -- size, and the core draws it at a whole size: the strip just right of the show's text, a long number, is the block's own colour, as
+  -- the padding left of it is, from a zoom of about a half, whose padding is wider than the strip
+  for _ = 1, 4 do
+    test.wheel(x, y, 1)
+  end
+  test.click(at("two:value", 0.5, 0.5))
+  test.click(at("two:value", 0.5, 0.5))
+  test.key("Ctrl+A")
+  test.text("1234567.25")
+  test.key("Return")
+  local over = {}
+  for step = 1, 5 do
+    local rect = state().rects["show:shown"]
+    local left, right = panel.x + rect.x, panel.x + rect.x + rect.width
+    local plain = test.pixel(math.floor(left) - 2, math.floor(panel.y + rect.y + rect.height / 2))
+    for row = math.ceil(panel.y + rect.y), math.floor(panel.y + rect.y + rect.height) - 1 do
+      for column = math.floor(right) + 1, math.floor(right) + 3 do
+        if test.pixel(column, row) ~= plain and over[#over] ~= step then
+          over[#over + 1] = step
+        end
+      end
+    end
+    test.wheel(x, y, 1)
+  end
+  test.match(over, {}, "a zoomed text stays inside its width")
 end
