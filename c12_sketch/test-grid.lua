@@ -1,6 +1,7 @@
 -- a divider under the pointer is highlighted with a line of the accent colour, and where splits meet, their crossing too; a press a
 -- little beside a divider's gap grabs it; and a dragged divider lines up with a divider of the same direction that it comes near, with
--- the places where its split's panels are all equal, and with the middle of the two panels beside it
+-- the places where its split's panels are all equal, and with the middle of the two panels beside it, and shows it with a thicker line and a
+-- label naming the share
 return {
   preset = "preset-grid.lua",
   run = function(test)
@@ -37,6 +38,32 @@ return {
     a = test.rect(topLeft)
     test.drag(a.x + a.width + gap / 2, y, bottomX - 20, y)
     test.match(math.abs(test.rect(topLeft).width - (b.width - 20)) <= 1, true, "further away, it does not")
+
+    -- while a dragged divider is lined up, its line is thicker, 4 layout units, as wide as the gap, and so is the line of the divider it lines
+    -- up with; a line of 2 leaves the gap's edge plain. 8 layout units away, it lines up
+    local topRight = test.rect(window[1][2].panels[1].id)
+    local middleY = b.y + b.height / 2
+    a = test.rect(topLeft)
+    test.press(a.x + a.width + gap / 2, y)
+    test.move(bottomX - 30, y)
+    test.match({ test.pixel(bottomX - 30 + gap / 2 - 0.5, y), test.pixel(bottomX + gap / 2 - 0.5, middleY) }, { background, background },
+      "a divider that is not lined up has a thin line, and marks no other")
+    test.move(bottomX - 8, y)
+    test.match({ test.pixel(bottomX + gap / 2 - 0.5, y), test.pixel(bottomX + gap / 2 - 0.5, middleY) }, { accent, accent },
+      "the lined-up divider and the one below it have thick lines")
+    test.release(bottomX - 8, y)
+    test.match(test.rect(topLeft).width, b.width, "it lines up 8 layout units away")
+
+    -- near half of its row, a label at the middle of its line names the share
+    local halfX = a.x + (topRight.x + topRight.width - a.x) / 2
+    local labelX = halfX + gap / 2 + 6
+    test.press(bottomX, y)
+    test.move(halfX - 30, y)
+    local plain = test.pixel(labelX, y)
+    test.move(halfX - 10, y)
+    test.match({ test.pixel(halfX + gap / 2 - 0.5, y - 40), test.pixel(labelX, y) ~= plain }, { accent, true }, "a thick line and a label at a half")
+    test.release(halfX - 10, y)
+    test.match(test.pixel(labelX, y), plain, "the label goes with the drag")
 
     -- the bottom row's three panels, whose widths are 2, 5 and 3 tenths of the row
     local ids = { window[3][1].panels[1].id, window[3][2].panels[1].id, window[3][3].panels[1].id }

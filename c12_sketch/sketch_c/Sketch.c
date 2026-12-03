@@ -649,6 +649,19 @@ static void SketchCanvasDrop(SketchCanvas *canvas, ECSDropData data)
 /// @brief Starts a stroke where the left button presses the canvas; with Shift, the press drags the canvas's strokes, in the text format of copy.
 static void SketchCanvasPress(SketchCanvas *canvas, const ECSPanelEvent *event)
 {
+    // a right press opens the core's menu at the pointer, with the canvas's own functions, which run on it; an entry without a label shows its
+    // function's description and keys. The menu takes the release, and the canvas still gets its PointerUp
+    if (event->pointer.button == 3)
+    {
+        const ECSMenuEntry entries[] = {{.function = SKETCH_NAME("clear")}, {.function = SKETCH_NAME("export")}};
+        if (ECSPanel_OpenMenu(canvas->panel, entries, sizeof(entries) / sizeof(entries[0])) != SHUResult_Ok)
+        {
+            ECS_LogWarn(SKETCH.plugin, "Cannot open the canvas's menu.");
+        }
+
+        return;
+    }
+
     if (event->pointer.button != 1)
     {
         return;

@@ -329,6 +329,10 @@ function Canvas:event(event)
     if not panel:startDrag(CLIPBOARD_TYPE, strokesToText(self.strokes)) then
       ecs.log.warn("Cannot drag the strokes.")
     end
+  elseif event.type == "pointerDown" and event.button == 3 then
+    -- a right press opens the core's menu at the pointer, with the canvas's own functions, which run on it; an entry without a label shows
+    -- its function's description and keys. The menu takes the release, and the canvas still gets its pointerUp
+    panel:openMenu({ { run = name("clear") }, { run = name("export") } })
   elseif event.type == "pointerDown" and event.button == 1 then
     local brush = self.brush
     table.insert(self.strokes,
