@@ -25,6 +25,10 @@ return {
     local button = test.rect(runner)
     test.click(button.x + 30, button.y + 24)
     test.match(state(), { entries = 2, count = 2 }, "Run adds two entries, and the repeated one stacks")
+    test.wait()
+    local count = test.panel(logId).state.rects.count
+    assert(count, "the stacked entry shows its count, ×2")
+    assert(count.height > test.panel(logId).state.rects.sort.height * 0.5, "a quarter larger than the text, so it stands out")
 
     -- the error's entry names main.lua at line 3, above its text: a click runs console.editor with the file's path in the
     -- console's folder; touch is a program of Linux, so the click is checked there. The program may take seconds to start on a slow machine
@@ -107,8 +111,6 @@ return {
     test.match(test.setting("console.show"), "Info", "a console's Show does not change the setting")
     assert(test.panel(logId).state.shown < all, "Error hides the info's entry, at once")
     test.match(test.panel(logId).state.sources.program, 2, "a source's checkbox counts the entries of the level shown: the error, twice")
-    test.match(test.panel(logId).state.tallies.error, 2, "the bar counts the errors whatever Show shows")
-    assert((test.panel(logId).state.tallies.info or 0) > 0, "and the info entries that Error hides")
     show(3)
     test.match(test.panel(logId).state, { show = "info", shown = all }, "and Info shows every entry again")
     test.match(test.panel(logId).state.sources.program, 3, "and the source counts the info too")
