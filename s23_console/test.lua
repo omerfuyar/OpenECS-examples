@@ -49,7 +49,7 @@ return {
     end
 
     test.click(log.x + 225, log.y + 151)
-    test.match(state(), { shown = 1 }, "a click on the error's own link calls its function")
+    test.match(state(), { shown = 1, links = { "Show" } }, "a click on the error's own link calls its function; main.lua is no setting")
 
     -- a click on an entry chooses it, and Ctrl+C copies its text, with how many times it stacked
     test.click(log.x + 400, log.y + 169)
@@ -135,6 +135,11 @@ return {
     test.match(test.panel(logId).state, { hiddenSources = { runner = true }, shown = 0 }, "the source's checkbox hides its entries")
     test.click(log.x + 68, log.y + 48)
     test.match(test.panel(logId).state, { hiddenSources = {}, shown = 1 }, "and shows them again")
+    test.click(log.x + log.width - 34, log.y + 16)
+
+    -- an entry that names a setting that a plugin declared, and a folder, gets links to them of itself
+    test.call("runner.named")
+    test.match(state(), { links = { "Open the setting console.editor", "Open the folder" } }, "a setting and a folder that an entry names are links")
     test.click(log.x + log.width - 34, log.y + 16)
 
     -- a long console builds only the entries in view, and follows the last; Up chooses the entries above, which were not built, and
