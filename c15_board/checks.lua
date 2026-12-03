@@ -129,4 +129,26 @@ return function(test, number)
     test.match(rect.x >= board.x and rect.y >= board.y and rect.x + rect.width <= board.x + board.width and rect.y + rect.height <= board.y + board.height, true,
       id .. " shows whole after Fit")
   end
+
+  -- zoomed out, a wire stays a line of whole pixels along all its length, as it does not thin below a pixel and break where a nearly
+  -- level wire's thin strip misses the pixels' middles
+  x, y = onBoard(600, 400)
+  for _ = 1, 10 do
+    test.wheel(x, y, -1)
+  end
+  local x1, y1 = at("add.sum")
+  local x2, y2 = at("show.value")
+  local top, bottom = math.floor(math.min(y1, y2)) - 3, math.ceil(math.max(y1, y2)) + 3
+  local broken = {}
+  for column = math.ceil(x1) + 4, math.floor(x2) - 4, 2 do
+    local above, below, drawn = test.pixel(column, top - 6), test.pixel(column, bottom + 6), false
+    for row = top, bottom do
+      local p = test.pixel(column, row)
+      drawn = drawn or (p ~= above and p ~= below)
+    end
+    if not drawn then
+      broken[#broken + 1] = column
+    end
+  end
+  test.match({ x2 - x1 > 20, broken }, { true, {} }, "a zoomed out wire is whole")
 end
