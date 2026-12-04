@@ -56,7 +56,7 @@ typedef struct FruitRow
 static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple", 1.2, 40, "1.2", "40"}, {"Banana", 0.8, 25, "0.8", "25"}};
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "password", "code", "note", "beside", "tree:src",
+static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "ratio", "fade", "item:2", "name", "password", "code", "note", "beside", "tree:src",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
 
@@ -85,6 +85,10 @@ typedef struct Controls
     i32 listChanges;     // the times a press chose another item of the list
     i32 item;            // the chosen item's number in ITEMS, from 1
     f64 count;
+    f64 ratio;        // a number shown with 2 digits after the point
+    UiPoint fade[16]; // a curve's points, and their count
+    i32 fadeCount;
+    bool fadeDragging; // whether a drag gave the curve's last change
     i32 tab;      // the chosen tab's number in TABS, from 1
     i32 tool;     // the chosen tool's number in TOOLS, from 1
     i32 selected; // the list's chosen item, from 1
@@ -132,7 +136,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .tab = 1, .tool = 1, .count = 3, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
     *retState = state;
 
     // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
@@ -685,6 +689,22 @@ static void DescribeOptions(Controls *controls)
             {
                 controls->countDragging = dragging;
             }
+
+            // .digits shows at most 2 digits after the point while the number is not typed in, and .align "end" puts it at the field's right
+            UI_NUMBER(&controls->ratio, .id = "ratio", .digits = 2, .align = "end", .width = 90);
+        }
+
+        // a curve through points, as many as the array holds: a press on the empty part adds a point and drags it, a double click takes one
+        // away; UI_CURVE_DRAG writes the points and whether a drag gave them
+        UI_ROW(.style = &LABELED)
+        {
+            UI_TEXT("Fade");
+            bool dragging = false;
+
+            if (UI_CURVE_DRAG(controls->fade, &controls->fadeCount, (i32)COUNT(controls->fade), &dragging, .id = "fade", .height = 48, .grow = 1, .smooth = UI_TRUE))
+            {
+                controls->fadeDragging = dragging;
+            }
         }
 
         // a section's heading shows and hides what is below it, at a click, which UI_SECTION writes into the bool, as UI_TOGGLE does
@@ -936,6 +956,23 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     }
     SHU_ReturnResult(SetString(retSavedState, "item", ITEMS[state->item - 1]));
     SHU_ReturnResult(SetNumber(retSavedState, "count", state->count));
+    SHU_ReturnResult(SetNumber(retSavedState, "ratio", state->ratio));
+    SHU_ReturnResult(SetBool(retSavedState, "fadeDragging", state->fadeDragging));
+
+    // the curve's points, as the Lua plugin saves them: a list of { x = , y = }
+    ECSValue *fade = nullptr;
+    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "fade", &fade));
+    ECSValue_SetTable(fade);
+
+    for (i32 i = 0; i < state->fadeCount; i++)
+    {
+        ECSValue *point = nullptr;
+        SHU_ReturnResult(ECSValue_AddListItem(fade, &point));
+        ECSValue_SetTable(point);
+        SHU_ReturnResult(SetNumber(point, "x", state->fade[i].x));
+        SHU_ReturnResult(SetNumber(point, "y", state->fade[i].y));
+    }
+
     SHU_ReturnResult(SetString(retSavedState, "tab", TABS[state->tab - 1]));
     SHU_ReturnResult(SetString(retSavedState, "tool", TOOLS[state->tool - 1]));
     SHU_ReturnResult(SetString(retSavedState, "tip", ECSValue_GetString(UI_PLUGIN.functions.tooltip(state->panel), nullptr)));

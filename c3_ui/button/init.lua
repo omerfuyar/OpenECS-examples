@@ -105,7 +105,7 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
   "In a field, Home and End move the cursor to its start and end, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste."
 
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
-local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
+local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "ratio", "fade", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
@@ -227,6 +227,8 @@ local START = {
   listChanges = 0,
   item = 1,
   count = 3,
+  ratio = 2 / 3,
+  fade = { { x = 0, y = 0 }, { x = 1, y = 1 } },
   tab = 1,
   tool = 1,
   selected = 1,
@@ -535,7 +537,15 @@ function Controls:view(surface)
         { ui.text("Count"), ui.number(self.count,
           { id = "count", min = 0, max = 10, step = 1, grow = 1, onChange = function(_, dragging)
             self.countDragging = dragging
-          end, onSubmit = set("count") }) }),
+          end, onSubmit = set("count") }),
+          -- digits shows at most 2 digits after the point while the number is not typed in, and align "end" puts it at the field's right
+          ui.number(self.ratio, { id = "ratio", digits = 2, align = "end", width = 90, onSubmit = set("ratio") }) }),
+      -- a curve through points: a press on the empty part adds a point and drags it, a double click takes one away; onChange gets the
+      -- points of a drag, and onSubmit those that the edit ends on
+      ui.row({ style = LABELED },
+        { ui.text("Fade"), ui.curve(self.fade, { id = "fade", height = 48, grow = 1, smooth = true, onChange = function(_, dragging)
+          self.fadeDragging = dragging
+        end, onSubmit = set("fade") }) }),
       -- a section's heading shows and hides what is below it, at a click, which gives onChange the new state, as a toggle does; the panel
       -- keeps whether it is open
       -- a colour element is a swatch, which a click opens in a picker; onChange gets the colour a press in the picker ends on
@@ -620,6 +630,9 @@ function Controls:saveState()
     secondMatch = second and { x = second.x * self.scale, y = second.y * self.scale, width = second.width * self.scale, height = second.height * self.scale },
     item = ITEMS[self.item],
     count = self.count,
+    ratio = self.ratio,
+    fade = self.fade,
+    fadeDragging = self.fadeDragging,
     tab = TABS[self.tab],
     tool = TOOLS[self.tool],
     tip = ui.tooltip(self.panel),

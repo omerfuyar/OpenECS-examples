@@ -99,6 +99,12 @@ return function(test, number, title)
   -- the slider has the keys after its drag: Right gives the next value, and onChange hears it is no drag
   test.key("Right")
   test.match({ state().volume, state().volumeDragging }, { 0.1, false }, "Right on the slider is no drag")
+  -- Escape during a drag ends it and gives onSubmit the value that it started from
+  test.press(x, y)
+  test.move(right, y)
+  test.key("Escape")
+  test.release(right, y)
+  test.match({ state().volume, state().kept }, { 0.1, 0.1 }, "Escape puts the slider back")
 
   test.click(at("size", 5 / 6))
   test.match(state().size, "L", "the selector")
@@ -222,6 +228,51 @@ return function(test, number, title)
   test.match(state().count, 10, "a drag to the right, up to the most")
   test.drag(x, y, x - 20, y, "Shift")
   test.match(state().count, 8, "a drag with Shift, by a tenth of the steps")
+  -- Escape during a drag ends it where it started, and the release gives nothing
+  test.press(x, y)
+  test.move(x + 30, y)
+  test.key("Escape")
+  test.release(x + 30, y)
+  test.match(state().count, 8, "Escape puts the number back")
+
+  -- the ratio, 2/3, shows 0.67 at the right of its field, with digits = 2 and align "end": the left of the field has no text
+  local function inked(id, from, to)
+    local any = false
+    for i = 0, 15 do
+      for _, down in ipairs({ 0.35, 0.5, 0.65 }) do
+        any = any or test.pixel(at(id, from + (to - from) * i / 15, down)) ~= "#1E1E1E"
+      end
+    end
+    return any
+  end
+  test.match({ inked("ratio", 0.08, 0.45), inked("ratio", 0.55, 0.92) }, { false, true }, "the ratio's two digits at its right")
+
+  -- the curve: a press on its empty part adds a point there and drags it, and the release gives the points to onSubmit
+  local fadeX, fadeY = at("fade", 0.5, 0.2)
+  test.drag(fadeX, fadeY, fadeX, fadeY + 1)
+  test.match({ #state().fade, state().fade[2].y > 0.6 }, { 3, true }, "a press on the curve's empty part adds a point")
+  -- a drag moves the point, and Escape before the release puts the points back
+  local _, low = at("fade", 0.5, 0.9)
+  -- each press waits past the double click's time, as two quick presses on a point take it away
+  test.wait(0.6)
+  test.press(fadeX, fadeY + 1)
+  test.move(fadeX, low)
+  test.match(state().fadeDragging, true, "a drag of the curve's point tells onChange it is one")
+  test.key("Escape")
+  test.release(fadeX, low)
+  test.match({ #state().fade, state().fade[2].y > 0.6 }, { 3, true }, "Escape puts the curve's point back")
+  test.wait(0.6)
+  test.drag(fadeX, fadeY + 1, fadeX, low)
+  test.match(state().fade[2].y < 0.4, true, "a drag moves the curve's point")
+  -- a double click on the point takes it away; the ends stay
+  test.wait(0.6)
+  test.click(fadeX, low)
+  test.click(fadeX, low)
+  test.match(#state().fade, 2, "a double click takes the curve's point away")
+  test.wait(0.6)
+  test.click(at("fade", 0.02, 0.9))
+  test.click(at("fade", 0.02, 0.9))
+  test.match(#state().fade, 2, "the curve keeps its ends")
 
   -- the colour element opens a picker in a popup; a press in its square gives the colour there, more saturated and brighter to the top right,
   -- and Return closes it
@@ -242,6 +293,17 @@ return function(test, number, title)
   test.match(state().tint ~= picked, true, "the colour that Shift+Down gives")
   test.key("Return")
   swatch("a new swatch for each colour")
+
+  -- the picker's field takes a typed colour at Return, also short and without #; a press outside the picker closes it
+  test.click(at("tint"))
+  picker = test.popup(1)
+  test.click(picker.x + picker.width / 2, picker.y + picker.height - 16)
+  test.key("Ctrl+A")
+  test.text("f80")
+  test.key("Return")
+  test.match(state().tint, "#FF8800", "a typed colour")
+  test.click(panel.x + 5, panel.y + 5)
+  swatch("a new swatch for the typed colour")
 
   -- a click on the section's heading hides what is below it
   test.click(at("colors:heading"))
