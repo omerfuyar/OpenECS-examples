@@ -320,12 +320,17 @@ return function(test, number, title)
   test.key("End")
   test.key("Ctrl+V")
   test.match(state().name, "Zcd", "Ctrl+C copied nothing from a secret")
+  -- a disabled field takes no click and no typing
+  test.click(at("code"))
+  test.text("42")
+  test.match(state().code, "", "a disabled field takes no typing")
   test.click(at("password"))
 
   -- the note wraps into more than one line
   test.match(state().rects.note.height > state().rects.name.height, true, "the wrapped text")
 
-  -- Escape stops typing; the secret field is the last control, so Tab goes round to the first, the button, which Space presses
+  -- Escape stops typing; the secret field is the last control that Tab stops at, as the disabled field after it takes no stop, so Tab
+  -- goes round to the first, the button, which Space presses
   test.key("Escape")
   test.key("Tab")
   test.key("Space")
@@ -427,7 +432,8 @@ return function(test, number, title)
   test.click(at("tree:readme:lock"))
   test.match(state().locked, false, "and another opens it")
   -- each icon is a square a line of text high
-  local barIcons = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop" }
+  local barIcons = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop", "grid", "window", "axes", "target", "sparkle",
+    "motion" }
   local icons = { "eye", "eyeClosed", "lock", "lockOpen" }
 
   for _, name in ipairs(barIcons) do

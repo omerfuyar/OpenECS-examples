@@ -25,7 +25,8 @@ local TABS = { "Options", "About", "Table" }
 -- the tools of a scene's editor, which a selector of icons chooses between, as its bar does
 local TOOLS = { "Move", "Turn", "Scale" }
 -- the icons for a tool's bar: a tool's mark, and a player's buttons
-local BAR_ICONS = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop" }
+local BAR_ICONS = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop", "grid", "window", "axes", "target", "sparkle",
+  "motion" }
 local ICON_COLOR = "#E5C07B"
 -- the pictures of files and folders, which a files panel draws large in its grid
 local FILE_ICONS = { "folder", "folderPackage", "file", "fileText", "fileCode", "fileData", "fileNode", "fileSound", "fileFont", "fileShader", "fileSettings" }
@@ -104,9 +105,9 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
   "In a field, Home and End move the cursor to its start and end, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste."
 
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
-local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "password", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
+local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
-  "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool",
+  "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
   "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
 
@@ -231,6 +232,7 @@ local START = {
   selected = 1,
   name = "",
   password = "",
+  code = "",
   file = "",
   node = "readme",
   nodes = { "readme" },
@@ -563,6 +565,8 @@ function Controls:view(surface)
     ui.row({ style = LABELED }, {
       ui.text("Name"), ui.field(self.name, { id = "name", grow = 1, placeholder = "Your name", onChange = set("name"), onSubmit = set("submitted") }),
       ui.text("Password"), ui.field(self.password, { id = "password", grow = 1, secret = true, onChange = set("password") }),
+      -- a disabled element is dimmed, and takes neither the pointer nor the keys, nor a stop of Tab
+      ui.text("Code"), ui.field(self.code, { id = "code", width = 60, disabled = true, onChange = set("code") }),
     }),
     -- text with wrap = true breaks into lines at the width of its column
     ui.text(NOTE, { id = "note", style = STYLES.note, wrap = true }),
@@ -607,6 +611,7 @@ function Controls:saveState()
     listChanges = self.listChanges,
     submitted = self.submitted,
     password = self.password,
+    code = self.code,
     finding = self.finder ~= nil and self.query or nil,
     secondMatch = second and { x = second.x * self.scale, y = second.y * self.scale, width = second.width * self.scale, height = second.height * self.scale },
     item = ITEMS[self.item],
