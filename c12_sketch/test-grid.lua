@@ -1,7 +1,7 @@
 -- a divider under the pointer is highlighted with a line of the accent colour, and where splits meet, their crossing too; a press a
 -- little beside a divider's gap grabs it; and a dragged divider lines up with a divider of the same direction that it comes near, with
 -- the places where its split's panels are all equal, and with the middle of the two panels beside it, and shows it with a thicker line and a
--- label naming the share
+-- label naming the share; a divider passed while a panel holds the pointer is none of these
 return {
   preset = "preset-grid.lua",
   run = function(test)
@@ -24,6 +24,13 @@ return {
     test.match({ test.pixel(x, crossY), test.pixel(x - gap / 2, crossY) }, { accent, accent }, "where splits meet, the crossing is highlighted")
     test.move(a.x + 40, a.y + 40)
     test.match(test.pixel(x, y), background, "and plain again once the pointer leaves")
+
+    -- a panel that got a press holds the pointer while the button is held, as while a slider is dragged: the divider that it passes is not
+    -- highlighted and takes no move, so the pointer keeps its shape; the move goes to the panel (DESIGN 6.3)
+    test.press(a.x + 40, y)
+    test.move(x, y)
+    test.match(test.pixel(x, y), background, "a divider passed while a panel holds the pointer is not highlighted")
+    test.release(x, y)
 
     -- a press a layout unit inside the canvas, beside the gap, still drags the divider
     test.drag(a.x + a.width - 1, y, a.x + a.width - 31, y)
