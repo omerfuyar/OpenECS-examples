@@ -484,12 +484,15 @@ return function(test, number, title)
     local any = false
 
     for across = 6, 10 do
-      any = any or test.pixel(at(id, across / 16, 0.6)) ~= test.pixel(at(id, 0.5, 0.3))
+      any = any or test.pixel(at(id, across / 16, 0.6)) ~= test.pixel(at(id, 0.5, 0.4))
     end
 
     return any
   end
   test.match({ written("icon:label"), written("icon:file") }, { true, false }, "a label is written inside its page")
+  -- the plugin's own icon, a ring, draws in its colour at its edge, scaled from its grid of 8 to 32, and not in its middle
+  test.match({ test.pixel(at("icon:ring", 0.5, 1 / 16)), test.pixel(at("icon:ring", 0.5, 0.5)) == test.pixel(at("icon:ring", 0.02, 0.02)) },
+    { "#E5C07B", true }, "a registered icon")
 
   -- a selector of icons: each choice is as wide as its icon with padding of 8 on both sides, and a click chooses it
   local tool, side = state().rects.tool, state().rects["icon:move"].height

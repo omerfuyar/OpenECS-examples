@@ -28,5 +28,15 @@ return {
     test.key("Escape")
     test.key("Up")
     test.match(chosen(test), { name = "drawing" }, "after the search is cleared")
+
+    -- under the tools, the Folders section holds the folders of OpenECS that there are: in a test, the presets' that it names and the
+    -- program's, as OpenECS's own are not there; Return opens one in the file manager, which a test only logs
+    test.key("Down")
+    test.key("Down")
+    test.match(chosen(test), { folder = "presets" }, "the presets' folder, under the tools")
+    test.key("Down")
+    test.match(chosen(test), { folder = "install" }, "the program's folder")
+    test.key("Return")
+    test.match(chosen(test), { folder = "install" }, "the launcher stays")
   end,
 }

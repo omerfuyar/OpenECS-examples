@@ -57,7 +57,7 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
 static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "password", "code", "note", "beside", "tree:src",
-                                  "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
+                                  "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
@@ -422,6 +422,7 @@ static void DescribeTree(Controls *controls)
             }
 
             UI_ICON("file", .id = "icon:label", .label = "ZIP", .color = "#E5C07B", .width = 32, .height = 32);
+            UI_ICON("button_c.ring", .id = "icon:ring", .color = "#E5C07B", .width = 32, .height = 32);
         }
 
         // C functions in the props give what ui asks at once, such as where a dragged node may land, and get what the user did, with the props'
@@ -1005,6 +1006,8 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     // Ui_Init looks up ui's functions, which the manifest's dependency on ui makes sure exist
     SHU_ReturnResult(Ui_Init(&UI_PLUGIN, plugin));
+    // the plugin's own icon, as the Lua panel registers its own: a grid of characters, # a covered cell and . an empty one
+    UI_PLUGIN.functions.registerIcon("button_c.ring", "..####..\n.#....#.\n#......#\n#......#\n#......#\n#......#\n.#....#.\n..####..");
     SHU_ReturnResult(ECSService_GetFunction(plugin, (ECSFunction *)&DRAW.NewImage, "draw.newImage", "handle<draw.image>(int width, int height, buffer pixels, out string error)"));
     SHU_ReturnResult(ECSService_GetFunction(plugin, (ECSFunction *)&DRAW.FreeImage, "draw.freeImage", "void(handle<draw.image> image)"));
 

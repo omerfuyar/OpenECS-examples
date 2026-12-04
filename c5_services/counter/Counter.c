@@ -85,6 +85,13 @@ static const char *CounterFolder(void)
     return ECSPath_GetData();
 }
 
+// a folder of OpenECS that it knows, here the program's, and a URL opened with the system's program for it, which a test only logs
+static const char *CounterProgram(void)
+{
+    const char *folder = ECSPath_GetKnown(ECSKnownPath_Install);
+    return folder != nullptr && ECSApp_OpenURL("https://example.org/") == SHUResult_Ok ? folder : "";
+}
+
 // a callback of type "keep fn<...>" stays valid after the call, so the plugin can call it later; a plain "fn<...>" is valid only during the call
 static bool CounterWatch(CounterWatchFunction watcher, const char **retError)
 {
@@ -127,6 +134,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "add", (ECSFunction)CounterAdd, "int(string name, int amount, out string error)", "Adds to a named counter, and gives its new value"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "get", (ECSFunction)CounterGet, "int(string name)", "Gives a named counter's value"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "folder", (ECSFunction)CounterFolder, "string()", "Gives the tool's data folder"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "program", (ECSFunction)CounterProgram, "string()", "Gives the program's folder, and opens a web page"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "watch", (ECSFunction)CounterWatch, "bool(keep fn<void(string name, int value)> watcher, out string error)", "Calls a function with each change of a counter, until the program exits"));
     return SHUResult_Ok;
 }

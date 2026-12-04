@@ -97,6 +97,15 @@ ecs.service.register({
     end,
   },
 
+  -- the program's folder, as Lua gets it, after a web page is opened, which a test only logs; counter.program does the same in C
+  program = {
+    sig = "string()",
+    doc = "Gives the program's folder, and opens a web page",
+    fn = function()
+      return ecs.app.openURL("https://example.org/") and ecs.path.known("install") or ""
+    end,
+  },
+
   -- a function without parameters that gives a value, which no key runs
   clicks = {
     sig = "int()",

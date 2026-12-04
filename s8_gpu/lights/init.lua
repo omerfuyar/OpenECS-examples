@@ -10,7 +10,7 @@ local gpu = require("gpu")
 local BACKGROUND = "#1B2A4A"
 local TILES = { "#BF616A", "#A3BE8C", "#EBCB8B", "#5E81AC" }
 
--- the light is a texture, made once from pixels: a soft yellow dot, ARGB with premultiplied alpha, as draw's images have
+-- the light is a texture, made once from pixels: a soft yellow dot, ARGB with premultiplied alpha, as gpu's textures take
 local function dot(size)
   local pixels = ffi.new("uint32_t[?]", size * size)
 

@@ -27,6 +27,11 @@ return {
 
     -- the tool's data folder is data/ in its folder of OpenECS's folder, the same from C and from Lua; a test's is in its own home
     -- (OpenECS DESIGN 16, 17.5), and it is made when it is first asked for
+    -- the program's folder, which OpenECS knows, the same from C and from Lua, and a URL that each opens, which a test only logs; OpenECS's
+    -- own folders are not there in a test
+    test.match(test.call("counter.program"), test.call("tally.program"), "the program's folder from C and from Lua")
+    test.match(test.call("tally.program"):sub(-1):find("[/\\]") ~= nil, true, "a folder ends with a separator")
+
     local folder = test.call("tally.folder")
     test.match(test.call("counter.folder"), folder, "the data folder from C and from Lua")
     test.match(folder:sub(-#"/tools/openecs.example.services/data/"), "/tools/openecs.example.services/data/", "the tool's data folder")
