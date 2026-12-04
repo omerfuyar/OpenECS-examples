@@ -93,6 +93,22 @@ return {
     test.key("C")
     test.match({ pcall(test.popup, 1), count() - before }, { false, 1 }, "the list closes, and the counter's key after the prefix counts")
 
+    -- a key without a function after the prefix does nothing: the list gives way to a notice, "Alt+W, J: no function", in the theme's
+    -- error colour, smaller than the list, which closes by itself a moment later
+    before = count()
+    test.key("Alt+W")
+    local keys = test.popup(1)
+    test.key("J")
+    local notice = test.popup(1)
+    test.match({ notice.height < keys.height, notice.width < keys.width, count() - before }, { true, true, 0 }, "a notice in place of the list")
+    local error, shown = test.setting("ecs.colorError"), false
+    for x = notice.x, notice.x + notice.width - 1 do
+      shown = shown or test.pixel(x, notice.y + notice.height / 2) == error
+    end
+    test.match(shown, true, "the notice in the error colour")
+    test.wait(2)
+    test.match(pcall(test.popup, 1), false, "the notice closes")
+
     -- the title bar's menu Tools, after the core's menus, holds the counter's entry, labelled with its function's description
     local tools
     for _, part in ipairs(test.titleBar()) do

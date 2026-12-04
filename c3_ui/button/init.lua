@@ -336,6 +336,10 @@ function Controls:view(surface)
       -- an entry with entries is a submenu, which opens beside the menu, and the menu stays open
       { label = "More", entries = {
         { label = "Add ten clicks", onClick = function() self.clicks = self.clicks + 10 end },
+        -- submenus nest as deep as a plugin gives them
+        { label = "Even more", entries = { { label = "Much more", entries = { { label = "Most", entries = { { label = "All", entries = {
+          { label = "Add a hundred clicks", onClick = function() self.clicks = self.clicks + 100 end },
+        } } } } } } } },
       } },
     })
   end

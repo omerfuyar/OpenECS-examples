@@ -38,7 +38,7 @@ files.setHandlers({
       return { icon = "file", label = "NOTE", color = "accent" }
     end
   end,
-  -- New offers Folder and File, and these kinds between them; make gets the path that the panel's name field gives
+  -- the menu's New offers Folder and File, and these kinds between them; make gets the path that the panel's name field gives
   kinds = {
     -- fs's functions give true, or false and why, which the panel shows
     { label = "Note", make = function(path)

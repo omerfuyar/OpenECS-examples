@@ -109,14 +109,14 @@ return {
     test.match(test.menu()[4].chosen, true, "Up goes past the heading and the dimmed entry, round to More")
     test.key("Right")
     local more = test.menu().rect
-    test.match(test.menu(), { { label = "Add ten clicks", chosen = true } }, "the submenu takes the keys")
+    test.match(test.menu(), { { label = "Add ten clicks", chosen = true }, { label = "Even more", chosen = false } }, "the submenu takes the keys")
     test.match(more.x < whole.x, true, "the submenu beside the menu, on its left as the menu is at the window's right edge")
     test.key("Left")
     test.match({ #test.menu(), test.menu()[4] }, { 4, { label = "More", chosen = true } }, "Left closes the submenu alone")
     -- pointing at More opens it too, and pointing at another entry closes it
     test.move(rowAt(2))
     test.move(rowAt(4))
-    test.match(test.menu(), { { label = "Add ten clicks" } }, "pointing opens the submenu")
+    test.match(test.menu()[1], { label = "Add ten clicks" }, "pointing opens the submenu")
     test.move(rowAt(2))
     test.match(#test.menu(), 4, "pointing at another entry closes it")
     test.move(rowAt(4))
@@ -125,6 +125,21 @@ return {
     test.key("Return")
     test.key("Return")
     test.match(state().clicks, 10, "the submenu's entry")
+    -- submenus nest as deep as they are given: five levels below the menu
+    open()
+    for _, label in ipairs({ "More", "Even more", "Much more", "Most", "All", "Add a hundred clicks" }) do
+      test.choose(label)
+    end
+    test.match(state().clicks, 110, "the entry five submenus deep")
+    -- typing searches them all; Backspace takes a letter off the search, and Ctrl+Backspace a word
+    open()
+    test.text("hundred clx")
+    test.key("Backspace")
+    test.match(test.menu().search, "hundred cl", "Backspace takes a letter")
+    test.key("Ctrl+Backspace")
+    test.match({ test.menu().search, test.menu()[1].label }, { "hundred ", "Add a hundred clicks" }, "Ctrl+Backspace takes a word")
+    test.key("Return")
+    test.match(state().clicks, 210, "the search finds the deepest entry")
 
     -- a graph's bars fill its width in the given order, each as high as its share of the highest; the checks left the rows sorted by price,
     -- so the stock is 25, 40 and 12, and the line marks 20 across it
