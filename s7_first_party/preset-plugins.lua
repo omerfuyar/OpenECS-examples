@@ -6,7 +6,7 @@ return {
   name = "plugins",
   version = "0.1.0",
   app = { id = "openecs.example.plugins", name = "Plugins" },
-  hint = "Alt+W, then ; lists the plugins; Return enables or disables the chosen one",
+  hint = "Alt+W, then ; lists the plugins; its buttons enable, disable and reload each",
   depends = {
     shapes = "0.1",
     badges = "0.1",

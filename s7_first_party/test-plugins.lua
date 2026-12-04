@@ -2,17 +2,34 @@
 
 local find
 
--- chooses a plugin in the plugin list with its keys
+-- chooses a plugin in the plugin list with the keys of its search, which Ctrl+F gives them, as Return leaves the search: down through the
+-- sections, then up
 local function choose(test, name)
-  for _ = 1, 100 do
-    local selected = find(test, "plugins.list").state.selected
+  test.key("Ctrl+F")
 
-    if selected == name then
-      return
+  for _, key in ipairs({ "Down", "Up" }) do
+    for _ = 1, 100 do
+      local before = find(test, "plugins.list").state.selected
+
+      if before == name then
+        return
+      end
+
+      test.key(key)
+
+      if find(test, "plugins.list").state.selected == before then
+        break
+      end
     end
-
-    test.key(selected < name and "Down" or "Up")
   end
+
+  error("the plugin list has no " .. name)
+end
+
+-- Return in the search enables or disables the chosen plugin; it leaves the search, so Ctrl+F gives it the keys first
+local function press(test)
+  test.key("Ctrl+F")
+  test.key("Return")
 end
 
 -- a panel of a type in the main window's layout, if one is open
@@ -52,6 +69,8 @@ return {
     test.key("Alt+W")
     test.key(";")
     assert(find(test, "plugins.list"), "the plugin list is open")
+    -- in its search, Up and Down choose a plugin, and Return enables or disables it, as its buttons do
+
 
     -- the list holds every plugin in the plugin folders, by name; its keys choose one
     choose(test, "shapes")
@@ -59,36 +78,36 @@ return {
     test.match(panelOf(test, "shapes.square"), { title = "Square, #A3BE8C", fault = nil }, "the square before")
 
     -- badges needs shapes, so shapes stays enabled until badges is disabled; then their panels wait as placeholders, and the session lists them
-    test.key("Return")
+    press(test)
     test.match(test.session().disabled, {}, "shapes stays, as badges needs it")
     choose(test, "badges")
-    test.key("Return")
+    press(test)
     choose(test, "shapes")
-    test.key("Return")
+    press(test)
     test.match(test.session().disabled, { "shapes", "badges" }, "badges, then shapes")
     assert(panelOf(test, "shapes.square").fault, "the square is a placeholder")
     assert(panelOf(test, "badges.badge").fault, "the badge is a placeholder")
 
     -- Return again enables shapes alone, and the square comes back
-    test.key("Return")
+    press(test)
     test.match(test.session().disabled, { "badges" }, "badges stays disabled")
     test.match(panelOf(test, "shapes.square"), { title = "Square, #A3BE8C", fault = nil }, "the square after")
 
     -- enabling badges enables the plugins it needs, and the badge comes back
     choose(test, "badges")
-    test.key("Return")
+    press(test)
     test.match(test.session().disabled, {}, "no plugin is disabled")
     test.match(panelOf(test, "badges.badge"), { title = "Badge", fault = nil }, "the badge after")
 
     -- each standard plugin registers the same things again when it is enabled again; the plugin list needs ui, draw, gpu and image, so they stay
     for _, name in ipairs({ "audio", "cglm", "compress", "fs", "gamepad", "gltf", "hash", "launcher", "mixer", "net", "notify", "panels", "parse", "process", "settings", "sqlite", "textgrid", "web", "regex", "markdown", "syntax", "video" }) do
       choose(test, name)
-      test.key("Return")
+      press(test)
 
       -- a plugin that another needs stays enabled, such as mixer, which audio needs; the others are disabled, then enabled again
       if test.session().disabled[1] then
         test.match(test.session().disabled, { name }, name .. " is disabled alone")
-        test.key("Return")
+        press(test)
       end
 
       test.match(test.session().disabled, {}, name .. " is enabled")
@@ -96,7 +115,7 @@ return {
 
     -- a plugin that fails when it is enabled is reported and stays disabled, so the session lists it
     choose(test, "broken")
-    test.key("Return")
+    press(test)
     test.match(test.session().disabled, { "broken" }, "the plugin that failed stays disabled")
   end,
 }

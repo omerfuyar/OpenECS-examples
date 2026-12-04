@@ -107,7 +107,7 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
 local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
-  "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool",
+  "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
   "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
 
@@ -313,6 +313,8 @@ function Controls:view(surface)
     fileIcons[i] = ui.icon(name, { id = "icon:" .. name, color = ICON_COLOR, width = 32, height = 32 })
   end
   fileIcons[#fileIcons + 1] = ui.icon("file", { id = "icon:label", label = "ZIP", color = ICON_COLOR, width = 32, height = 32 })
+  -- an icon that the plugin registered, drawn as ui's own are
+  fileIcons[#fileIcons + 1] = ui.icon("button.ring", { id = "icon:ring", color = ICON_COLOR, width = 32, height = 32 })
 
   -- a selector's choices are labels, as a button's: an icon alone makes a choice as narrow as the icon with padding beside it; tooltips
   -- and keys, one for each choice, name each in the tooltip over it, and a choice without a text of its own shows tooltip
@@ -656,6 +658,18 @@ end
 -- ui.panelType completes the type with ui's part: its draw shows what view gives, and its events go to ui, which calls the callbacks of the
 -- elements they reach; Up and Down choose a list's or the tree's next item and the one before, and Right and Left open and close the tree's chosen
 -- node
+-- the plugin's own icon: a grid of characters, # a covered cell and . an empty one, which ui draws in one colour at any size
+ui.registerIcon("button.ring", [[
+  ..####..
+  .#....#.
+  #......#
+  #......#
+  #......#
+  #......#
+  .#....#.
+  ..####..
+]])
+
 ecs.panel.registerType(ui.panelType({
   name = "panel",
   title = "Controls",
