@@ -45,11 +45,23 @@ function Archive:archive()
   for _, name in ipairs(FILES) do
     files[#files + 1] = { name = "archive/" .. name, data = readFile(ecs.plugin.folder .. name) }
   end
+  -- names are UTF-8, and each entry says so, so every tool reads them as they are
+  files[#files + 1] = { name = "archive/rün.txt", data = "UTF-8" }
 
   -- a function that fails gives false or nothing, and why
   local written, problem = compress.zip.write(path, files, 9)
   self.entries = written and compress.zip.list(path) or {}
   self.problem = problem
+  self.zipPath = path
+
+  -- each entry's header starts with PK\3\4, and bit 11 of its flags, two bytes after the version it needs, says the name is UTF-8
+  local bytes = readFile(path)
+  self.utf8Names = 0
+  for at in bytes:gmatch("()PK\3\4") do
+    if math.floor(bytes:byte(at + 7) / 8) % 2 == 1 then
+      self.utf8Names = self.utf8Names + 1
+    end
+  end
 
   -- a file comes back unpacked, checked against the checksum the archive keeps
   self.readBack = compress.zip.read(path, "archive/manifest.lua") == readFile(ecs.plugin.folder .. "manifest.lua")
@@ -125,7 +137,8 @@ function Archive:view()
 end
 
 function Archive:saveState()
-  return { same = self.same, entries = self.entries, readBack = self.readBack, problem = self.problem, tar = self.tar, tarPath = self.tarPath,
+  return { same = self.same, entries = self.entries, readBack = self.readBack, problem = self.problem, utf8Names = self.utf8Names, zipPath = self.zipPath,
+    tar = self.tar, tarPath = self.tarPath,
     extracted = self.extracted, refused = self.refused, garbage = self.garbage }
 end
 
