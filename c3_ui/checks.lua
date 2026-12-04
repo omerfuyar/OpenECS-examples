@@ -203,11 +203,18 @@ return function(test, number, title)
   test.key("Return")
   test.match(state().count, 7, "the number, from a sum")
 
-  -- a drag sideways on the number changes it by a step each unit, kept from 0 to 10, and a tenth of that with Shift
+  -- over the number, and while it drags, the pointer shows two arrows across, as over a divider between side-by-side panels
   local x, y = at("count")
+  test.move(x, y)
+  test.match(state().cursor, "resizeX", "the pointer over the number")
+  test.move(at("button"))
+  test.match(state().cursor == "resizeX", false, "the pointer over the button")
+
+  -- a drag sideways on the number changes it by a step each unit, kept from 0 to 10, and a tenth of that with Shift
   test.press(x, y)
   test.move(x - 20, y)
   test.match(state().countDragging, true, "a drag sideways tells onChange it is one")
+  test.match(state().cursor, "resizeX", "the pointer while the number drags")
   test.release(x - 20, y)
   test.drag(x, y, x - 40, y)
   test.match(state().count, 0, "a drag to the left, down to the least")

@@ -900,6 +900,9 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     Controls *state = data;
     ECSValue_SetTable(retSavedState);
     SHU_ReturnResult(SetString(retSavedState, "surface", state->gpu ? "gpu" : "pixels"));
+
+    // the pointer's shape that ui gave the panel, two arrows across over the number (OpenECS DESIGN 4)
+    SHU_ReturnResult(SetString(retSavedState, "cursor", ECSPanel_GetCursor(state->panel) == ECSCursor_ResizeX ? "resizeX" : "other"));
     SHU_ReturnResult(SetNumber(retSavedState, "clicks", state->clicks));
     SHU_ReturnResult(SetNumber(retSavedState, "doubled", state->doubled));
     SHU_ReturnResult(SetNumber(retSavedState, "untaken", state->untaken));

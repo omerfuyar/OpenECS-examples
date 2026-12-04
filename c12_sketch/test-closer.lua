@@ -5,6 +5,16 @@ return {
     test.wait()
     test.match(test.panel(2), { type = "closer.panel" })
     assert(test.panel(2).fault and test.panel(2).fault:find("cannot open, move or close panels", 1, true), test.panel(2).fault)
+    -- the placeholder shows the misuse wrapped to its width, the traceback's long paths too: its right padding stays empty, as the
+    -- text beside it reaches near it
+    local rect = test.rect(2)
+    local empty = test.pixel(rect.x + rect.width - 4, rect.y + rect.height - 4)
+    local inside, padding = 0, 0
+    for y = rect.y + 20, rect.y + math.min(rect.height - 20, 400), 3 do
+      inside = inside + (test.pixel(rect.x + rect.width - 40, y) ~= empty and 1 or 0)
+      padding = padding + (test.pixel(rect.x + rect.width - 6, y) ~= empty and 1 or 0)
+    end
+    assert(inside > 0 and padding == 0, ("the misuse wraps: %d pixels of text near the edge, %d in the padding"):format(inside, padding))
     test.match(test.panel(1), { type = "sketch_lua.canvas" })
     assert(test.panel(1).fault == nil, test.panel(1).fault)
 

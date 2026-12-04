@@ -594,6 +594,8 @@ function Controls:saveState()
   local second = self.finder and ui.rect(self.finder --[[@as ecs.Panel]], "match:2")
   return {
     surface = self.surface,
+    -- the pointer's shape that ui gave the panel, two arrows across over the number (OpenECS DESIGN 4)
+    cursor = self.panel.cursor,
     clicks = self.clicks,
     doubled = self.doubled,
     untaken = self.untaken,
