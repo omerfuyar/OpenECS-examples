@@ -104,7 +104,7 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
   "In a field, Home and End move the cursor to its start and end, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste."
 
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
-local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
+local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "password", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
@@ -230,6 +230,7 @@ local START = {
   tool = 1,
   selected = 1,
   name = "",
+  password = "",
   file = "",
   node = "readme",
   nodes = { "readme" },
@@ -558,7 +559,11 @@ function Controls:view(surface)
     -- a path is a field with a button that opens the system's file dialog; the chosen file goes to onSubmit, as a typed path does at Return
     ui.row({ style = LABELED }, { ui.text("File"), ui.path(self.file, { id = "file", grow = 1, pattern = "lua", onSubmit = set("file") }) }),
     -- a field keeps what is typed while it has the keys; Left, Right, Home and End move its cursor, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste
-    ui.row({ style = LABELED }, { ui.text("Name"), ui.field(self.name, { id = "name", grow = 1, placeholder = "Your name", onChange = set("name"), onSubmit = set("submitted") }) }),
+    -- a field with secret = true shows a dot for each character, and Ctrl+C and Ctrl+X copy nothing from it
+    ui.row({ style = LABELED }, {
+      ui.text("Name"), ui.field(self.name, { id = "name", grow = 1, placeholder = "Your name", onChange = set("name"), onSubmit = set("submitted") }),
+      ui.text("Password"), ui.field(self.password, { id = "password", grow = 1, secret = true, onChange = set("password") }),
+    }),
     -- text with wrap = true breaks into lines at the width of its column
     ui.text(NOTE, { id = "note", style = STYLES.note, wrap = true }),
     -- in a row, wrapped text and columns share what the other children leave, and a growing column's text breaks at the width it grows to
@@ -601,6 +606,7 @@ function Controls:saveState()
     fruitChanges = self.fruitChanges,
     listChanges = self.listChanges,
     submitted = self.submitted,
+    password = self.password,
     finding = self.finder ~= nil and self.query or nil,
     secondMatch = second and { x = second.x * self.scale, y = second.y * self.scale, width = second.width * self.scale, height = second.height * self.scale },
     item = ITEMS[self.item],

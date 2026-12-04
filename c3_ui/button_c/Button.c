@@ -56,7 +56,7 @@ typedef struct FruitRow
 static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple", 1.2, 40, "1.2", "40"}, {"Banana", 0.8, 25, "0.8", "25"}};
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src",
+static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "password", "note", "beside", "tree:src",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
 
@@ -90,6 +90,7 @@ typedef struct Controls
     i32 selected; // the list's chosen item, from 1
     char name[64];
     char submitted[64]; // the name when Return was last pressed in its field
+    char password[64];  // what the field that shows dots holds
     char file[256];
     const char *node;   // the tree's chosen node's id
     const char *opened; // the tree's node last opened, with a double click or Return
@@ -805,6 +806,10 @@ static void ControlsView(void *data, ECSSurface *surface)
             {
                 snprintf(state->submitted, sizeof(state->submitted), "%s", state->name);
             }
+
+            // a field with .secret = true shows a dot for each character, and Ctrl+C and Ctrl+X copy nothing from it
+            UI_TEXT("Password");
+            UI_FIELD(state->password, sizeof(state->password), .id = "password", .grow = 1, .secret = true);
         }
 
         // text with wrap = true breaks into lines at the width of its column
@@ -927,6 +932,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetString(retSavedState, "tip", ECSValue_GetString(UI_PLUGIN.functions.tooltip(state->panel), nullptr)));
     SHU_ReturnResult(SetNumber(retSavedState, "selected", state->selected));
     SHU_ReturnResult(SetString(retSavedState, "name", state->name));
+    SHU_ReturnResult(SetString(retSavedState, "password", state->password));
     SHU_ReturnResult(SetString(retSavedState, "file", state->file));
     SHU_ReturnResult(SetString(retSavedState, "link", state->link[0] != '\0' ? state->link : nullptr));
     SHU_ReturnResult(SetString(retSavedState, "tint", state->tint));
