@@ -198,7 +198,7 @@ return {
     -- a right click beside the tiles opens the menu of New: a folder, the tool's note, or a file; the note's entry asks for a name in a
     -- field above the files, which has the keys, and Return makes it with the tool's make
     test.click(besideTiles[1], besideTiles[2], 3)
-    test.choose("New note")
+    test.choose("New") test.choose("Note")
     -- the field shows, and takes the keys, at the panel's next draw
     test.wait()
     test.text("milk")
@@ -374,7 +374,7 @@ return {
 
     -- a folder made after the panel opened is watched too: a file that another program writes into it shows when the folder shows
     test.click(besideTiles[1], besideTiles[2], 3)
-    test.choose("New folder")
+    test.choose("New") test.choose("Folder")
     test.wait()
     test.text("box")
     test.key("Return")
