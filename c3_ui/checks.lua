@@ -307,10 +307,25 @@ return function(test, number, title)
   test.key("Return")
   test.match(state().submitted, "Z", "the field submitted with Return")
 
+  -- a secret field takes what is typed, shows a dot for each character, and copies nothing: Ctrl+V in the name pastes what was copied
+  -- before, not the secret
+  test.click(at("password"))
+  test.text("pässword")
+  test.match(state().password, "pässword", "the secret field takes the text")
+  test.key("Ctrl+A")
+  test.key("Ctrl+C")
+  test.key("Ctrl+X")
+  test.match(state().password, "pässword", "Ctrl+X cuts nothing from a secret")
+  test.click(at("name"))
+  test.key("End")
+  test.key("Ctrl+V")
+  test.match(state().name, "Zcd", "Ctrl+C copied nothing from a secret")
+  test.click(at("password"))
+
   -- the note wraps into more than one line
   test.match(state().rects.note.height > state().rects.name.height, true, "the wrapped text")
 
-  -- Escape stops typing; the field is the last control, so Tab goes round to the first, the button, which Space presses
+  -- Escape stops typing; the secret field is the last control, so Tab goes round to the first, the button, which Space presses
   test.key("Escape")
   test.key("Tab")
   test.key("Space")
