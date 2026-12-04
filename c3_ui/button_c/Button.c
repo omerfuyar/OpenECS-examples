@@ -89,9 +89,9 @@ typedef struct Controls
     UiPoint fade[16]; // a curve's points, and their count
     i32 fadeCount;
     bool fadeDragging; // whether a drag gave the curve's last change
-    i32 tab;      // the chosen tab's number in TABS, from 1
-    i32 tool;     // the chosen tool's number in TOOLS, from 1
-    i32 selected; // the list's chosen item, from 1
+    i32 tab;           // the chosen tab's number in TABS, from 1
+    i32 tool;          // the chosen tool's number in TOOLS, from 1
+    i32 selected;      // the list's chosen item, from 1
     char name[64];
     char submitted[64]; // the name when Return was last pressed in its field
     char password[64];  // what the field that shows dots holds
