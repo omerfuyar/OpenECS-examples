@@ -40,6 +40,10 @@ local STATE_VERSION = 1
 
 local MIN_SIZE, MAX_SIZE = 1, 64
 
+-- the brush chip at the canvas's top left, in its surface pixels: a square in the brush's colour, a control that opens the canvas's menu, which
+-- the core's grip does not cover (panel:setControls)
+local CHIP = { x = 8, y = 2, width = 20, height = 20 }
+
 local canvases = {}       -- every open canvas's state, by its panel handle
 local openCanvases = 0   -- counted from the core's events
 local total, saves = 0, 0 -- strokes drawn and canvases saved in every session; the plugin's own state
@@ -273,6 +277,7 @@ function Canvas.create(panel, saved, version)
 
   -- a canvas takes strokes dragged from a canvas, text in their format, and files of it
   panel:acceptDrops({ CLIPBOARD_TYPE, "text", "file-list" })
+  panel:setControls({ CHIP })
 
   -- the plugin owns the timer, so destroy stops it
   canvas.reminder = ecs.timer.start(math.max(1, ecs.setting.get(name("reminderSeconds")) or 30), true, function()
@@ -287,6 +292,11 @@ end
 function Canvas:destroy()
   self.reminder:stop()
   canvases[self.panel] = nil
+end
+
+-- paints the brush chip in the colour of the canvas's brush
+function Canvas:paintChip(surface)
+  surface:fill(CHIP.x, CHIP.y, CHIP.width, CHIP.height, hex(self.brush and self.brush.color or settingColor()))
 end
 
 function Canvas:draw(surface)
@@ -306,6 +316,10 @@ function Canvas:draw(surface)
     if right < 0 then
       surface:changed(0, 0, 0, 0) -- nothing new
     else
+      -- the chip is painted again over a new stroke, and its rectangle changed with it
+      self:paintChip(surface)
+      left, top = math.min(left, CHIP.x), math.min(top, CHIP.y)
+      right, bottom = math.max(right, CHIP.x + CHIP.width), math.max(bottom, CHIP.y + CHIP.height)
       surface:changed(left, top, right - left, bottom - top)
     end
   else
@@ -314,6 +328,7 @@ function Canvas:draw(surface)
     paint(surface.width, surface.height, strokes, function(x, y, count, color)
       surface:fill(x, y, count, 1, hex(color))
     end)
+    self:paintChip(surface)
   end
 
   -- the strokes and points painted; clearing the canvas gives it a new table of strokes, which paints it all again
@@ -329,9 +344,10 @@ function Canvas:event(event)
     if not panel:startDrag(CLIPBOARD_TYPE, strokesToText(self.strokes)) then
       ecs.log.warn("Cannot drag the strokes.")
     end
-  elseif event.type == "pointerDown" and event.button == 3 then
-    -- a right press opens the core's menu at the pointer, with the canvas's own functions, which run on it; an entry without a label shows
-    -- its function's description and keys. The menu takes the release, and the canvas still gets its pointerUp
+  elseif event.type == "pointerDown" and (event.button == 3 or (event.button == 1 and event.x >= CHIP.x and event.x < CHIP.x + CHIP.width
+        and event.y >= CHIP.y and event.y < CHIP.y + CHIP.height)) then
+    -- a right press, or a left one on the brush chip, opens the core's menu at the pointer, with the canvas's own functions, which run on it;
+    -- an entry without a label shows its function's description and keys. The menu takes the release, and the canvas still gets its pointerUp
     panel:openMenu({ { run = name("clear") }, { run = name("export") } })
   elseif event.type == "pointerDown" and event.button == 1 then
     local brush = self.brush

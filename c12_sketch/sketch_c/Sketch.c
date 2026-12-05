@@ -16,6 +16,10 @@
 static const char *const SKETCH_COLOR_NAMES[] = {"white", "red", "green", "blue", "yellow", nullptr};
 static const ECSColor SKETCH_COLORS[] = {0xFFECEFF4, 0xFFBF616A, 0xFFA3BE8C, 0xFF5E81AC, 0xFFEBCB8B};
 #define SKETCH_BACKGROUND 0xFF2E3440
+
+// the brush chip at the canvas's top left, in its surface pixels: a square in the brush's colour, a control that opens the canvas's menu, which
+// the core's grip does not cover (ECSPanel_SetControls)
+static const ECSRect SKETCH_CHIP = {8.0f, 2.0f, 20.0f, 20.0f};
 #define SKETCH_CLOCK_HAND 0xFF88C0D0
 
 /// @brief The clipboard type of strokes; both sketch plugins use it, so strokes copied in one paste into the other.
@@ -480,6 +484,8 @@ static SHUResult SketchCanvasCreate(ECSPanel panel, const ECSValue *savedState, 
         ECS_LogWarn(SKETCH.plugin, "A canvas cannot take dropped strokes.");
     }
 
+    ECSPanel_SetControls(panel, &SKETCH_CHIP, 1);
+
     f64 seconds = ECSValue_GetNumber(ECSSetting_Get(SKETCH_NAME("reminderSeconds")), 30.0);
 
     if (ECSTimer_Start(SKETCH.plugin, &state->reminder, seconds > 1.0 ? seconds : 1.0, true, SketchCanvasRemind, state))
@@ -511,6 +517,25 @@ static void SketchCanvasDestroy(void *data)
     free(state);
 }
 
+/// @brief Paints the brush chip in the colour of the canvas's brush.
+static void SketchPaintChip(ECSSurface *surface, const SketchCanvas *state)
+{
+    u32 color = state->brush != nullptr ? state->brush->color : SketchSettingColor();
+    ECSSurface_Fill(surface, (i32)SKETCH_CHIP.x, (i32)SKETCH_CHIP.y, (i32)SKETCH_CHIP.width, (i32)SKETCH_CHIP.height, color);
+}
+
+/// @brief Paints the brush chip again, over what a draw painted, and adds its rectangle to the painted one.
+static void SketchRepaintChip(ECSSurface *surface, const SketchCanvas *state, SketchTarget *target)
+{
+    SketchPaintChip(surface, state);
+    i32 right = (i32)(SKETCH_CHIP.x + SKETCH_CHIP.width) - 1;
+    i32 bottom = (i32)(SKETCH_CHIP.y + SKETCH_CHIP.height) - 1;
+    target->left = target->left < (i32)SKETCH_CHIP.x ? target->left : (i32)SKETCH_CHIP.x;
+    target->top = target->top < (i32)SKETCH_CHIP.y ? target->top : (i32)SKETCH_CHIP.y;
+    target->right = target->right > right ? target->right : right;
+    target->bottom = target->bottom > bottom ? target->bottom : bottom;
+}
+
 static void SketchCanvasDraw(void *data, ECSSurface *surface, f64 seconds)
 {
     (void)seconds;
@@ -529,12 +554,20 @@ static void SketchCanvasDraw(void *data, ECSSurface *surface, f64 seconds)
         usz first = state->paintedStrokes > 0 && state->paintedPoints >= 2 ? state->paintedPoints - 2 : 0;
         SketchPaintFrom(&target, state->strokes, state->strokeCount, from, first);
         bool any = target.right >= target.left;
+
+        // the chip is painted again over a new stroke, and its rectangle changed with it
+        if (any)
+        {
+            SketchRepaintChip(surface, state, &target);
+        }
+
         ECSSurface_Changed(surface, target.left, target.top, any ? target.right - target.left + 1 : 0, any ? target.bottom - target.top + 1 : 0);
     }
     else
     {
         ECSSurface_Fill(surface, 0, 0, surface->width, surface->height, SKETCH_BACKGROUND);
         SketchPaintFrom(&target, state->strokes, state->strokeCount, 0, 0);
+        SketchPaintChip(surface, state);
     }
 
     state->painted = true;
@@ -649,9 +682,13 @@ static void SketchCanvasDrop(SketchCanvas *canvas, ECSDropData data)
 /// @brief Starts a stroke where the left button presses the canvas; with Shift, the press drags the canvas's strokes, in the text format of copy.
 static void SketchCanvasPress(SketchCanvas *canvas, const ECSPanelEvent *event)
 {
-    // a right press opens the core's menu at the pointer, with the canvas's own functions, which run on it; an entry without a label shows its
-    // function's description and keys. The menu takes the release, and the canvas still gets its PointerUp
-    if (event->pointer.button == 3)
+    // a right press, or a left one on the brush chip, opens the core's menu at the pointer, with the canvas's own functions, which run on it; an
+    // entry without a label shows its function's description and keys. The menu takes the release, and the canvas still gets its PointerUp
+    f32 x = event->pointer.x;
+    f32 y = event->pointer.y;
+    bool chip = x >= SKETCH_CHIP.x && x < SKETCH_CHIP.x + SKETCH_CHIP.width && y >= SKETCH_CHIP.y && y < SKETCH_CHIP.y + SKETCH_CHIP.height;
+
+    if (event->pointer.button == 3 || (event->pointer.button == 1 && chip))
     {
         const ECSMenuEntry entries[] = {{.function = SKETCH_NAME("clear")}, {.function = SKETCH_NAME("export")}};
         if (ECSPanel_OpenMenu(canvas->panel, entries, sizeof(entries) / sizeof(entries[0])) != SHUResult_Ok)
