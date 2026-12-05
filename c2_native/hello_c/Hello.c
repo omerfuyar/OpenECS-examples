@@ -38,6 +38,18 @@ static void GreetingDraw(void *state, ECSSurface *surface, f64 seconds)
     ECSSurface_Fill(surface, 0, 0, surface->width, surface->height, 0xFF5E81AC);
 }
 
+// the menu Panel runs it, as the type names it: a new greeting opens at the right of the focused panel, even when one is open, where the
+// menu would only focus that one
+static void Show(void)
+{
+    ECSPanel panel = nullptr;
+
+    if (ECSLayout_Open(PLUGIN, &panel, "hello_c.greeting", nullptr, ECSLayout_GetFocus(), ECSZone_Right))
+    {
+        ECS_LogWarn(PLUGIN, "A greeting does not open.");
+    }
+}
+
 // the core calls it once, after it loads the library; register everything here, not later
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
@@ -47,10 +59,12 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     const ECSPanelTypeDesc greeting = {
         .name = "greeting", // the local name: the core names the type "hello_c.greeting"
         .title = "Greeting in C",
+        .open = "hello_c.show", // what the menu Panel runs to show one; without it, the menu focuses an open greeting or opens one
         .Create = GreetingCreate,
         .Destroy = GreetingDestroy,
         .Draw = GreetingDraw,
     };
 
-    return ECSPanelType_Register(plugin, &greeting); // an error fails the plugin, and its panels show the error
+    SHU_ReturnResult(ECSPanelType_Register(plugin, &greeting)); // an error fails the plugin, and its panels show the error
+    return ECSService_RegisterFunction(plugin, "show", (ECSFunction)Show, "void()", "Open a greeting beside the focused panel");
 }

@@ -1,4 +1,4 @@
--- the title bar's menu Tools holds what the standard plugins add, by mouse and by keys
+-- the title bar's menu Panel lists every panel type, in a submenu for each plugin, by mouse and by keys
 
 -- the types of the panels of the main window
 local function types(test)
@@ -11,49 +11,69 @@ local function types(test)
   return found
 end
 
+-- the labels of the open menu's entries
+local function labels(test)
+  local found = {}
+
+  for _, entry in ipairs(test.menu()) do
+    found[entry.label] = true
+  end
+
+  return found
+end
+
 return {
   preset = "preset.lua",
   run = function(test)
     test.match(types(test), { "shapes.square" }, "the square alone")
 
-    -- the title bar's menu Tools holds what the standard plugins add, by their labels: the launcher, the panel list, then the settings window.
-    -- A click on its part opens it with its first entry chosen
-    local tools
+    -- the core's settings file gives the menus File, Panel and Window. A click on Panel opens it: a submenu for each plugin that has panel
+    -- types, by the plugin's name
+    local panel
     for _, part in ipairs(test.titleBar()) do
-      tools = part.label == "Tools" and part.rect or tools
+      panel = part.label == "Panel" and part.rect or panel
     end
-    test.click(tools.x + tools.width / 2, tools.y + tools.height / 2)
-    test.match(test.menu(), { { label = "Open Launcher", chosen = true }, { label = "Open Panels" }, { label = "Open Settings" } },
-      "the menu Tools")
-    test.choose("Open Settings")
-    test.match(types(test), { "shapes.square", "settings.window" }, "the settings window opened from the menu Tools")
+    test.click(panel.x + panel.width / 2, panel.y + panel.height / 2)
+    test.match(labels(test), { settings = true, shapes = true, panels = true, launcher = true }, "the plugins in the menu Panel")
 
-    -- ecs.app.menu opens the title bar's first menu, File, with keys; Right goes to the next menu, Window, then Tools
+    -- typing searches the submenus: Settings opens the settings window, as no panel of its type is open
+    test.text("Settings")
+    test.choose("Settings")
+    test.match(types(test), { "shapes.square", "settings.window" }, "the settings window opened from the menu Panel")
+
+    -- a type whose panel is open gets the focus, and no second panel opens
     test.call("ecs.app.menu")
     test.key("Right")
+    test.text("Square")
+    test.choose("Square")
+    test.match(types(test), { "shapes.square", "settings.window" }, "the square's panel is focused, not opened again")
+
+    -- the panel list names panels.open as its type's open function, which the menu runs: it opens the list
+    test.call("ecs.app.menu")
     test.key("Right")
-    test.choose("Open Panels")
-    test.match(types(test), { "shapes.square", "settings.window", "panels.list" }, "the panel list opened from the menu Tools")
+    test.text("Panels")
+    test.choose("Panels")
+    test.match(types(test), { "shapes.square", "settings.window", "panels.list" }, "the panel list opened from the menu Panel")
 
     -- the key after the prefix that opens the menus types nothing into their search: a key's text comes between its press and its release
-    -- (OpenECS DESIGN 4.6). Then typing searches the open menu, Tools here, whose entries hold the text anywhere in their labels
+    -- (OpenECS DESIGN 4.6). Then typing searches the open menu, Panel here, whose entries hold the text anywhere in their labels
     test.key("Alt+W")
     test.keyEvent("A", true, 1000)
     test.text("a")
     test.keyEvent("A", false, 1010)
     test.match({ test.menu() ~= nil, test.menu() and test.menu().search }, { true, nil }, "the key that opens the menus types nothing")
     test.key("Right")
-    test.key("Right")
-    test.text("set")
-    test.match(test.menu(), { search = "set", { label = "Open Settings", chosen = true } }, "the search in the menu Tools")
+    test.text("sett")
+    test.match(test.menu(), { search = "sett", { label = "Settings", chosen = true } }, "the search in the menu Panel")
     test.key("Escape")
     test.key("Escape")
     test.match(test.menu(), nil, "Escape clears the search, then closes the menu")
 
-    -- the menu Window's last entry adds the tool to the system's launcher, or removes it when it is there, and its label says which;
-    -- a test's tool is in no launcher (OpenECS DESIGN 13.9)
+    -- Left in File goes round to the last menu, Window, as Right in Panel would open a plugin's submenu. The menu Window's last entry adds
+    -- the tool to the system's launcher, or removes it when it is there, and its label says which; a test's tool is in no launcher
+    -- (OpenECS DESIGN 13.9)
     test.call("ecs.app.menu")
-    test.key("Right")
+    test.key("Left")
     local window = test.menu()
     test.match(window[#window].label, "Add to launcher", "the launcher's one entry, which says what it would do")
     test.key("Escape")

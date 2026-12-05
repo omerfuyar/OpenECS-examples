@@ -3,7 +3,7 @@
 return {
   name = "shapes_c",
   version = "0.1.0",
-  api = 4,
+  api = 5,
   description = "A panel that draws gpu's shapes in C: rounded rectangles, circles, outlines, clipping and styled text",
   type = "native",
   depends = { draw = "0.1", gpu = "0.1" },

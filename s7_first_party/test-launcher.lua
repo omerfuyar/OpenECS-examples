@@ -16,7 +16,7 @@ return {
 
     -- a click chooses the entry under it and opens it; a test cannot open one, so the launcher stays
     local panel = test.rect(1)
-    test.click(panel.x + 100, panel.y + 116)
+    test.click(panel.x + 100, panel.y + 89)
     test.match(chosen(test), { name = "drawing" }, "after a click on the first entry")
 
     -- Ctrl+F gives the keys to the search above the list, which shows only the entries that hold each word typed;

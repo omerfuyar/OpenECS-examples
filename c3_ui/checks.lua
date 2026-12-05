@@ -5,8 +5,14 @@ return function(test, number, title)
   local panel = test.rect(number)
 
   -- the state of the panel, and the middle of an element in the window
-  local function state()
+  -- once a section that ui keeps is closed, the saved state holds ui's part beside the panel's own
+  local function saved()
     return test.session().workspaces[number].windows[1].panels[1].state
+  end
+
+  local function state()
+    local all = saved()
+    return all.ui and all.own or all
   end
 
   local function at(id, across, down)
@@ -177,7 +183,8 @@ return function(test, number, title)
   test.click(at("item"))
   local long = test.popup(1)
   local row = long.height / math.floor(long.height / (menu.height / 3) + 0.5)
-  test.match({ long.y >= 0, long.y + long.height <= box.y + box.height, long.height < 40 * row }, { true, true, true },
+  -- the window's edge is the frame's width below the panel, as it is left of it
+  test.match({ long.y >= 0, long.y + long.height <= box.y + box.height + box.x, long.height < 40 * row }, { true, true, true },
     "the long dropdown keeps inside the window")
   test.wheel(long.x + 10, long.y + 10, -1)
   test.click(long.x + 10, long.y + row / 2)
@@ -246,6 +253,15 @@ return function(test, number, title)
     return any
   end
   test.match({ inked("ratio", 0.08, 0.45), inked("ratio", 0.55, 0.92) }, { false, true }, "the ratio's two digits at its right")
+
+  -- a property's controls stand at its row's right edge, a child with slot = "end" last; the number's unit is at its field's right
+  local rects = state().rects
+  local row, reset, count = rects.countRow, rects.resetCount, rects.count
+  test.match(math.abs(reset.x + reset.width - (row.x + row.width)) < 1, true, "a property's last child at the row's right edge")
+  test.match(count.x > row.x + row.width / 3, true, "a property's controls at the row's right, after its label")
+  test.click(at("resetCount"))
+  test.match(state().count, 3, "a property's button in the end slot")
+
 
   -- the curve: a press on its empty part adds a point there and drags it, and the release gives the points to onSubmit
   local fadeX, fadeY = at("fade", 0.5, 0.2)
@@ -719,4 +735,17 @@ return function(test, number, title)
   -- a click on a row chooses it
   test.click(at("table:2"))
   test.match(state().row, 2, "the chosen row")
+
+  -- a section's child with slot = "heading" stands in its heading, at the heading's right
+  local heading, clear = state().rects["notes:heading"], state().rects.clear
+  test.match({ clear.y >= heading.y, clear.y + clear.height <= heading.y + heading.height + 1, math.abs(clear.x + clear.width - (heading.x + heading.width)) < 1 },
+    { true, true, true }, "a button in a section's heading, at its right")
+  test.click(at("clear"))
+  test.click(at("fix"))
+  test.match({ state().cleared, state().fixed }, { true, true }, "the buttons of a section's heading and of a notice")
+  -- a section that ui keeps closes at a click on its heading, and its children go; the panel's saved state keeps it closed
+  test.click(at("notes:heading", 0.3))
+  test.match({ state().rects.warn == nil, saved().ui and saved().ui.folds.notes }, { true, false }, "a closed section that ui keeps, in the saved state")
+  test.click(at("notes:heading", 0.3))
+  test.match({ state().rects.warn ~= nil, saved().ui == nil }, { true, true }, "the section open again")
 end

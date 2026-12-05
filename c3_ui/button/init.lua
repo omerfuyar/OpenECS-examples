@@ -109,7 +109,8 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
+  "tint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans",
+  "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix" }
 
 -- the rows of the Table tab, in the order the panel sorts them
 function Controls:sorted()
@@ -398,6 +399,14 @@ function Controls:view(surface)
       }),
       -- a graph draws a bar for each number, in the rows' order, as high as its share of the highest; a line marks a value across it
       ui.graph(self:stock(), { id = "graph", height = 40, colors = { GRAPH_COLOR }, lines = { { value = 20, color = LINE_COLOR } } }),
+      -- a section without open is kept by ui, open at first, in the panel's saved state; an icon stands before its title, and a child with
+      -- slot = "heading" at its heading's right. A notice is a line of a kind, info, done, warning or error, with its icon and colour, and
+      -- its children at its right
+      ui.section("Notes", { id = "notes", icon = "info" }, {
+        ui.button("Clear", { id = "clear", slot = "heading", onClick = function() self.cleared = true end }),
+        ui.notice("warning", "The file is missing.", { id = "warn" }, { ui.button("Fix", { id = "fix", onClick = function() self.fixed = true end }) }),
+        ui.notice("done", "Saved.", { id = "saved" }),
+      }),
     }) or
     -- a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one
     TABS[self.tab] == "About" and ui.column({ gap = 8 }, {
@@ -507,7 +516,8 @@ function Controls:view(surface)
         ui.text("Lua\nLua\nC", { id = "cutLines", maxLines = 2 }),
         ui.text({ "Lua\n", { text = "Lua\nC" } }, { id = "cutSpans", maxLines = 2 }),
       }),
-    }) or ui.group({ title = "Options", gap = 8 }, {
+    -- a section with fold = false is a box whose heading does not fold
+    }) or ui.section("Options", { id = "options", fold = false }, {
       ui.toggle(self.sound, { id = "sound", label = "Sound", onChange = set("sound") }),
       ui.toggle(self.dark, { id = "dark", label = "Dark", look = "switch", onChange = set("dark") }),
       ui.row({ style = LABELED },
@@ -536,13 +546,17 @@ function Controls:view(surface)
         { ui.text("Item"), ui.dropdown(self.item, ITEMS, { id = "item", onChange = set("item") }) }),
       -- a number field takes a number from min to max: Return gives what is typed to onSubmit, and Up and Down change it by step;
       -- onChange gets the number at each edit, with whether a drag sideways gave it second
-      ui.row({ style = LABELED },
-        { ui.text("Count"), ui.number(self.count,
-          { id = "count", min = 0, max = 10, step = 1, grow = 1, onChange = function(_, dragging)
-            self.countDragging = dragging
-          end, onSubmit = set("count") }),
-          -- digits shows at most 2 digits after the point while the number is not typed in, and align "end" puts it at the field's right
-          ui.number(self.ratio, { id = "ratio", digits = 2, align = "end", width = 90, onSubmit = set("ratio") }) }),
+      -- a property is a label and its controls, at the row's right edge; the labels of a column's properties share the widest one's width.
+      -- A number stands at its field's right with at most 3 digits after the point, and unit shows dimmed beside it
+      ui.property("Count", { id = "countRow", tooltip = "How many, from 0 to 10" }, {
+        ui.number(self.count, { id = "count", min = 0, max = 10, step = 1, unit = "px", onChange = function(_, dragging)
+          self.countDragging = dragging
+        end, onSubmit = set("count") }),
+        -- digits shows at most 2 digits after the point while the number is not typed in
+        ui.number(self.ratio, { id = "ratio", digits = 2, width = 90, onSubmit = set("ratio") }),
+        -- a child with slot = "end" stands after the others, such as a button that resets the value
+        ui.button("Reset", { id = "resetCount", slot = "end", onClick = function() self.count = 3 end }),
+      }),
       -- a curve through points: a press on the empty part adds a point and drags it, a double click takes one away; onChange gets the
       -- points of a drag, and onSubmit those that the edit ends on
       ui.row({ style = LABELED },
@@ -660,6 +674,8 @@ function Controls:saveState()
     link = self.link,
     tint = self.tint,
     colors = self.colors,
+    cleared = self.cleared,
+    fixed = self.fixed,
     rects = rects(self.panel, self.scale)
   }
 end

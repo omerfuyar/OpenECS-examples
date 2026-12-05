@@ -58,7 +58,8 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
 static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "ratio", "fade", "item:2", "name", "password", "code", "note", "beside", "tree:src",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
-                                  "tint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
+                                  "tint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans",
+                                  "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
                                 "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. "
@@ -109,6 +110,8 @@ typedef struct Controls
     char link[96];     // the link last clicked in the About tab's text
     char tint[10];     // a colour, "#RRGGBB"
     bool colors;       // whether the Colour section is open
+    bool cleared;      // whether the Notes section's Clear was clicked
+    bool fixed;        // whether the warning's Fix was clicked
     void *swatch;      // the tint's swatch, an image of draw
     char swatchOf[10]; // the tint the swatch is of
     struct
@@ -251,6 +254,23 @@ static void DescribeTable(Controls *controls)
 
     UI_TABLE(&controls->row, COLUMNS, cells, COUNT(FRUIT_ROWS), .id = "table", .height = 110, .grow = UI_FIXED, .stretch = true, .border = "frame",
              .onSort = true, .sort = controls->sort, .ascending = controls->ascending ? UI_TRUE : UI_FALSE);
+
+    // a section without a place for open is kept by ui, open at first, in the panel's saved state; an icon stands before its title, and
+    // a child with .slot = "heading" at its heading's right. A notice is a line of a kind, info, done, warning or error, with its icon
+    // and colour, and its block's elements at its right
+    UI_SECTION(nullptr, "Notes", .id = "notes", .icon = "info")
+    {
+        controls->cleared = UI_BUTTON("Clear", .id = "clear", .slot = "heading") || controls->cleared;
+
+        UI_NOTICE("warning", "The file is missing.", .id = "warn")
+        {
+            controls->fixed = UI_BUTTON("Fix", .id = "fix") || controls->fixed;
+        }
+
+        UI_NOTICE("done", "Saved.", .id = "saved")
+        {
+        }
+    }
 }
 
 /// @brief The parent of a node of the tree, or nullptr for src and README.md, at the top; lib holds every file but main.c.
@@ -627,7 +647,8 @@ static void OpenFinder(Controls *controls)
 
 static void DescribeOptions(Controls *controls)
 {
-    UI_GROUP(.title = "Options", .gap = 8)
+    // a section with .fold = UI_FALSE is a box whose heading does not fold
+    UI_SECTION(nullptr, "Options", .id = "options", .fold = UI_FALSE)
     {
         UI_TOGGLE(&controls->sound, .id = "sound", .label = "Sound");
         UI_TOGGLE(&controls->dark, .id = "dark", .label = "Dark", .look = "switch");
@@ -679,19 +700,26 @@ static void DescribeOptions(Controls *controls)
             UI_DROPDOWN(&controls->item, ITEMS, .id = "item");
         }
 
-        // a number field takes a number from min to max: Return gives what is typed, and Up and Down change it by step
-        UI_ROW(.style = &LABELED)
+        // a property is a label and its controls, at the row's right edge; the labels of a column's properties share the widest one's width.
+        // A number field takes a number from min to max: Return gives what is typed, and Up and Down change it by step; it stands at its
+        // field's right with at most 3 digits after the point, and .unit shows dimmed beside it
+        UI_PROPERTY("Count", .id = "countRow", .tooltip = "How many, from 0 to 10")
         {
-            UI_TEXT("Count");
             bool dragging = false;
 
-            if (UI_NUMBER_DRAG(&controls->count, &dragging, .id = "count", .min = 0, .max = 10, .step = 1, .grow = 1))
+            if (UI_NUMBER_DRAG(&controls->count, &dragging, .id = "count", .min = 0, .max = 10, .step = 1, .unit = "px"))
             {
                 controls->countDragging = dragging;
             }
 
-            // .digits shows at most 2 digits after the point while the number is not typed in, and .align "end" puts it at the field's right
-            UI_NUMBER(&controls->ratio, .id = "ratio", .digits = 2, .align = "end", .width = 90);
+            // .digits shows at most 2 digits after the point while the number is not typed in
+            UI_NUMBER(&controls->ratio, .id = "ratio", .digits = 2, .width = 90);
+
+            // a child with .slot = "end" stands after the others, such as a button that resets the value
+            if (UI_BUTTON("Reset", .id = "resetCount", .slot = "end"))
+            {
+                controls->count = 3;
+            }
         }
 
         // a curve through points, as many as the array holds: a press on the empty part adds a point and drags it, a double click takes one
@@ -994,6 +1022,8 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetString(retSavedState, "link", state->link[0] != '\0' ? state->link : nullptr));
     SHU_ReturnResult(SetString(retSavedState, "tint", state->tint));
     SHU_ReturnResult(SetBool(retSavedState, "colors", state->colors));
+    SHU_ReturnResult(SetBool(retSavedState, "cleared", state->cleared));
+    SHU_ReturnResult(SetBool(retSavedState, "fixed", state->fixed));
     SHU_ReturnResult(SetString(retSavedState, "node", state->node));
     SHU_ReturnResult(SetString(retSavedState, "opened", state->opened));
     // anchored names the list's item that it keeps in place while it is scrolled away from its start, and anchorMoved, before range,
