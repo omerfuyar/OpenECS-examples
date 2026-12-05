@@ -25,6 +25,8 @@ static const UiProps LABELED = {.gap = 8};
 #define COUNT(array) (sizeof(array) / sizeof((array)[0]))
 
 static const char *const FRUITS[] = {"Apple", "Banana", "Cherry", nullptr};
+// choices in folders, by "/": the dropdown opens the core's menu, with a submenu for each folder
+static const char *const SNACKS[] = {"Fruit/Apple", "Fruit/Cherry", "Nut/Almond", nullptr};
 // more choices than a window holds, so the dropdown's popup scrolls
 static const char *const ITEMS[] = {"Item 1", "Item 2", "Item 3", "Item 4", "Item 5", "Item 6", "Item 7", "Item 8", "Item 9", "Item 10", "Item 11", "Item 12", "Item 13", "Item 14", "Item 15", "Item 16", "Item 17", "Item 18", "Item 19", "Item 20", "Item 21", "Item 22", "Item 23", "Item 24", "Item 25", "Item 26", "Item 27", "Item 28", "Item 29", "Item 30", "Item 31", "Item 32", "Item 33", "Item 34", "Item 35", "Item 36", "Item 37", "Item 38", "Item 39", "Item 40", nullptr};
 static const char *const SIZES[] = {"S", "M", "L", nullptr};
@@ -56,7 +58,7 @@ typedef struct FruitRow
 static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple", 1.2, 40, "1.2", "40"}, {"Banana", 0.8, 25, "0.8", "25"}};
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "ratio", "fade", "item:2", "name", "password", "code", "note", "beside", "tree:src",
+static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "item:2", "name", "password", "code", "note", "beside", "tree:src",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans",
                                   "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix"};
@@ -85,6 +87,7 @@ typedef struct Controls
     i32 fruitChanges;    // the times the user chose another fruit in the dropdown
     i32 listChanges;     // the times a press chose another item of the list
     i32 item;            // the chosen item's number in ITEMS, from 1
+    i32 snack;           // the chosen snack's number in SNACKS, from 1
     f64 count;
     f64 ratio;        // a number shown with 2 digits after the point
     UiPoint fade[16]; // a curve's points, and their count
@@ -139,7 +142,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
     *retState = state;
 
     // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
@@ -698,6 +701,7 @@ static void DescribeOptions(Controls *controls)
         {
             UI_TEXT("Item");
             UI_DROPDOWN(&controls->item, ITEMS, .id = "item");
+            UI_DROPDOWN(&controls->snack, SNACKS, .id = "snack", .folders = "/");
         }
 
         // a property is a label and its controls, at the row's right edge; the labels of a column's properties share the widest one's width.
@@ -993,6 +997,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
         }
     }
     SHU_ReturnResult(SetString(retSavedState, "item", ITEMS[state->item - 1]));
+    SHU_ReturnResult(SetString(retSavedState, "snack", SNACKS[state->snack - 1]));
     SHU_ReturnResult(SetNumber(retSavedState, "count", state->count));
     SHU_ReturnResult(SetNumber(retSavedState, "ratio", state->ratio));
     SHU_ReturnResult(SetBool(retSavedState, "fadeDragging", state->fadeDragging));

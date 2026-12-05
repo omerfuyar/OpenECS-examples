@@ -189,6 +189,13 @@ return function(test, number, title)
   test.wheel(long.x + 10, long.y + 10, -1)
   test.click(long.x + 10, long.y + row / 2)
   test.match(state().item, "Item " .. math.floor((test.setting("ui.wheelStep") + row / 2) / row) + 1, "the wheel scrolls the long dropdown")
+
+  -- a dropdown with folders opens the core's menu below it, a submenu for each folder: Right opens Fruit, and Cherry is chosen
+  test.click(at("snack"))
+  test.match({ test.menu()[1], test.menu()[2] }, { { label = "Fruit", chosen = true }, { label = "Nut" } }, "the snack's folders")
+  test.key("Right")
+  test.choose("Cherry")
+  test.match(state().snack, "Fruit/Cherry", "a snack chosen in a folder")
   test.click(at("item"))
   for _ = 1, 39 do
     test.key("Down")
