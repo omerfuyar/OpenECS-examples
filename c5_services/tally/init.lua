@@ -97,6 +97,15 @@ ecs.service.register({
     end,
   },
 
+  -- whether OpenECS runs fresh, with an empty folder that goes at quit (OpenECS DESIGN 13.6); counter.fresh asks in C
+  fresh = {
+    sig = "bool()",
+    doc = "Tells whether OpenECS runs fresh",
+    fn = function()
+      return ecs.app.isFresh()
+    end,
+  },
+
   -- the program's folder, as Lua gets it, after a web page is opened, which a test only logs; counter.program does the same in C
   program = {
     sig = "string()",
