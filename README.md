@@ -19,7 +19,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c15_board`: a board of blocks and wires, built with ui's board in Lua and in C: choosing, moving, wiring and zooming.
 - `s1_terminal`: textgrid.
 - `s2_media`: the loaders image and audio, with draw and mixer.
-- `s3_network`: net, over TCP and UDP.
+- `s3_network`: net, over TCP and UDP, and a connection watched so its answer is taken as it arrives.
 - `s4_model`: gltf, with draw's lines.
 - `s5_files`: the files panel, fs's files and folders, and its recursive watch from Lua and from C.
 - `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.
