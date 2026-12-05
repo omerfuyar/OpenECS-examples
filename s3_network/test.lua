@@ -57,6 +57,8 @@ return {
     test.match(state().localPort >= 49152 and state().localPort <= 65535, true, "the free port")
     waitUntil(test, function() return state().localAnswer == "local" end)
     test.match(state().localAnswer, "local", "the local server's answer")
+    -- the watched client took the answer when it arrived, as the timer no longer reads it
+    test.match(state().localTold >= 1, true, "the watch told that the answer arrived")
     test.match(type(state().badHost) == "string" and state().badHost ~= "", true, "why a host that does not resolve cannot listen")
   end,
 }
