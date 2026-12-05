@@ -41,7 +41,7 @@ return {
     local folder = notes().folder
     -- files that a run that stopped early left go first
     for _, name in ipairs({ "milk.txt", "bread.txt", "banana.txt", "dropped.txt", "dropped 2.txt", "fruit/dropped.txt", "fruit/dropped 2.txt",
-      "fruit/apples.txt", "box/inside.txt", "box", "zebra crossing on a very long road.txt" }) do
+      "fruit/dropped note.txt", "fruit/apples.txt", "box/inside.txt", "box", "zebra crossing on a very long road.txt" }) do
       test.call("fs.remove", folder .. name)
     end
     if trash then
@@ -302,7 +302,12 @@ return {
     assert(waitFor(function()
       return exists(folder .. "fruit/dropped 2.txt")
     end), "dropped on a folder in the tree, into the folder")
-    for _, name in ipairs({ "dropped.txt", "dropped 2.txt", "fruit/dropped.txt", "fruit/dropped 2.txt" }) do
+    -- data of another type goes to the tool's handler of that type, with the folder under the pointer: here text makes a note
+    test.dropText(x, y, "Dropped words.")
+    assert(waitFor(function()
+      return exists(folder .. "fruit/dropped note.txt")
+    end), "dropped text goes to the tool's handler, with the folder")
+    for _, name in ipairs({ "dropped.txt", "dropped 2.txt", "fruit/dropped.txt", "fruit/dropped 2.txt", "fruit/dropped note.txt" }) do
       test.call("fs.remove", folder .. name)
     end
     test.call("fs.remove", outside)

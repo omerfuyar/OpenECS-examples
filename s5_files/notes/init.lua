@@ -45,6 +45,12 @@ files.setHandlers({
       return fs.write(folder .. path .. ".txt", "A new note.\n")
     end },
   },
+  -- text dropped from another application on a folder becomes a note in it; a panel's own drag type is taken the same way
+  drops = {
+    text = function(text, dir)
+      return fs.write(folder .. dir .. "dropped note.txt", tostring(text))
+    end,
+  },
 })
 
 -- each panel's state is an object of Notes, whose functions are methods
