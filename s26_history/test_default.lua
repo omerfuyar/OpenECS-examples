@@ -36,9 +36,9 @@ return {
     test.key("Ctrl+Y")
     test.match(counts(), { 1, 1 }, "Ctrl+Y redoes it")
 
-    -- each row shows its record's tags after its label
+    -- each row shows its record's tags after its label, the newest record first
     local list = test.panel(4).state
-    test.match({ list.first, list.rows }, { 1, { "Before every change", "Add 1    count" } }, "a row shows its record's tags")
+    test.match({ list.first, list.rows }, { 1, { "Add 1    count", "Before every change" } }, "a row shows its record's tags")
 
     -- a panel's own history wins over the default one
     add(1)

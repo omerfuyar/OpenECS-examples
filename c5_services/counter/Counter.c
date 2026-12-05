@@ -92,6 +92,12 @@ static const char *CounterProgram(void)
     return folder != nullptr && ECSApp_OpenURL("https://example.org/") == SHUResult_Ok ? folder : "";
 }
 
+// whether OpenECS runs fresh, with an empty folder that goes at quit (OpenECS DESIGN 13.6); a test never is
+static bool CounterFresh(void)
+{
+    return ECSApp_IsFresh();
+}
+
 // a callback of type "keep fn<...>" stays valid after the call, so the plugin can call it later; a plain "fn<...>" is valid only during the call
 static bool CounterWatch(CounterWatchFunction watcher, const char **retError)
 {
@@ -135,6 +141,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "get", (ECSFunction)CounterGet, "int(string name)", "Gives a named counter's value"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "folder", (ECSFunction)CounterFolder, "string()", "Gives the tool's data folder"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "program", (ECSFunction)CounterProgram, "string()", "Gives the program's folder, and opens a web page"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "fresh", (ECSFunction)CounterFresh, "bool()", "Tells whether OpenECS runs fresh"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "watch", (ECSFunction)CounterWatch, "bool(keep fn<void(string name, int value)> watcher, out string error)", "Calls a function with each change of a counter, until the program exits"));
     return SHUResult_Ok;
 }

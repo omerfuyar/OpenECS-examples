@@ -520,18 +520,31 @@ return function(test, number, title)
     test.match(icon ~= nil and math.abs(icon.width - icon.height) <= 1 and icon.height > 8, true, "the icon " .. name)
   end
 
-  -- each icon of a tool's bar draws in its colour inside its square: a point of a grid over the square shows it, and the corner, where no
+  -- each icon of a tool's bar draws in its colour inside its square: a point of a fine grid over the square shows it, as its strokes are a pixel thin, and the corner, where no
   -- icon draws, shows the panel
   for _, name in ipairs(barIcons) do
     local found = false
 
-    for down = 1, 5 do
-      for across = 1, 5 do
-        found = found or test.pixel(at("icon:" .. name, across / 6, down / 6)) == "#E5C07B"
+    for down = 1, 15 do
+      for across = 1, 15 do
+        found = found or test.pixel(at("icon:" .. name, across / 16, down / 16)) == "#E5C07B"
       end
     end
 
     test.match({ found, test.pixel(at("icon:" .. name, 0.02, 0.02)) }, { true, "#303030" }, "the icon " .. name .. " in its colour")
+  end
+
+  -- an icon is sharp: across its middle, every pixel is its colour or the panel's, with no greyed edge, at any scale
+  for _, name in ipairs({ "move", "window", "eye" }) do
+    local shades = {}
+
+    for across = 0, 39 do
+      shades[test.pixel(at("icon:" .. name, (across + 0.5) / 40, 0.5))] = true
+    end
+
+    shades["#303030"] = nil
+    local first = next(shades)
+    test.match({ first ~= nil, first and next(shades, first) }, { true, nil }, "the icon " .. name .. " is sharp: one colour on the panel")
   end
 
   -- each picture of a file or a folder draws in its colour, at the size that its width and height give; a label is written inside a page,
