@@ -704,10 +704,11 @@ static void DescribeOptions(Controls *controls)
             UI_DROPDOWN(&controls->snack, SNACKS, .id = "snack", .folders = "/");
         }
 
-        // a property is a label and its controls, at the row's right edge; the labels of a column's properties share the widest one's width.
-        // A number field takes a number from min to max: Return gives what is typed, and Up and Down change it by step; it stands at its
-        // field's right with at most 3 digits after the point, and .unit shows dimmed beside it
-        UI_PROPERTY("Count", .id = "countRow", .tooltip = "How many, from 0 to 10")
+        // a property is a label and its controls, at the row's right edge; the label takes two fifths of the row, so every property's controls start at one place.
+        // A number field takes a number from min to max: Return gives what is typed, and Up and Down change it by step; it shows at most
+        // 3 digits after the point, and .unit shows dimmed beside it; .note is a dimmed line under the row, such as
+        // a description that must be read, not only hovered
+        UI_PROPERTY("Count", .id = "countRow", .tooltip = "How many, from 0 to 10", .note = "Up and Down change it by one")
         {
             bool dragging = false;
 
@@ -720,7 +721,7 @@ static void DescribeOptions(Controls *controls)
             UI_NUMBER(&controls->ratio, .id = "ratio", .digits = 2, .width = 90);
 
             // a child with .slot = "end" stands after the others, such as a button that resets the value
-            if (UI_BUTTON("Reset", .id = "resetCount", .slot = "end"))
+            if (UI_BUTTON("resetCount", .spans = UI_LABEL({.icon = "reset"}), .slot = "end", .tooltip = "Reset"))
             {
                 controls->count = 3;
             }

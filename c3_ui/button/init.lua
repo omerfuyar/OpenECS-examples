@@ -550,16 +550,17 @@ function Controls:view(surface)
           ui.dropdown(self.snack, SNACKS, { id = "snack", folders = "/", onChange = set("snack") }) }),
       -- a number field takes a number from min to max: Return gives what is typed to onSubmit, and Up and Down change it by step;
       -- onChange gets the number at each edit, with whether a drag sideways gave it second
-      -- a property is a label and its controls, at the row's right edge; the labels of a column's properties share the widest one's width.
-      -- A number stands at its field's right with at most 3 digits after the point, and unit shows dimmed beside it
-      ui.property("Count", { id = "countRow", tooltip = "How many, from 0 to 10" }, {
+      -- a property is a label and its controls, at the row's right edge; the label takes two fifths of the row, so every property's controls start at one place.
+      -- A number shows at most 3 digits after the point, and unit shows dimmed beside it; a note is a dimmed
+      -- line under the row, such as a description that must be read, not only hovered
+      ui.property("Count", { id = "countRow", tooltip = "How many, from 0 to 10", note = "Up and Down change it by one" }, {
         ui.number(self.count, { id = "count", min = 0, max = 10, step = 1, unit = "px", onChange = function(_, dragging)
           self.countDragging = dragging
         end, onSubmit = set("count") }),
         -- digits shows at most 2 digits after the point while the number is not typed in
         ui.number(self.ratio, { id = "ratio", digits = 2, width = 90, onSubmit = set("ratio") }),
         -- a child with slot = "end" stands after the others, such as a button that resets the value
-        ui.button("Reset", { id = "resetCount", slot = "end", onClick = function() self.count = 3 end }),
+        ui.button({ { icon = "reset" } }, { id = "resetCount", slot = "end", tooltip = "Reset", onClick = function() self.count = 3 end }),
       }),
       -- a curve through points: a press on the empty part adds a point and drags it, a double click takes one away; onChange gets the
       -- points of a drag, and onSubmit those that the edit ends on
