@@ -1,6 +1,7 @@
 -- A server and a client on this computer, with the net standard plugin. The client sends each typed line, and the server sends it back in capitals.
 -- A line that starts with /udp goes in a UDP datagram instead of the TCP connection, and comes back the same way.
--- Nothing in net waits: a timer moves the connections on, taking what arrived and answering it, so the program never stops for the network.
+-- Nothing in net waits: a timer moves the connections on, taking what arrived and answering it, so the program never stops for the network;
+-- a watched connection calls a function as soon as something arrives on it, with no timer.
 
 local ecs = require("ecs")
 local net = require("net")
@@ -25,6 +26,14 @@ local localClient = net.connect("127.0.0.1", localPort)
 local localAccepted
 local localSent = false
 local localAnswer = "" -- what came back from the local server, saved for the test
+local localTold = 0 -- how many times the watch told that something arrived, saved for the test
+
+-- watch calls a function on the main thread as soon as something arrives, so the answer is taken at once, not at the timer's next call;
+-- it waits until the connection connects, and closing the connection ends it
+localClient:watch(function()
+  localTold = localTold + 1
+  localAnswer = localAnswer .. localClient:receive(1024)
+end)
 
 -- a host that does not resolve gives nil and why
 local _, badHost = net.listen("no-such-host.invalid", 0)
@@ -76,8 +85,6 @@ local timer = ecs.timer.start(0.05, true, function()
   if not localSent and localClient:status() == 1 then
     localSent = localClient:send("?")
   end
-
-  localAnswer = localAnswer .. localClient:receive(1024)
 
   secureAccepted = secureAccepted or (secureServer and secureServer:accept())
 
@@ -190,7 +197,7 @@ ecs.plugin.register({
   stateVersion = 1,
   saveState = function()
     return { log = log, tls = tls, tlsError = tlsError, secure = secureAnswer, connected = client:status() == 1,
-      localPort = localPort, localAnswer = localAnswer, badHost = badHost }
+      localPort = localPort, localAnswer = localAnswer, localTold = localTold, badHost = badHost }
   end,
   restoreState = function() end,
   destroy = function()
