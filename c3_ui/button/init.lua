@@ -109,7 +109,7 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
+  "tint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans" }
 
 -- the rows of the Table tab, in the order the panel sorts them
 function Controls:sorted()
@@ -355,7 +355,10 @@ function Controls:view(surface)
     -- an image of draw, made in memory, fits its width and height keeping its shape, as an image file does: two pixels by one fill the width
     ui.row({ gap = 8, align = "center" }, {
       ui.text(("Clicked %d times"):format(self.clicks), { style = STYLES.title }),
-      ui.image(self:swatch(), { id = "swatch", width = 24, height = 24, tooltip = "The tint" }),
+      -- a clickable row is a control: near the panel's top edge, ui tells the core where it is, so the core's grip does not cover it
+      ui.row({ id = "swatchReset", tooltip = "The tint; a click gives back the first", onClick = function()
+        self.tint = "#3366CC"
+      end }, { ui.image(self:swatch(), { id = "swatch", width = 24, height = 24 }) }),
     }),
     -- a tooltip shows when the pointer rests on its element
     ui.button("Click me", {

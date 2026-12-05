@@ -304,6 +304,11 @@ return function(test, number, title)
   test.match(state().tint, "#FF8800", "a typed colour")
   test.click(panel.x + 5, panel.y + 5)
   swatch("a new swatch for the typed colour")
+  -- the swatch is a control in the core's grip zone at the panel's top edge: a press on it clicks it, as the core's grip shows only beside it
+  test.wait(0.6)
+  test.click(at("swatchReset", 0.5, 0.1))
+  test.match(state().tint:upper(), "#3366CC", "a press on the swatch at the top edge clicks it, not the grip")
+  swatch("the swatch of the first tint again")
 
   -- a click on the section's heading hides what is below it
   test.click(at("colors:heading"))
@@ -399,8 +404,9 @@ return function(test, number, title)
   test.match(state().rects.note.height > state().rects.name.height, true, "the wrapped text")
 
   -- Escape stops typing; the secret field is the last control that Tab stops at, as the disabled field after it takes no stop, so Tab
-  -- goes round to the first, the button, which Space presses
+  -- goes round to the first, the swatch, and then to the button, which Space presses
   test.key("Escape")
+  test.key("Tab")
   test.key("Tab")
   test.key("Space")
   test.match(state().clicks, 4, "the keys")

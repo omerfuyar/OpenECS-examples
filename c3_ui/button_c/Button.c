@@ -58,7 +58,7 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
 static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "ratio", "fade", "item:2", "name", "password", "code", "note", "beside", "tree:src",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
-                                  "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
+                                  "tint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
                                 "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. "
@@ -740,10 +740,20 @@ static void ControlsView(void *data, ECSSurface *surface)
         {
             UI_TEXT(clicked, .style = &UI_PLUGIN.styles.title);
 
-            if (Swatch(state) != nullptr)
+            // a clickable row is a control: near the panel's top edge, ui tells the core where it is, so the core's grip does not cover it
+            UI_ROW(.id = "swatchReset", .onClick = true, .tooltip = "The tint; a click gives back the first")
             {
-                UI_PICTURE(state->swatch, .id = "swatch", .width = 24, .height = 24, .tooltip = "The tint");
+                if (Swatch(state) != nullptr)
+                {
+                    UI_PICTURE(state->swatch, .id = "swatch", .width = 24, .height = 24);
+                }
             }
+        }
+
+        if (UI_CLICKED("swatchReset"))
+        {
+            snprintf(state->tint, sizeof(state->tint), "%s", "#3366CC");
+            ECSPanel_Redraw(state->panel);
         }
 
         // UI_BUTTON gives whether the button was clicked since the last draw; a tooltip shows when the pointer rests on its element
