@@ -10,6 +10,10 @@ return {
   pluginsDir = ".",
   -- the preset binds a key for the whole tool; the user's settings, which the key list writes, win over it
   keys = { ["Ctrl+J"] = "counter.count" },
+  -- a menu of the title bar holds the counter's function, which shows its description and its keys
+  settings = {
+    ["ecs.titleMenus"] = { { label = "File", "ecs.app.quit" }, { label = "Counter", "counter.count" }, { label = "Panel", panels = true } },
+  },
   workspaces = {
     {
       name = "Main",

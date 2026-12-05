@@ -10,7 +10,7 @@ return {
       end
     end
 
-    test.match(menus, { "File", "Window" }, "the title bar's menus, which the preset leaves to the core")
+    test.match(menus, { "File", "Panel", "Window" }, "the title bar's menus, which the preset leaves to the core")
     test.match(test.setting("ecs.reloadPlugins"), true, "the preset's setting")
 
     -- the layout, the lock and the dots are the user's, so they stay

@@ -21,7 +21,7 @@ return {
     end
     -- the search shows one row, so its key and buttons are at the same place each time
     local function search(text)
-      test.click(list.x + 400, list.y + 62)
+      test.click(list.x + 400, list.y + 20)
       test.key("Ctrl+A")
       test.key("Backspace")
       test.text(text)
@@ -29,7 +29,7 @@ return {
     -- the row's key and buttons are at its right side, so their places are measured from the panel's right edge, whatever its width
     local right = list.x + list.width
     local key, reset, alone = list.x + list.width * 0.75, right - 57, right - 76
-    local row = list.y + 198
+    local row = list.y + 168
 
     test.match(press("Ctrl+J"), 1, "the preset's key counts")
 
@@ -51,28 +51,23 @@ return {
     test.click(alone, row)
     test.match(press("Ctrl+J"), 0, "Remove takes the key away")
 
-    -- a function and a key add a binding: the dropdown searches what is typed, and Return chooses
-    test.click(list.x + 200, list.y + 126)
-    for letter in ("count"):gmatch(".") do
-      test.key(letter:upper())
-    end
+    -- a function and a key add a binding: the dropdown opens the core's menu, whose search finds what is typed in every folder, and
+    -- Return chooses
+    test.click(list.x + 200, list.y + 84)
+    test.text("count")
     test.key("Return")
-    test.click(right - 96, list.y + 126)
+    test.click(right - 96, list.y + 84)
     test.key("Ctrl+K")
     test.match(press("Ctrl+K"), 1, "the added key counts")
 
-    -- the functions are in folders by their names' dots, a folder at a time: Return opens the one hovered, counter, the first, below
-    -- the way back, Left goes up to the folders, Right opens it again, and Return chooses count, the first in it
-    test.click(list.x + 200, list.y + 126)
-    local top = test.popup(1).height
-    test.key("Return")
-    local inside = test.popup(1).height
-    test.key("Left")
-    local back = test.popup(1).height
+    -- the functions are in the menu's submenus by their names' dots: counter, the first folder, opens with Right, and Return chooses
+    -- count, the first in it
+    test.click(list.x + 200, list.y + 84)
+    test.match(test.menu()[1], { label = "counter", chosen = true }, "the first folder")
     test.key("Right")
-    test.match({ inside < top, back, test.popup(1).height }, { true, top, inside }, "the folders, and back into counter")
+    test.match(test.menu()[1], { label = "count", chosen = true }, "inside counter")
     test.key("Return")
-    test.click(right - 96, list.y + 126)
+    test.click(right - 96, list.y + 84)
     test.key("Ctrl+M")
     test.match(press("Ctrl+M"), 1, "the key added from the folder counts")
 
@@ -109,13 +104,13 @@ return {
     test.wait(2)
     test.match(pcall(test.popup, 1), false, "the notice closes")
 
-    -- the title bar's menu Tools, after the core's menus, holds the counter's entry, labelled with its function's description
-    local tools
+    -- the preset's menu Counter holds the counter's entry, labelled with its function's description, with its keys after the prefix
+    local menu
     for _, part in ipairs(test.titleBar()) do
-      tools = part.kind == "menu" and part.label == "Tools" and part.rect or tools
+      menu = part.kind == "menu" and part.label == "Counter" and part.rect or menu
     end
-    test.click(tools.x + tools.width / 2, tools.y + tools.height / 2)
-    test.match(test.menu(), { { label = "Count one more", keys = "Alt+W, C", chosen = true }, { label = "Open Keys" } }, "the menu Tools")
+    test.click(menu.x + menu.width / 2, menu.y + menu.height / 2)
+    test.match(test.menu(), { { label = "Count one more", keys = "Alt+W, C", chosen = true } }, "the menu Counter")
     before = count()
     test.choose("Count one more")
     test.match(count() - before, 1, "the counter's entry counts")

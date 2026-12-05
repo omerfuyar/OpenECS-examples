@@ -22,9 +22,8 @@ ecs.service.register({
   },
 })
 
--- a plugin gives its own functions a key after the core prefix, Alt+W, then C, and an entry in the tool's menu Tools
+-- a plugin gives its own functions a key after the core prefix, Alt+W, then C; the preset puts it in a menu of the title bar
 ecs.key.bind("prefix", "C", "counter.count")
-ecs.app.addMenuEntry("counter.count")
 
 -- each panel's state is an object of Counter, whose functions are methods
 local Counter = {}
