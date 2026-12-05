@@ -49,5 +49,13 @@ return {
     test.key("Escape")
     test.key("Escape")
     test.match(test.menu(), nil, "Escape clears the search, then closes the menu")
+
+    -- the menu Window's last entry adds the tool to the system's launcher, or removes it when it is there, and its label says which;
+    -- a test's tool is in no launcher (OpenECS DESIGN 13.9)
+    test.call("ecs.app.menu")
+    test.key("Right")
+    local window = test.menu()
+    test.match(window[#window].label, "Add to launcher", "the launcher's one entry, which says what it would do")
+    test.key("Escape")
   end,
 }
