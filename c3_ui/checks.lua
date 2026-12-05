@@ -131,6 +131,12 @@ return function(test, number, title)
   test.key("N")
   test.key("Return")
   test.match(state().fruit, "Banana", "the dropdown's search")
+  -- a search that matches nothing says so, on a row below what is typed, and Escape closes the popup
+  test.click(at("fruit"))
+  test.key("Z")
+  test.match(test.popup(1).height > state().rects.fruit.height * 1.5, true, "a search that matches nothing says so")
+  test.key("Escape")
+  test.key("Escape")
 
   -- the Find button opens a popup of ui's elements below it: its field has the keys at once, so typing filters the fruits, and Return
   -- chooses the first; a click on a row chooses its fruit, and both close the popup. A panel in C takes a click or Return at its next draw,
