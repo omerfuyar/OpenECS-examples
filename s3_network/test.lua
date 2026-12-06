@@ -59,6 +59,12 @@ return {
     test.match(state().localAnswer, "local", "the local server's answer")
     -- the watched client took the answer when it arrived, as the timer no longer reads it
     test.match(state().localTold >= 1, true, "the watch told that the answer arrived")
+
+    -- each small message arrives on its own, as net sends each write at once: of the 40 after the 20th, about 10 arrivals came when each
+    -- waited for the last to be acknowledged, and 40 with each sent at once
+    waitUntil(test, function() return state().quietGot == 60 end)
+    test.match(state().quietGot, 60, "every small message arrived: " .. state().quietSent .. " sent")
+    test.match(state().quietTold >= 25, true, "they arrived one by one: " .. state().quietTold .. " arrivals of 40")
     test.match(type(state().badHost) == "string" and state().badHost ~= "", true, "why a host that does not resolve cannot listen")
   end,
 }
