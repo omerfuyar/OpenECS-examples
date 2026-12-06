@@ -1,6 +1,7 @@
 -- A tool of notes, built on the files panel: the files plugin shows a folder and does what a files panel does, and the
--- tool tells it which folder, what a click and a double click do, and which files its New makes. Here a click shows a
--- note's first line, and a double click opens the note, both in a panel of the tool's own. fs reads and writes the notes, as it does
+-- tool tells it which folder and what a click does, and registers its notes as a kind of file with fs, which says how a note
+-- opens and how New makes one. Here a click shows a note's first line, and a double click opens the note, both in a panel of
+-- the tool's own. fs reads and writes the notes, as it does
 -- every file and folder, the same from Lua and C: fs.read reads a whole file, fs.readPart a part of one, and fs.write writes one whole.
 -- The panel follows the folder with fs's watch, so a note that another program adds shows in it too. Show in Files chooses the
 -- opened note in the files panel, as a tool shows there the file of what the user works on, unless the panel is locked.
@@ -20,6 +21,27 @@ ecs.event.declare("shown", "A click chose a note, or a double click opened one: 
 -- the folder that the files panel shows; a path ends with a slash
 files.setFolder(folder)
 
+-- fs keeps the kinds of file that plugins register (OpenECS-std DESIGN 10): loaders, such as image, say which files they read, and a
+-- tool says which it opens and makes. A kind's name is its plugin's, or that, a dot and more, and it goes when the plugin stops. The files
+-- panel shows each file by its kind, and a viewer as its view says: image, sound or text.
+local function open(path)
+  opened = path
+  ecs.event.emit("notes.shown", path)
+end
+
+-- open and make are kept callbacks (OpenECS DESIGN 10.4): fs calls open at a double click on a note in the files panel, and make at its
+-- New, with the path that the panel's name field gives; fs's functions give true, or false and why, which the panel shows
+fs.registerKind({ name = "notes", label = "Note", extensions = { "txt" }, icon = "fileText", view = "text" }, open, function(path)
+  return fs.write(folder .. path .. ".txt", "A new note.\n")
+end)
+-- a kind with a folder holds the files under it alone, and beats a kind without one, as the longest folder wins: the dried notes are in the
+-- accent, and New does not offer them, as they have no make
+fs.registerKind({ name = "notes.dried", label = "Dried note", extensions = { "txt" }, folder = "fruit/dried/", icon = "fileText", color = "accent" }, open)
+-- a kind of folders holds the folders directly inside its folder; kindOf tells a folder by the slash at its path's end
+fs.registerKind({ name = "notes.basket", label = "Basket", folders = true, folder = "fruit/", icon = "folderPackage" })
+-- a plugin gives another plugin's kind a field that it lacks, here kinds_c's lists, which its C plugin registers; the kind may come later
+fs.extendKind(ecs.plugin.name, "kinds_c", { view = "text" })
+
 -- handlers are the tool's part: files calls them with a file's path in the folder, and does the rest itself
 files.setHandlers({
   -- a click, or Up and Down, chooses a file
@@ -27,24 +49,6 @@ files.setHandlers({
     chosen = path
     ecs.event.emit("notes.shown", path)
   end,
-  -- a double click opens it
-  open = function(path)
-    opened = path
-    ecs.event.emit("notes.shown", path)
-  end,
-  -- a tile's picture: the panel knows a folder and a .txt, and the tool gives its own, here a page with NOTE on it for the plumber's note
-  icon = function(path, isFolder)
-    if not isFolder and path == "plumber.txt" then
-      return { icon = "file", label = "NOTE", color = "accent" }
-    end
-  end,
-  -- the menu's New offers Folder and File, and these kinds between them; make gets the path that the panel's name field gives
-  kinds = {
-    -- fs's functions give true, or false and why, which the panel shows
-    { label = "Note", make = function(path)
-      return fs.write(folder .. path .. ".txt", "A new note.\n")
-    end },
-  },
   -- text dropped from another application on a folder becomes a note in it; a panel's own drag type is taken the same way
   drops = {
     text = function(text, dir)

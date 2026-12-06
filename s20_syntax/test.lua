@@ -2,6 +2,9 @@
 return {
   preset = "preset.lua",
   run = function(test)
+    -- syntax registers a kind of fs's for each language, which a viewer shows as text (OpenECS-std DESIGN 10)
+    test.match({ test.call("fs.kindOf", "sample.h"), test.call("fs.kindOf", "sample.lua"), test.call("fs.kindOf", "sample.json") },
+      { { name = "syntax.c", view = "text" }, { name = "syntax.lua", view = "text" }, { name = "syntax.json", view = "text" } }, "syntax's kinds")
     local function state()
       return test.session().workspaces[1].windows[1].panels[1].state
     end

@@ -3,6 +3,8 @@
 return {
   preset = "preset.lua",
   run = function(test)
+    -- markdown registers its files as a kind of fs's, which a viewer shows as text (OpenECS-std DESIGN 10)
+    test.match(test.call("fs.kindOf", "help.md"), { name = "markdown", view = "text" }, "markdown's kind")
     local state = test.session().workspaces[1].windows[1].panels[1].state
 
     test.match(state, {

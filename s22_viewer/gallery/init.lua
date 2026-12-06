@@ -48,5 +48,13 @@ ecs.service.register({
   },
 })
 
+-- the tool's own buttons in the title bar, after the core's menus: a label may be a symbol, and the slideshow's button shows on while
+-- it runs
+ecs.menu.add("ecs.titleBar", { "gallery.previous", label = "\u{25C0}", order = 10 })
+ecs.menu.add("ecs.titleBar", { "gallery.next", label = "\u{25B6}", order = 20 })
+ecs.menu.add("ecs.titleBar", { "gallery.slideshow", label = "Slideshow", order = 30, checked = function()
+  return ecs.setting.get("gallery.slideshow") == true
+end })
+
 -- the first file shows once the layout's panels exist, when the tool has started
 ecs.timer.start(0, false, next)

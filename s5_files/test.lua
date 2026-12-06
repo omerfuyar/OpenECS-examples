@@ -1,6 +1,6 @@
 -- the files panel shows the tool's folder as a tree of its folders beside a grid of the chosen folder's files: a click on a folder of the
--- tree chooses it, a double click or Return shows it in the grid, and its arrow, Right and Left open or close it; a click on a tile chooses a file and a double click opens it, through
--- the tool's handlers; it follows the folder's changes, and its right click's menu makes the tool's own kind of file, renames, and deletes into the
+-- tree chooses it, a double click or Return shows it in the grid, and its arrow, Right and Left open or close it; a click on a tile chooses a file through
+-- the tool's handler, and a double click opens it with its kind's open; it follows the folder's changes, and its right click's menu makes the tool's own kind of file, renames, and deletes into the
 -- system's trash, a folder with all in it
 return {
   preset = "preset.lua",
@@ -76,8 +76,8 @@ return {
 
     -- the tree shows the folders only: the folder, then fruit; below them is nothing to choose, as apples.txt and plumber.txt are in the grid
     test.match(state(), { dir = "", treeShown = true, treeWidth = 160 }, "the top folder shows, with the tree")
-    -- each tile shows a picture of its kind: a folder, a page of text for a .txt, and the tool's own for the plumber's note
-    test.match(state().icons, { fruit = "folder", ["apples.txt"] = "fileText", ["plumber.txt"] = "file" }, "the tiles' pictures")
+    -- each tile shows a picture of its kind of fs's: a folder, and a page of text for the tool's notes
+    test.match(state().icons, { fruit = "folder", ["apples.txt"] = "fileText", ["plumber.txt"] = "fileText" }, "the tiles' pictures")
     test.click(row(3))
     test.match(state(), { dir = "" }, "the tree has no third row: its files are not in it")
     -- every tree's rule (OpenECS-std DESIGN 5): a click on fruit chooses it, for its menu and keys, and neither opens it nor moves the grid;

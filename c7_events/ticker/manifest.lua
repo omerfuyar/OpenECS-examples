@@ -2,7 +2,7 @@
 return {
   name = "ticker",
   version = "0.1.0",
-  api = 5,
+  api = 6,
   description = "Emits an event ten times a second",
   type = "lua",
 }

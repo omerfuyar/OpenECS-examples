@@ -2,6 +2,8 @@
 return {
   preset = "preset.lua",
   run = function(test)
+    -- video registers the files it plays as a kind of fs's (OpenECS-std DESIGN 10)
+    test.match(test.call("fs.kindOf", "intro.MPG"), { name = "video", label = "Video" }, "video's kind")
     local function state()
       return test.session().workspaces[1].windows[1].panels[1].state
     end

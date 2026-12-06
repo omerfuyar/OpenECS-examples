@@ -2,7 +2,7 @@
 return {
   name = "swatches_c",
   version = "0.1.0",
-  api = 5,
+  api = 6,
   description = "The sample of the swatches plugin, written in C",
   type = "native",
 }

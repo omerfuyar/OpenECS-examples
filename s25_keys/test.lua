@@ -34,12 +34,13 @@ return {
     test.match(press("Ctrl+J"), 1, "the preset's key counts")
 
     -- a click on the key, then a key press, binds the new key and takes the old one away
-    search("count")
+    search("ctrl+j")
     test.click(key, row)
     test.key("Ctrl+L")
     test.match({ press("Ctrl+L"), press("Ctrl+J") }, { 1, 0 }, "the new key counts, and the old one does nothing")
 
     -- Reset takes the user's binding away; the old key stays removed, which its own row shows, and its Reset brings it back
+    search("ctrl+l")
     test.click(reset, row)
     test.match(press("Ctrl+L"), 0, "Reset takes the new key away")
     search("ctrl+j")
@@ -47,7 +48,7 @@ return {
     test.match(press("Ctrl+J"), 1, "Reset brings the preset's key back")
 
     -- Remove takes the preset's key away with false in the user's settings
-    search("count")
+    search("ctrl+j")
     test.click(alone, row)
     test.match(press("Ctrl+J"), 0, "Remove takes the key away")
 
@@ -114,5 +115,12 @@ return {
     before = count()
     test.choose("Count one more")
     test.match(count() - before, 1, "the counter's entry counts")
+
+    -- Ctrl+F, which the counter and ui both bind for the whole tool, runs neither; the key list shows both, the counter's section first, and
+    -- Use this one binds the key to the row's function in the user's settings
+    test.match(press("Ctrl+F"), 0, "a key that two plugins bind runs neither")
+    search("ctrl+f")
+    test.click(alone, row)
+    test.match(press("Ctrl+F"), 1, "the key that the user chose counts")
   end,
 }

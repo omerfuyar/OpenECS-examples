@@ -761,10 +761,11 @@ ecs.service.register({
   },
 })
 
--- default keys that work while a canvas has the focus; the canvas's menu shows the same functions with their keys
-for key, service in pairs({ Delete = "clear", ["Ctrl+E"] = "export", ["Ctrl+C"] = "copy", ["Ctrl+V"] = "paste", ["Ctrl+B"] = "openBeside", ["Ctrl+G"] = "gather" }) do
-  ecs.key.bind(name("canvas"), key, name(service))
-  ecs.panel.addMenuEntry(name("canvas"), name(service))
+-- default keys that work while a canvas has the focus; the canvas's menu, the menu named by the panel type, shows the same functions with
+-- their keys, after the core's entries, in this order
+for order, binding in ipairs({ { "Delete", "clear" }, { "Ctrl+E", "export" }, { "Ctrl+C", "copy" }, { "Ctrl+V", "paste" }, { "Ctrl+B", "openBeside" }, { "Ctrl+G", "gather" } }) do
+  ecs.key.bind(name("canvas"), binding[1], name(binding[2]))
+  ecs.menu.add(name("canvas"), { name(binding[2]), order = order })
 end
 
 -- the plugin's own name as the scope binds a key for all of its panel types: Ctrl+H highlights while the canvas or the clock has the focus
