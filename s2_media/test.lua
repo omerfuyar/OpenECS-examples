@@ -2,6 +2,10 @@
 return {
   preset = "preset.lua",
   run = function(test)
+    -- image and audio register the files they read as kinds of fs's, which tools such as the files panel ask, by their endings in any case
+    -- (OpenECS-std DESIGN 10)
+    test.match({ test.call("fs.kindOf", "media/note.SVG"), test.call("fs.kindOf", "media/tune.wav") },
+      { { name = "image", label = "Image", view = "image" }, { name = "audio", label = "Sound", view = "sound" } }, "the kinds of the loaders")
     local function state()
       return test.session().workspaces[1].windows[1].panels[1].state
     end

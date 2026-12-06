@@ -99,8 +99,8 @@ return {
     test.match(test.session().disabled, {}, "no plugin is disabled")
     test.match(panelOf(test, "badges.badge"), { title = "Badge", fault = nil }, "the badge after")
 
-    -- each standard plugin registers the same things again when it is enabled again; the plugin list needs ui, draw, gpu and image, so they stay
-    for _, name in ipairs({ "audio", "cglm", "compress", "fs", "gamepad", "gltf", "hash", "launcher", "mixer", "net", "notify", "panels", "parse", "process", "settings", "sqlite", "textgrid", "web", "regex", "markdown", "syntax", "video" }) do
+    -- each standard plugin registers the same things again when it is enabled again; the plugin list needs ui, draw, gpu, image and fs, which image reads its kinds of file with, so they stay
+    for _, name in ipairs({ "audio", "cglm", "compress", "gamepad", "gltf", "hash", "launcher", "mixer", "net", "notify", "panels", "parse", "process", "settings", "sqlite", "textgrid", "web", "regex", "markdown", "syntax", "video" }) do
       choose(test, name)
       press(test)
 

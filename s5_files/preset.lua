@@ -6,7 +6,7 @@ return {
   version = "0.1.0",
   app = { id = "openecs.example.files", name = "Files" },
   hint = "Click a note to see its first line, and double-click it to open it; right-click beside the notes to make one, or on a note to rename or delete it",
-  depends = { notes = "0.1", files = "0.1" },
+  depends = { notes = "0.1", files = "0.1", kinds_c = "0.1" },
   pluginsDir = ".",
   workspaces = {
     {

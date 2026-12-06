@@ -37,6 +37,6 @@ return {
 
     -- a saved session names its preset again, by the path it was found at
     test.match(session.preset:sub(-#"preset.lua"), "preset.lua", "the preset that the session names")
-    test.match(session.settings["ecs.titleMenus"], nil, "the settings that the session saves")
+    test.match(session.menus, nil, "the menus that the session saves, the preset's")
   end,
 }
