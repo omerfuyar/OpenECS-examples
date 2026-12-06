@@ -17,13 +17,14 @@ return {
     end
 
     test.match({
-      problem("ui.icon", "spin"):find("'spin' is not an icon: axes, button.ring,", 1, true) ~= nil,
+      problem("ui.icon", "spin"):find("'spin' is not an icon: axes, button.dot, button.ring,", 1, true) ~= nil,
       problem("ui.text", { { icon = "spin" } }):find("'spin' is not an icon", 1, true) ~= nil,
       problem("ui.dropdown", 1, { { { icon = "move" } } }):find("A dropdown's choices are texts.", 1, true) ~= nil,
       problem("ui.registerIcon", "test.bad", "####\n#x.#\n#..#\n####"):find("The icon 'test.bad' cannot be read: row 2 has a character other", 1, true) ~= nil
-        and problem("ui.registerIcon", "test.bad", "###\n#.#\n###"):find("not a square of 4 to 64", 1, true) ~= nil,
+        and problem("ui.registerIcon", "test.bad", "###\n#.#\n###"):find("not a square of 4 to 64", 1, true) ~= nil
+        and problem("ui.registerIcon", "test.bad", "<svg><circle r='2'/></svg>"):find("an SVG icon needs a viewBox", 1, true) ~= nil,
     }, { true, true, true, true }, "the misuses of icons, of their registration and of a dropdown's choices")
-    test.match(#test.misuses(), 5, "the misuses, each once")
+    test.match(#test.misuses(), 6, "the misuses, each once")
 
     -- the note beside a label breaks at nearly the column's width, so it takes about as many lines as the note alone, not twice as many
     local rects = test.session().workspaces[1].windows[1].panels[1].state.rects
