@@ -91,12 +91,19 @@ return {
 
     -- the Show dropdown shows the entries from a level up, at once, which the panel's state keeps: Error hides the info's entry,
     -- and Info shows it again; the setting console.show stays as the preset set it
-    local function show(choice)
+    local function show(level)
       local dropdown = test.panel(logId).state.rects.show
       test.click(log.x + dropdown.x + dropdown.width / 2, log.y + dropdown.y + dropdown.height / 2)
       local levels = test.popup(1)
       assert(levels, "the Show dropdown opens its levels")
-      test.click(levels.x + 20, levels.y + levels.height * (choice * 2 - 1) / 8)
+      -- Show offers only the levels that have entries, so a machine that logs no debug line has three rows (OpenECS-std DESIGN 31): the
+      -- level is clicked at its place among those offered
+      local offered, choice = test.panel(logId).state.offered, nil
+      for i, name in ipairs(offered) do
+        choice = name == level and i or choice
+      end
+      assert(choice, "Show offers " .. level)
+      test.click(levels.x + 20, levels.y + levels.height * (choice * 2 - 1) / (#offered * 2))
       test.wait()
     end
     -- the counts are taken from the console, as a machine may log a line meanwhile, such as one that its clipboard is missing. A machine whose
@@ -106,12 +113,12 @@ return {
     test.key("Escape")
     test.wait()
     local all = test.panel(logId).state.shown
-    show(1)
+    show("error")
     test.match(test.panel(logId).state.show, "error", "Error is chosen")
     test.match(test.setting("console.show"), "Info", "a console's Show does not change the setting")
     assert(test.panel(logId).state.shown < all, "Error hides the info's entry, at once")
     test.match(test.panel(logId).state.sources.program, 2, "a source's checkbox counts the entries of the level shown: the error, twice")
-    show(3)
+    show("info")
     test.match(test.panel(logId).state, { show = "info", shown = all }, "and Info shows every entry again")
     test.match(test.panel(logId).state.sources.program, 3, "and the source counts the info too")
 

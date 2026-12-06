@@ -1,4 +1,4 @@
--- the title bar's menu Panel lists every panel type, in a submenu for each plugin, by mouse and by keys
+-- the title bar's menu Panel lists every panel type, in a submenu for each plugin of several, by mouse and by keys
 
 -- the types of the panels of the main window
 local function types(test)
@@ -27,14 +27,14 @@ return {
   run = function(test)
     test.match(types(test), { "shapes.square" }, "the square alone")
 
-    -- the core's settings file gives the menus File, Panel and Window. A click on Panel opens it: a submenu for each plugin that has panel
-    -- types, by the plugin's name
+    -- the core's settings file gives the menus File, Panel and Window. A click on Panel opens it: a submenu for each plugin that has several
+    -- panel types, by the plugin's name, and the one type of a plugin of one, by its title
     local panel
     for _, part in ipairs(test.titleBar()) do
       panel = part.label == "Panel" and part.rect or panel
     end
     test.click(panel.x + panel.width / 2, panel.y + panel.height / 2)
-    test.match(labels(test), { settings = true, shapes = true, panels = true, launcher = true }, "the plugins in the menu Panel")
+    test.match(labels(test), { Settings = true, shapes = true, panels = true, Launcher = true }, "the plugins in the menu Panel")
 
     -- typing searches the submenus: Settings opens the settings window, as no panel of its type is open
     test.text("Settings")

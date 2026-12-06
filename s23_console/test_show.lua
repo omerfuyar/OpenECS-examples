@@ -11,5 +11,18 @@ return {
       end
     end
     test.match(levels, { "warn", "error" }, "a new console shows Warning, and a restored one its own level")
+
+    -- Show offers only the levels that have entries, and the one shown: no error was logged, so only the console that shows Error offers it
+    local offered = {}
+    for _, panel in ipairs(test.panels()) do
+      if panel.type == "console.log" then
+        local has = false
+        for _, level in ipairs(test.panel(panel.id).state.offered or {}) do
+          has = has or level == "error"
+        end
+        offered[#offered + 1] = has
+      end
+    end
+    test.match(offered, { false, true }, "Error is offered only where it is shown")
   end,
 }

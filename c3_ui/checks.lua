@@ -131,6 +131,12 @@ return function(test, number, title)
   test.key("N")
   test.key("Return")
   test.match(state().fruit, "Banana", "the dropdown's search")
+  -- a search that matches nothing says so, on a row below what is typed, and Escape closes the popup
+  test.click(at("fruit"))
+  test.key("Z")
+  test.match(test.popup(1).height > state().rects.fruit.height * 1.5, true, "a search that matches nothing says so")
+  test.key("Escape")
+  test.key("Escape")
 
   -- the Find button opens a popup of ui's elements below it: its field has the keys at once, so typing filters the fruits, and Return
   -- chooses the first; a click on a row chooses its fruit, and both close the popup. A panel in C takes a click or Return at its next draw,
@@ -249,7 +255,7 @@ return function(test, number, title)
   test.release(x + 30, y)
   test.match(state().count, 8, "Escape puts the number back")
 
-  -- the ratio, 2/3, shows 0.67 at the right of its field, with digits = 2 and align "end": the left of the field has no text
+  -- the ratio, 2/3, shows 0.67 at the left of its field, as every field's text, with digits = 2: the right of the field has no text
   local function inked(id, from, to)
     local any = false
     for i = 0, 15 do
@@ -259,13 +265,14 @@ return function(test, number, title)
     end
     return any
   end
-  test.match({ inked("ratio", 0.08, 0.45), inked("ratio", 0.55, 0.92) }, { false, true }, "the ratio's two digits at its right")
+  test.match({ inked("ratio", 0.08, 0.45), inked("ratio", 0.55, 0.92) }, { true, false }, "the ratio's two digits at its left")
 
   -- a property's controls stand at its row's right edge, a child with slot = "end" last; the number's unit is at its field's right
   local rects = state().rects
   local row, reset, count = rects.countRow, rects.resetCount, rects.count
   test.match(math.abs(reset.x + reset.width - (row.x + row.width)) < 1, true, "a property's last child at the row's right edge")
   test.match(count.x > row.x + row.width / 3, true, "a property's controls at the row's right, after its label")
+  test.match(row.y + row.height > count.y + count.height + 8, true, "a property's note under its row")
   test.click(at("resetCount"))
   test.match(state().count, 3, "a property's button in the end slot")
 
