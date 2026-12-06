@@ -62,6 +62,18 @@ return {
     x, y = row(4)
     test.click(x, y, nil, "Shift")
     test.match(state().nodes, { "lib", "readme" }, "Shift chooses the nodes from the first chosen one")
+    -- a press on one of the chosen nodes keeps them chosen, so a drag carries them all; a click on one of them, without a drag, chooses it
+    -- alone (OpenECS-std DESIGN 5)
+    x, y = row(4)
+    test.press(x, y)
+    test.match(state().nodes, { "lib", "readme" }, "a press on a chosen node keeps the chosen ones")
+    test.move(x, y - height / 2)
+    x, y = row(1)
+    test.move(x, y)
+    test.release(x, y)
+    test.match(state().nodes, { "lib", "readme" }, "a drag of one of them keeps them chosen")
+    test.click(row(3))
+    test.match(state().nodes, { "lib" }, "a click on one of them chooses it alone")
     test.click(row(2))
     test.match(state().nodes, { "main" }, "a press alone chooses one again")
 

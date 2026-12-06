@@ -304,6 +304,9 @@ return function(test, number, title)
   test.click(at("fade", 0.02, 0.9))
   test.match(#state().fade, 2, "the curve keeps its ends")
 
+  -- an empty swatch shows the button alone inside: its two halves, white and black under a colour, are alike
+  test.match(test.pixel(at("noTint", 0.3)) == test.pixel(at("noTint", 0.7)), true, "an empty swatch")
+
   -- the colour element opens a picker in a popup; a press in its square gives the colour there, more saturated and brighter to the top right,
   -- and Return closes it
   test.click(at("tint"))
