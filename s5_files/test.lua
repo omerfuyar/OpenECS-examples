@@ -375,6 +375,14 @@ return {
     test.click(opened.x + 50, opened.y + 20)
     test.wait()
     test.match(state(), { selected = "fruit/kiwi.txt", dir = "fruit/", open = { [""] = true } }, "Show in Files shows kiwi.txt in fruit")
+    -- Show in Files again, of the file that the panel shows already, leaves the panel as it is: the top folder closed in the tree stays closed
+    test.click(panel.x + 34 - 16, panel.y + 49)
+    test.wait()
+    assert(not state().open[""], "the arrow closes the top folder")
+    test.click(opened.x + 50, opened.y + 20)
+    test.wait()
+    test.match(state(), { selected = "fruit/kiwi.txt", dir = "fruit/" }, "kiwi.txt stays chosen")
+    assert(not state().open[""], "a file shown already leaves the panel as it is")
     top()
 
     -- a folder made after the panel opened is watched too: a file that another program writes into it shows when the folder shows
