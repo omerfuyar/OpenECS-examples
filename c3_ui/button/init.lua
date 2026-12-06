@@ -109,7 +109,7 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
 local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
-  "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "tool",
+  "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
   "tint", "noTint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans",
   "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix" }
@@ -321,6 +321,7 @@ function Controls:view(surface)
   fileIcons[#fileIcons + 1] = ui.icon("file", { id = "icon:label", label = "ZIP", color = ICON_COLOR, width = 32, height = 32 })
   -- an icon that the plugin registered, drawn as ui's own are
   fileIcons[#fileIcons + 1] = ui.icon("button.ring", { id = "icon:ring", color = ICON_COLOR, width = 32, height = 32 })
+  fileIcons[#fileIcons + 1] = ui.icon("button.dot", { id = "icon:dot", color = ICON_COLOR, width = 32, height = 32 })
 
   -- a selector's choices are labels, as a button's: an icon alone makes a choice as narrow as the icon with padding beside it; tooltips
   -- and keys, one for each choice, name each in the tooltip over it, and a choice without a text of its own shows tooltip
@@ -709,6 +710,9 @@ ui.registerIcon("button.ring", [[
   .#....#.
   ..####..
 ]])
+
+-- and one in SVG, a square viewBox in currentColor, which ui draws smooth at any size in the element's colour
+ui.registerIcon("button.dot", [[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="currentColor"/></svg>]])
 
 ecs.panel.registerType(ui.panelType({
   name = "panel",

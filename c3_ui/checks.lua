@@ -567,17 +567,16 @@ return function(test, number, title)
     test.match({ found, test.pixel(at("icon:" .. name, 0.02, 0.02)) }, { true, "#303030" }, "the icon " .. name .. " in its colour")
   end
 
-  -- an icon is sharp: across its middle, every pixel is its colour or the panel's, with no greyed edge, at any scale
-  for _, name in ipairs({ "move", "window", "eye" }) do
-    local shades = {}
-
+  -- an SVG icon fills its square at any scale, so it grows with the text: across its middle, Move's line spans from near its left edge to
+  -- near its right, where a grid drawn only at whole multiples of its cells would leave a margin at 1.25
+  do
+    local first, last
     for across = 0, 39 do
-      shades[test.pixel(at("icon:" .. name, (across + 0.5) / 40, 0.5))] = true
+      if test.pixel(at("icon:move", (across + 0.5) / 40, 0.5)) ~= "#303030" then
+        first, last = first or across, across
+      end
     end
-
-    shades["#303030"] = nil
-    local first = next(shades)
-    test.match({ first ~= nil, first and next(shades, first) }, { true, nil }, "the icon " .. name .. " is sharp: one colour on the panel")
+    test.match(first ~= nil and last - first >= 32, true, "the icon move fills its square: " .. tostring(first) .. " to " .. tostring(last))
   end
 
   -- each picture of a file or a folder draws in its colour, at the size that its width and height give; a label is written inside a page,
@@ -607,6 +606,9 @@ return function(test, number, title)
   -- the plugin's own icon, a ring, draws in its colour at its edge, scaled from its grid of 8 to 32, and not in its middle
   test.match({ test.pixel(at("icon:ring", 0.5, 1 / 16)), test.pixel(at("icon:ring", 0.5, 0.5)) == test.pixel(at("icon:ring", 0.02, 0.02)) },
     { "#E5C07B", true }, "a registered icon")
+  -- the plugin's SVG icon, a dot, draws in its colour in its middle and not at its corner
+  test.match({ test.pixel(at("icon:dot", 0.5, 0.5)), test.pixel(at("icon:dot", 0.05, 0.05)) == test.pixel(at("icon:dot", 0.02, 0.02)) },
+    { "#E5C07B", true }, "a registered SVG icon")
 
   -- a selector of icons: each choice is as wide as its icon with padding of 8 on both sides, and a click chooses it
   local tool, side = state().rects.tool, state().rects["icon:move"].height
