@@ -1,6 +1,7 @@
 -- the checks of the board, which the Lua plugin and the C plugin pass alike: blocks at their places, choosing with a click, Ctrl and a
 -- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, Tab between the chosen blocks' fields, which submits as a press elsewhere does, the
--- show's picture, made in memory, whose pixels change with what it gets, and a zoomed text that stays inside its width.
+-- show's picture, made in memory, whose pixels change with what it gets, as wide as its block, a zoomed text that stays inside its width, a
+-- dropdown whose choices open at the board's zoom and close when the board zooms, and an eye in a block's title that hides the picture.
 -- number is the panel's workspace's number
 return function(test, number)
   local function state()
@@ -21,11 +22,10 @@ return function(test, number)
     return panel.x + board.x + x, panel.y + board.y + y
   end
 
-  -- the show's picture: the middle of its box is the grey of what the show gets, and its box's left edge, beside the square that fits the
-  -- box's height, is the block's own colour
+  -- the show's picture: its middle is the grey of what the show gets, and it fills the block's width, less its padding, as a square
   local function picture(grey, name)
-    local middle, edge = test.pixel(at("show:picture", 0.5, 0.5)), test.pixel(at("show:picture", 0.05, 0.5))
-    test.match({ middle, edge ~= middle }, { grey, true }, name)
+    local box, block = state().rects["show:picture"], state().rects.show
+    test.match({ test.pixel(at("show:picture", 0.5, 0.5)), box.width > block.width * 0.7, math.abs(box.height - box.width) < 1 }, { grey, true, true }, name)
   end
 
   -- each block is at its place on the board, where the view at its start shows the board's 0, 0 at its top left
@@ -102,6 +102,18 @@ return function(test, number)
   test.match(math.abs(state().rects.add.width - width * 1.2) < 1, true, "the wheel zooms in")
   local afterX, afterY = at("add", 0.5, 0.5)
   test.match(math.abs(afterX - x) < 1 and math.abs(afterY - y) < 1, true, "the point under the pointer stays")
+
+  -- a dropdown on the zoomed board opens its choices as wide as it shows, and they close when the board moves under them
+  test.click(at("add:how"))
+  test.wait()
+  local choices, how = test.popup(1), state().rects["add:how"]
+  test.match({ math.abs(choices.width - how.width) < 2, math.abs(choices.x - (panel.x + how.x)) < 2 }, { true, true }, "a dropdown's choices at the board's zoom")
+  local farX, farY = onBoard(900, 600)
+  test.wheel(farX, farY, 1)
+  test.wait()
+  test.match(pcall(test.popup, 1), false, "a dropdown's choices close when the board zooms")
+  test.wheel(farX, farY, -1)
+  test.wait()
 
   -- a field in a zoomed block takes the pointer and the keys where it shows
   test.click(at("two:value", 0.5, 0.5))
@@ -208,4 +220,12 @@ return function(test, number)
     test.wheel(x, y, 1)
   end
   test.match(over, {}, "a zoomed text stays inside its width")
+
+  -- the eye at the show's title's end hides its picture, and shows it again
+  test.click(at("show:eye"))
+  test.wait()
+  test.match(state().rects["show:picture"], nil, "the eye hides the picture")
+  test.click(at("show:eye"))
+  test.wait()
+  test.match(state().rects["show:picture"] ~= nil, true, "the eye shows the picture again")
 end

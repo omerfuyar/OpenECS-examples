@@ -14,6 +14,9 @@ local KINDS = {
   show = { title = "Show", color = "#7A5233", ins = { "value" } },
 }
 
+-- what an add does with its inputs, which its dropdown chooses; only adding is built
+local HOWS = { "adds", "adds again" }
+
 -- the type of a pin's drag: the pin's id
 local PIN = "board.pin"
 
@@ -142,11 +145,23 @@ function Board:blockOf(block)
       block.value = value
       self.panel:redraw()
     end })
+  elseif block.kind == "add" then
+    -- a dropdown on the board opens its choices at the board's zoom, and they close when the board moves
+    rows[#rows + 1] = ui.dropdown(block.how or 1, HOWS, { id = block.id .. ":how", width = 80, onChange = function(index)
+      block.how = index
+      self.panel:redraw()
+    end })
   elseif block.kind == "show" then
     local value = self:input(block.id .. ".value")
     -- in a row, so the text is as wide as it is, which the checks read
     rows[#rows + 1] = ui.row({}, { ui.text(value and tostring(value) or "nothing", { id = block.id .. ":shown" }) })
-    rows[#rows + 1] = self:pictureOf(block, value)
+    -- the eye at the title's end hides the picture and shows it again
+    rows[#rows + 1] = ui.button({ ui.icon(block.hidden and "eyeClosed" or "eye") }, { id = block.id .. ":eye", slot = "title",
+      tooltip = block.hidden and "Show the picture" or "Hide the picture", onClick = function()
+        block.hidden = not block.hidden
+        self.panel:redraw()
+      end })
+    rows[#rows + 1] = not block.hidden and self:pictureOf(block, value) or nil
   end
 
   for _, name in ipairs(kind.outs or {}) do
@@ -158,7 +173,7 @@ end
 
 -- a show's picture of what it gets. draw.newImage makes an image of pixels in memory, and ui.image shows it as it shows an image file; when
 -- the value changes, draw.setImagePixels gives the image new pixels, which ui draws at its next show, as it notices the image's new version.
--- A square in a wider box fits its height, keeping its shape, in the middle
+-- With fill, it is as wide as the block, as its widest row, and as tall as its square shape gives
 function Board:pictureOf(block, value)
   local grey = math.max(0, math.min(255, math.floor((value or 0) * 25.5 + 0.5)))
 
@@ -178,7 +193,7 @@ function Board:pictureOf(block, value)
     draw.setImagePixels(block.picture, picturePixels)
   end
 
-  return ui.image(block.picture, { id = block.id .. ":picture", width = 64, height = 32 })
+  return ui.image(block.picture, { id = block.id .. ":picture", fill = true })
 end
 
 -- a new block of a kind at a place of the board
@@ -290,7 +305,7 @@ function Board:saveState()
   local rects = {}
 
   for _, block in ipairs(self.blocks) do
-    local ids = { block.id, block.id .. ":value", block.id .. ":shown", block.id .. ":picture" }
+    local ids = { block.id, block.id .. ":value", block.id .. ":shown", block.id .. ":picture", block.id .. ":how", block.id .. ":eye" }
 
     for _, name in ipairs(KINDS[block.kind].ins or {}) do
       ids[#ids + 1] = block.id .. "." .. name
