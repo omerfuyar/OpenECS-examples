@@ -68,6 +68,21 @@ static SHUResult KindsRegister(ECSValue *kind, ECSValue *fields)
     return SHUResult_Ok;
 }
 
+// a kind of files by their names, without extensions: a recipe is a file named RECIPE, in any case, under a folder kitchen/, wherever that is
+static SHUResult KindsRegisterRecipe(ECSValue *kind)
+{
+    ECSValue *names = nullptr;
+    ECSValue *name = nullptr;
+    SHU_ReturnResult(KindsSet(kind, "name", "kinds_c.recipe"));
+    SHU_ReturnResult(KindsSet(kind, "label", "Recipe"));
+    SHU_ReturnResult(KindsSet(kind, "folder", "kitchen/"));
+    SHU_ReturnResult(ECSValue_SetTableField(kind, "names", &names));
+    SHU_ReturnResult(ECSValue_AddListItem(names, &name));
+    SHU_ReturnResult(ECSValue_SetString(name, "RECIPE"));
+    KINDS.fs.registerKind(kind, nullptr, nullptr);
+    return SHUResult_Ok;
+}
+
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     KINDS.plugin = plugin;
@@ -77,11 +92,15 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
 
     ECSValue *kind = nullptr;
     ECSValue *fields = nullptr;
+    ECSValue *recipe = nullptr;
     SHUResult result = ECSValue_Create(&kind);
     result = result ? result : ECSValue_Create(&fields);
+    result = result ? result : ECSValue_Create(&recipe);
     result = result ? result : KindsRegister(kind, fields);
+    result = result ? result : KindsRegisterRecipe(recipe);
     ECSValue_Destroy(&kind);
     ECSValue_Destroy(&fields);
+    ECSValue_Destroy(&recipe);
     SHU_ReturnResult(result);
 
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "opened", (ECSFunction)KindsOpened, "string()", "Gives the last file that the plugin's open opened, by its path as fs gave it"));
