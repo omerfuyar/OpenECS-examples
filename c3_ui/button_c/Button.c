@@ -58,7 +58,7 @@ typedef struct FruitRow
 static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple", 1.2, 40, "1.2", "40"}, {"Banana", 0.8, 25, "0.8", "25"}};
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "item:2", "name", "password", "code", "note", "beside", "tree:src",
+static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "noTint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans",
                                   "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix"};
@@ -93,9 +93,12 @@ typedef struct Controls
     UiPoint fade[16]; // a curve's points, and their count
     i32 fadeCount;
     bool fadeDragging; // whether a drag gave the curve's last change
-    i32 tab;           // the chosen tab's number in TABS, from 1
-    i32 tool;          // the chosen tool's number in TOOLS, from 1
-    i32 selected;      // the list's chosen item, from 1
+    UiStop ramp[8];    // a gradient's stops, their count, and the chosen one's number, from 1, 0 for none
+    i32 rampCount;
+    i32 rampChosen;
+    i32 tab;      // the chosen tab's number in TABS, from 1
+    i32 tool;     // the chosen tool's number in TOOLS, from 1
+    i32 selected; // the list's chosen item, from 1
     char name[64];
     char submitted[64]; // the name when Return was last pressed in its field
     char password[64];  // what the field that shows dots holds
@@ -142,7 +145,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
     *retState = state;
 
     // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
@@ -741,6 +744,14 @@ static void DescribeOptions(Controls *controls)
             }
         }
 
+        // a colour ramp, as many stops as the array holds: a press on the bar adds a stop and drags it, a press on a marker chooses it, and a
+        // marker dragged off below, or Delete, takes it away; UI_GRADIENT writes the stops and the chosen one's number
+        UI_ROW(.style = &LABELED)
+        {
+            UI_TEXT("Ramp");
+            UI_GRADIENT(controls->ramp, &controls->rampCount, (i32)COUNT(controls->ramp), &controls->rampChosen, .id = "ramp", .grow = 1);
+        }
+
         // a section's heading shows and hides what is below it, at a click, which UI_SECTION writes into the bool, as UI_TOGGLE does
         // a colour element is a swatch, which a click opens in a picker; UI_COLOR writes the colour a press in the picker ends on
         UI_SECTION(&controls->colors, "Colour", .id = "colors")
@@ -1026,6 +1037,21 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
         SHU_ReturnResult(SetNumber(point, "y", state->fade[i].y));
     }
 
+    // the gradient's stops, as the Lua plugin saves them: a list of { position = , color = }
+    ECSValue *ramp = nullptr;
+    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "ramp", &ramp));
+    ECSValue_SetTable(ramp);
+
+    for (i32 i = 0; i < state->rampCount; i++)
+    {
+        ECSValue *stop = nullptr;
+        SHU_ReturnResult(ECSValue_AddListItem(ramp, &stop));
+        ECSValue_SetTable(stop);
+        SHU_ReturnResult(SetNumber(stop, "position", state->ramp[i].position));
+        SHU_ReturnResult(SetString(stop, "color", state->ramp[i].color));
+    }
+
+    SHU_ReturnResult(SetNumber(retSavedState, "rampChosen", state->rampChosen));
     SHU_ReturnResult(SetString(retSavedState, "tab", TABS[state->tab - 1]));
     SHU_ReturnResult(SetString(retSavedState, "tool", TOOLS[state->tool - 1]));
     SHU_ReturnResult(SetString(retSavedState, "tip", ECSValue_GetString(UI_PLUGIN.functions.tooltip(state->panel), nullptr)));

@@ -304,6 +304,24 @@ return function(test, number, title)
   test.click(at("fade", 0.02, 0.9))
   test.match(#state().fade, 2, "the curve keeps its ends")
 
+  -- the gradient: its bar is dark at the left and light at the right; a press on the bar adds a stop there, in the colour the bar shows, and
+  -- chooses it; a drag moves it; a drag down off the bar takes it away, while two stay, and Delete takes away none of the last two
+  test.match({ test.pixel(at("ramp", 0.03, 0.2)) < "#404040", test.pixel(at("ramp", 0.97, 0.2)) > "#C0C0C0" }, { true, true }, "the gradient's bar")
+  local rampX, rampY = at("ramp", 0.5, 0.2)
+  test.click(rampX, rampY)
+  local grey = tonumber(state().ramp[2].color:sub(2, 3), 16)
+  test.match({ #state().ramp, state().rampChosen, grey > 0x60 and grey < 0xA0 }, { 3, 2, true }, "a press on the bar adds a stop in the grey it shows, and chooses it")
+  local _, marker = at("ramp", 0.5, 0.85)
+  local leftX = at("ramp", 0.25, 0.85)
+  test.drag(rampX, marker, leftX, marker)
+  test.match(math.abs(state().ramp[2].position - 0.25) < 0.05, true, "a drag moves the stop")
+  test.drag(leftX, marker, leftX, marker + 80)
+  test.match({ #state().ramp, state().rampChosen }, { 2, 0 }, "a drag down off the bar takes the stop away")
+  -- the first stop's marker, half a marker in from the bar's left, as the bar is inset so the end markers fit
+  test.click(at("ramp", 5 / state().rects.ramp.width, 0.85))
+  test.key("Delete")
+  test.match({ #state().ramp, state().rampChosen }, { 2, 1 }, "the gradient keeps two stops")
+
   -- an empty swatch shows the button alone inside: its two halves, white and black under a colour, are alike
   test.match(test.pixel(at("noTint", 0.3)) == test.pixel(at("noTint", 0.7)), true, "an empty swatch")
 
