@@ -1,6 +1,6 @@
 -- fs's kinds of file, from Lua and from C: the loaders' kinds, notes' from Lua with its open and make, kinds_c's from C, each extended by the
--- other; a kind with a folder beats one without, and a kind of folders holds folders; two plugins that give one field, and two kinds of one
--- ending in one folder, are misuses; the files panel's pictures and New come from the kinds, and a kind goes when its plugin stops, here
+-- other; a kind with a folder beats one without, wherever the folder is in a path, a kind of names beats both, and a kind of folders holds
+-- folders; two plugins that give one field, and two kinds of one ending or one name in one folder, are misuses; the files panel's pictures and New come from the kinds, and a kind goes when its plugin stops, here
 -- as kinds_c's misuse disables it
 return {
   preset = "preset.lua",
@@ -31,6 +31,16 @@ return {
     -- a kind of folders holds the folders directly inside its folder, whose paths end with a slash
     test.match(kind("fruit/dried/"), { name = "notes.basket", folders = true, icon = "folderPackage" }, "a basket")
     test.match({ kind("fruit/dried/deep/"), kind("fruit/"), kind("fruit/dried") }, {}, "no kind for a folder deeper, the folder itself, or a file")
+    -- a kind's folder matches wherever it is in a path, at its start or after a slash
+    test.match(kind("garden/fruit/dried/figs.txt"), { name = "notes.dried" }, "a dried note deeper")
+    test.match(kind("garden/fruit/pears/"), { name = "notes.basket" }, "a basket deeper")
+    test.match(kind("garden/nofruit/dried/figs.txt"), { name = "notes" }, "a folder matches after a slash only")
+    -- a kind of names holds a file of its name in any folder, before the kinds of its ending, whatever their folders
+    test.match(kind("shopping.txt"), { name = "notes.shopping", names = { "shopping.txt" }, extensions = {} }, "a shopping note")
+    test.match(kind("fruit/dried/Shopping.TXT"), { name = "notes.shopping" }, "a shopping note among the dried, in any case")
+    -- kinds_c's kind of names from C, without extensions, under kitchen/ wherever it is
+    test.match({ kind("kitchen/recipe"), kind("home/kitchen/pies/RECIPE") }, { { name = "kinds_c.recipe", folder = "kitchen/" }, { name = "kinds_c.recipe" } }, "recipes")
+    test.match({ kind("RECIPE"), kind("kitchen/recipe.txt") }, { nil, { name = "notes" } }, "no recipe outside a kitchen, or of another name")
     -- kinds_c's kind from C, with the view that notes gives it from Lua; kinds_c may load before notes, as the extension waits for its kind
     test.match(kind("shopping.list"), { name = "kinds_c", label = "List", view = "text", extensions = { "list" }, opens = true, makes = true }, "kinds_c's kind")
     test.match(kind("readme"), nil, "a file without an ending")
@@ -40,7 +50,7 @@ return {
     for _, each in ipairs(test.call("fs.listKinds")) do
       names[each.name] = true
     end
-    test.match({ names.image, names.kinds_c, names.notes, names["notes.dried"], names["notes.basket"] }, { true, true, true, true, true }, "listKinds")
+    test.match({ names.image, names.kinds_c, names.notes, names["notes.dried"], names["notes.basket"], names["notes.shopping"], names["kinds_c.recipe"] }, { true, true, true, true, true, true, true }, "listKinds")
 
     -- openFile calls the opener of the file's kind, a C function here; makeFile its maker, which gives why it fails
     test.match({ test.call("fs.openFile", "art/photo.png") }, { true }, "openFile opens an image")
@@ -61,8 +71,11 @@ return {
       problem("fs.extendKind", "kinds_c", "notes", { icon = "file" }):find("has its icon from notes already, so kinds_c cannot give it", 1, true) ~= nil,
       problem("fs.extendKind", "kinds_c", "image", { extensions = { "webp" } }):find("has no field 'extensions'", 1, true) ~= nil,
       problem("fs.registerKind", { name = "notes.loud", label = "Loud", extensions = { "TXT" } }):find("in lower case", 1, true) ~= nil,
-    }, { true, true, true, true }, "the misuses")
-    test.match(#test.misuses(), 4, "the misuses, each once")
+      problem("fs.registerKind", { name = "notes.list", label = "List", names = { "Shopping.txt" } }):find("both hold what is named Shopping.txt", 1, true) ~= nil,
+      problem("fs.registerKind", { name = "notes.deep", label = "Deep", names = { "a/shopping.txt" } }):find("without a folder", 1, true) ~= nil,
+      problem("fs.registerKind", { name = "notes.none", label = "None" }):find("or its files' names", 1, true) ~= nil,
+    }, { true, true, true, true, true, true, true }, "the misuses")
+    test.match(#test.misuses(), 7, "the misuses, each once")
 
     -- the files panel's tiles take their pictures from the kinds: a list's is kinds_c's icon, and an image's a small picture of it
     test.call("fs.write", folder .. "shopping.list", "Milk.\n")
@@ -97,7 +110,7 @@ return {
     test.wait()
     local misuses = test.misuses()
     assert(#misuses == 1 and misuses[1]:find("has its open from notes already, so kinds_c cannot give it", 1, true), misuses[1])
-    test.match({ kind("shopping.list"), kind("apples.txt").color, kind("art/photo.png").opens }, { nil, nil, false }, "kinds_c's kind and gifts are gone")
+    test.match({ kind("shopping.list"), kind("apples.txt").color, kind("art/photo.png").opens, kind("kitchen/RECIPE") }, { nil, nil, false, nil }, "kinds_c's kinds and gifts are gone")
     test.wait()
     test.match(state().icons, { ["shopping.list"] = "file" }, "a list is a page with its ending on it")
 
