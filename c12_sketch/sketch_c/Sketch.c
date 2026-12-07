@@ -1601,7 +1601,8 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         SHU_ReturnResult(ECSService_RegisterFunction(plugin, services[i].name, services[i].function, services[i].signature, services[i].description));
     }
 
-    // default keys that work while a canvas has the focus; the canvas's menu shows the same functions with their keys
+    // default keys that work while a canvas has the focus; the canvas's menu, a menu of ECSMenu_Add named by the panel type, shows the same
+    // functions with their keys, after the core's entries
     const char *const bindings[][2] = {
         {"Delete", SKETCH_NAME("clear")},
         {"Ctrl+E", SKETCH_NAME("export")},
@@ -1613,9 +1614,13 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
 
     for (usz i = 0; i < sizeof(bindings) / sizeof(*bindings); i++)
     {
+        const ECSMenuItemDesc item = {.menu = SKETCH_NAME("canvas"), .function = bindings[i][1], .order = (i32)i};
         SHU_ReturnResult(ECSKey_Bind(plugin, SKETCH_NAME("canvas"), bindings[i][0], bindings[i][1]));
-        SHU_ReturnResult(ECSPanelType_AddMenuEntry(plugin, SKETCH_NAME("canvas"), bindings[i][1]));
+        SHU_ReturnResult(ECSMenu_Add(plugin, &item));
     }
+
+    // nullptr as the scope binds a key for the whole tool, which works whichever panel has the focus, the Lua plugin's too
+    SHU_ReturnResult(ECSKey_Bind(plugin, nullptr, "Ctrl+Shift+H", SKETCH_NAME("highlight")));
 
     // the plugin's own name as the scope binds a key for all of its panel types: Ctrl+H highlights while the canvas or the clock has the focus
     SHU_ReturnResult(ECSKey_Bind(plugin, "sketch_c", "Ctrl+H", SKETCH_NAME("highlight")));

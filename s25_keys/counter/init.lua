@@ -22,8 +22,15 @@ ecs.service.register({
   },
 })
 
--- a plugin gives its own functions a key after the core prefix, Alt+W, then C; the preset puts it in a menu of the title bar
+-- a plugin gives its own functions a key after the core prefix, Alt+W, then C
 ecs.key.bind("prefix", "C", "counter.count")
+
+-- and a key for the whole tool, which ui binds too, to search in a panel: two plugins that bind one key for the whole tool are an error,
+-- and neither runs, until the user chooses one in the key list, which shows both, or the preset binds the key
+ecs.key.bind(nil, "Ctrl+F", "counter.count")
+
+-- its item in the menu Counter, which the preset names among the title bar's menus
+ecs.menu.add("Counter", { "counter.count" })
 
 -- each panel's state is an object of Counter, whose functions are methods
 local Counter = {}

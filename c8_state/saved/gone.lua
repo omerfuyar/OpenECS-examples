@@ -1,13 +1,14 @@
 -- The same session, but its preset is gone, so it opens as it was saved: with the menus, keys and settings that it kept.
 ---@type ecs.Session
 return {
-  format = 4,
+  format = 5,
   name = "state",
   version = "0.0.1",
   app = { id = "openecs.example.state", name = "State" },
   depends = { marks = "0.1" },
   pluginsDir = "..",
-  settings = { ["ecs.titleMenus"] = { { label = "Old", "ecs.app.quit" } }, ["ecs.reloadPlugins"] = false },
+  menus = { "Window" },
+  settings = { ["ecs.reloadPlugins"] = false },
   keys = { ["Ctrl+P"] = "ecs.layout.popOut" },
   -- a name, or a path relative to this file; OpenECS writes an absolute path
   preset = "../missing.lua",

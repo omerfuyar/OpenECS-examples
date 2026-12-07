@@ -2,6 +2,8 @@
 return {
   preset = "preset.lua",
   run = function(test)
+    -- parse registers the data files it reads as a kind of fs's, which a viewer shows as text (OpenECS-std DESIGN 10)
+    test.match(test.call("fs.kindOf", "settings.toml"), { name = "parse", label = "Data", view = "text" }, "parse's kind")
     local panels = test.session().workspaces[1].windows[1].panels
 
     test.match(panels, {
