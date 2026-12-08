@@ -9,6 +9,15 @@ return {
     test.match(test.session().workspaces[1].windows[1].panels[1].state.surface, "gpu", "the panel draws on the GPU")
     checks(test, 1, "Controls")
 
+    -- a tooltip stays while the pointer rests on its element, however long, so a long text can be read; once here, as the C plugin's
+    -- tooltips are ui's too
+    local button, corner = test.session().workspaces[1].windows[1].panels[1].state.rects.button, test.rect(1)
+    test.move(corner.x + button.x + button.width / 2, corner.y + button.y + button.height / 2)
+    test.wait(6)
+    test.match(test.tooltip() ~= nil, true, "the tooltip stays while the pointer rests")
+    test.move(corner.x + 5, corner.y + 5)
+    test.match(test.tooltip(), nil, "the tooltip goes when the pointer leaves")
+
     -- an icon that ui does not know is a misuse, in an icon element and in a span, and so is a dropdown's choice that is not a text: the
     -- call fails with what the check says
     local function problem(...)

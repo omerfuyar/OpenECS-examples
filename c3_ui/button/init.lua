@@ -566,9 +566,9 @@ function Controls:view(surface)
       }),
       -- a curve through points: a press on the empty part adds a point and drags it, a double click takes one away, the chosen point's
       -- handle sets its slope, and a right click on a point opens a menu of its blend and its slope; onChange gets the points of a drag, and
-      -- onSubmit those that the edit ends on
+      -- onSubmit those that the edit ends on; lines divide its field into 7 columns across and 2 rows up
       ui.row({ style = LABELED },
-        { ui.text("Fade"), ui.curve(self.fade, { id = "fade", height = 48, grow = 1, smooth = true, onChange = function(_, dragging)
+        { ui.text("Fade"), ui.curve(self.fade, { id = "fade", height = 48, grow = 1, smooth = true, columns = 7, rows = 2, onChange = function(_, dragging)
           self.fadeDragging = dragging
         end, onSubmit = set("fade") }) }),
       -- a colour ramp: a press on the bar adds a stop and drags it, a press on a marker chooses it, which the plugin keeps as selected, and a

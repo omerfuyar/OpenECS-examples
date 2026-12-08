@@ -735,13 +735,13 @@ static void DescribeOptions(Controls *controls)
 
         // a curve through points, as many as the array holds: a press on the empty part adds a point and drags it, a double click takes one
         // away, the chosen point's handle sets its slope, and a right click on a point opens a menu of its blend and its slope; UI_CURVE_DRAG
-        // writes the points, with their blends and slopes, and whether a drag gave them
+        // writes the points, with their blends and slopes, and whether a drag gave them; lines divide its field into 7 columns across and 2 rows up
         UI_ROW(.style = &LABELED)
         {
             UI_TEXT("Fade");
             bool dragging = false;
 
-            if (UI_CURVE_DRAG(controls->fade, &controls->fadeCount, (i32)COUNT(controls->fade), &dragging, .id = "fade", .height = 48, .grow = 1, .smooth = UI_TRUE))
+            if (UI_CURVE_DRAG(controls->fade, &controls->fadeCount, (i32)COUNT(controls->fade), &dragging, .id = "fade", .height = 48, .grow = 1, .smooth = UI_TRUE, .columns = 7, .rows = 2))
             {
                 controls->fadeDragging = dragging;
             }

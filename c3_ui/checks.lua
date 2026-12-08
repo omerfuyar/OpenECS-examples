@@ -277,6 +277,17 @@ return function(test, number, title)
   test.match(state().count, 3, "a property's button in the end slot")
 
 
+  -- the curve's lines divide its field into 7 columns across and 2 rows up, in place of 4 and 4: a line stands at 1/7 and 6/7 across and
+  -- half way up, and none at a quarter, nor at three quarters up, away from the curve from bottom left to top right
+  local fade, scale, inset = state().rects.fade, test.setting("ecs.scale") or 1, 5
+  local function inField(across, up)
+    local width, height = fade.width - 2 * inset * scale, fade.height - 2 * inset * scale
+    return test.pixel(panel.x + fade.x + inset * scale + across * width + 0.5 * scale, panel.y + fade.y + inset * scale + (1 - up) * height + 0.5 * scale)
+  end
+  local fieldColor = inField(0.25, 0.85)
+  test.match({ inField(1 / 7, 0.85) ~= fieldColor, inField(6 / 7, 0.15) ~= fieldColor, inField(0.9, 0.5) ~= fieldColor, inField(0.1, 0.75) },
+    { true, true, true, fieldColor }, "the curve's lines in 7 columns and 2 rows")
+
   -- the curve: a press on its empty part adds a point there and drags it, and the release gives the points to onSubmit
   local fadeX, fadeY = at("fade", 0.5, 0.2)
   test.drag(fadeX, fadeY, fadeX, fadeY + 1)
