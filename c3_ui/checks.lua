@@ -304,6 +304,60 @@ return function(test, number, title)
   test.click(at("fade", 0.02, 0.9))
   test.match(#state().fade, 2, "the curve keeps its ends")
 
+  -- a right click on a curve's point chooses it and opens its menu: the way to the next point, its slope, and Delete on a point between the
+  -- ends; each choice is one edit
+  local function pointMenu(x, y, label)
+    test.wait(0.6)
+    test.click(x, y, 3)
+    local labels = {}
+
+    for _, entry in ipairs(test.menu() or {}) do
+      if entry.label then
+        labels[entry.label] = entry.keys or true
+      end
+    end
+
+    if label then
+      test.choose(label)
+    else
+      test.key("Escape")
+    end
+
+    return labels
+  end
+
+  test.wait(0.6)
+  local midX, midY = at("fade", 0.5, 0.5)
+  test.click(midX, midY)
+  local labels = pointMenu(midX, midY, "Flat")
+  test.match({ labels.Smooth, labels.Straight, labels.Steps, labels["Auto slope"], labels.Delete }, { "\u{2022}", true, true, "\u{2022}", true },
+    "a curve's point's menu, with its blend and its automatic slope marked")
+  test.match(state().fade[2].slope, 0, "Flat gives the curve's point slope 0")
+  -- the chosen point's handle lies along its slope, 16 units each side, and a drag of its end gives the point the slope to the pointer;
+  -- Escape during the drag puts the slope back
+  local unit = state().rects.fade.height / 48
+  local handleX, up = midX + 16 * unit, midY - 10 * unit
+  test.wait(0.6)
+  test.press(handleX, midY)
+  test.move(handleX, up)
+  test.match(state().fadeDragging, true, "a drag of the curve's handle tells onChange it is one")
+  test.key("Escape")
+  test.release(handleX, up)
+  test.match(state().fade[2].slope, 0, "Escape puts the curve's slope back")
+  test.wait(0.6)
+  test.drag(handleX, midY, handleX, up)
+  test.match(state().fade[2].slope > 0, true, "a drag of the curve's handle gives its point a slope")
+  pointMenu(midX, midY, "Auto slope")
+  test.match({ #state().fade, state().fade[2].slope == nil }, { 3, true }, "Auto slope takes the curve's point's slope away")
+  pointMenu(midX, midY, "Steps")
+  test.match(state().fade[2].blend, "steps", "Steps holds the curve's point's y to the next point")
+  -- the last point, at the box's top right, inside its room of 5 units
+  local fadeLeft, fadeTop = at("fade", 0, 0)
+  labels = pointMenu(fadeLeft + state().rects.fade.width - 5 * unit, fadeTop + 5 * unit)
+  test.match({ labels.Steps == nil, labels.Delete == nil, labels["Auto slope"] }, { true, true, "\u{2022}" }, "the last point's menu has no way and no Delete")
+  pointMenu(midX, midY, "Delete")
+  test.match(#state().fade, 2, "Delete takes the curve's point away")
+
   -- the gradient: its bar is dark at the left and light at the right; a press on the bar adds a stop there, in the colour the bar shows, and
   -- chooses it; a drag moves it; a drag down off the bar takes it away, while two stay, and Delete takes away none of the last two
   test.match({ test.pixel(at("ramp", 0.03, 0.2)) < "#404040", test.pixel(at("ramp", 0.97, 0.2)) > "#C0C0C0" }, { true, true }, "the gradient's bar")
