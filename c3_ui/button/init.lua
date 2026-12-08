@@ -564,8 +564,9 @@ function Controls:view(surface)
         -- a child with slot = "end" stands after the others, such as a button that resets the value
         ui.button({ { icon = "reset" } }, { id = "resetCount", slot = "end", tooltip = "Reset", onClick = function() self.count = 3 end }),
       }),
-      -- a curve through points: a press on the empty part adds a point and drags it, a double click takes one away; onChange gets the
-      -- points of a drag, and onSubmit those that the edit ends on
+      -- a curve through points: a press on the empty part adds a point and drags it, a double click takes one away, the chosen point's
+      -- handle sets its slope, and a right click on a point opens a menu of its blend and its slope; onChange gets the points of a drag, and
+      -- onSubmit those that the edit ends on
       ui.row({ style = LABELED },
         { ui.text("Fade"), ui.curve(self.fade, { id = "fade", height = 48, grow = 1, smooth = true, onChange = function(_, dragging)
           self.fadeDragging = dragging

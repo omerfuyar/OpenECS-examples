@@ -42,6 +42,8 @@ static const char *const BAR_ICON_IDS[] = {"icon:move", "icon:turn", "icon:scale
 #define ITEM_COUNT 40
 static const char *const TAGS[] = {"Lua", "C", "SDL", "Clay", "libffi", "stb"};
 static const char *const TAG_IDS[] = {"tag:1", "tag:2", "tag:3", "tag:4", "tag:5", "tag:6"};
+// a curve's point's blend as Lua names it, nullptr for the curve's own
+static const char *const BLENDS[] = {nullptr, "smooth", "linear", "steps"};
 
 /// @brief The Table tab's columns and rows; the panel sorts the rows, and the table shows them in its order.
 static const UiColumn COLUMNS[] = {{.id = "name", .title = "Fruit"}, {.id = "price", .title = "Price"}, {.id = "stock", .title = "In stock"}, {0}};
@@ -732,7 +734,8 @@ static void DescribeOptions(Controls *controls)
         }
 
         // a curve through points, as many as the array holds: a press on the empty part adds a point and drags it, a double click takes one
-        // away; UI_CURVE_DRAG writes the points and whether a drag gave them
+        // away, the chosen point's handle sets its slope, and a right click on a point opens a menu of its blend and its slope; UI_CURVE_DRAG
+        // writes the points, with their blends and slopes, and whether a drag gave them
         UI_ROW(.style = &LABELED)
         {
             UI_TEXT("Fade");
@@ -1023,7 +1026,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     SHU_ReturnResult(SetNumber(retSavedState, "ratio", state->ratio));
     SHU_ReturnResult(SetBool(retSavedState, "fadeDragging", state->fadeDragging));
 
-    // the curve's points, as the Lua plugin saves them: a list of { x = , y = }
+    // the curve's points, as the Lua plugin saves them: a list of { x = , y = , blend = , slope = }
     ECSValue *fade = nullptr;
     SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "fade", &fade));
     ECSValue_SetTable(fade);
@@ -1035,6 +1038,12 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
         ECSValue_SetTable(point);
         SHU_ReturnResult(SetNumber(point, "x", state->fade[i].x));
         SHU_ReturnResult(SetNumber(point, "y", state->fade[i].y));
+        SHU_ReturnResult(SetString(point, "blend", BLENDS[state->fade[i].blend]));
+
+        if (state->fade[i].sloped)
+        {
+            SHU_ReturnResult(SetNumber(point, "slope", state->fade[i].slope));
+        }
     }
 
     // the gradient's stops, as the Lua plugin saves them: a list of { position = , color = }
