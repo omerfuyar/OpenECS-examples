@@ -503,6 +503,9 @@ function Canvas:canvasPpm()
   return ppm
 end
 
+-- the file of the last export, where import's dialog starts: an open dialog given a file starts in its folder (OpenECS DESIGN 7.7)
+local lastExport
+
 local function exportChosen(id, files)
   local panel = ecs.layout.findPanel(id)
   local canvas = panel and files and canvases[panel]
@@ -511,6 +514,7 @@ local function exportChosen(id, files)
     return
   end
 
+  lastExport = files[1]
   -- the canvas is painted and written at once; sketch_c does both on a worker thread
   local image = canvas:canvasPpm()
   ecs.log.debug(("Canvas %d is painted; writing %s."):format(id, files[1]))
@@ -611,6 +615,19 @@ function services.open(path)
   ecs.log.info(("Opened %d strokes from '%s'."):format(added, path))
   canvas:canvasTitle()
   canvas.panel:redraw()
+end
+
+-- opens a canvas with the strokes of a file that the system's open dialog chooses, which starts where the last export went
+function services.import()
+  local shown = ecs.dialog.show({ type = "openFile", filters = { { name = "Strokes", pattern = "txt" } }, location = lastExport }, function(files)
+    if files and files[1] then
+      services.open(files[1])
+    end
+  end)
+
+  if not shown then
+    ecs.log.warn("Cannot show the import dialog.")
+  end
 end
 
 function services.openBeside(panel)
@@ -745,6 +762,7 @@ ecs.service.register({
   copy = { sig = "void(handle<ecs.panel>)", doc = "Copy the canvas's strokes", fn = services.copy },
   paste = { sig = "void(handle<ecs.panel>)", doc = "Paste strokes", fn = services.paste },
   open = { sig = "void(string)", doc = "Open a canvas with the strokes of a file", fn = services.open },
+  import = { sig = "void(handle<ecs.panel>)", doc = "Open a canvas with the strokes of a file that a dialog chooses", fn = services.import },
   openBeside = { sig = "void(handle<ecs.panel>)", doc = "Open a canvas beside this one", fn = services.openBeside },
   gather = { sig = "void(handle<ecs.panel>)", doc = "Gather every canvas into this group", fn = services.gather },
   showCanvas = { sig = "void()", doc = "Focus an open canvas of this workspace, or open one here", fn = services.showCanvas },
@@ -767,6 +785,9 @@ for order, binding in ipairs({ { "Delete", "clear" }, { "Ctrl+E", "export" }, { 
   ecs.key.bind(name("canvas"), binding[1], name(binding[2]))
   ecs.menu.add(name("canvas"), { name(binding[2]), order = order })
 end
+
+-- as sketch_c, Ctrl+O imports, without an entry in the canvas's menu
+ecs.key.bind(name("canvas"), "Ctrl+O", name("import"))
 
 -- the plugin's own name as the scope binds a key for all of its panel types: Ctrl+H highlights while the canvas or the clock has the focus
 ecs.key.bind(NAME, "Ctrl+H", name("highlight"))

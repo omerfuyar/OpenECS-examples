@@ -25,7 +25,23 @@ return {
     local file = assert(io.open(path, "rb"), "the image is written")
     local header = file:read(2)
     file:close()
-    os.remove(path)
     test.match(header, "P6", "the image is a PPM")
+
+    -- Ctrl+O imports strokes with an open dialog that starts at the last export's file: the systems' open dialogs start in a folder, so
+    -- the core gives the file's folder (OpenECS DESIGN 7.7), from Lua and from C alike
+    test.key("Ctrl+O")
+    test.match(test.fileDialog(), { type = "openFile", location = folder, many = false, filters = { { name = "Strokes", pattern = "txt" } } },
+      "an open dialog given a file starts in its folder, from Lua")
+    test.fileDialog({})
+    test.call("ecs.workspace.switch1")
+    local cCanvas = test.rect(test.session().workspaces[1].windows[1][1].panels[1].id)
+    test.drag(cCanvas.x + 50, cCanvas.y + 60, cCanvas.x + 200, cCanvas.y + 150)
+    test.key("Ctrl+E")
+    test.fileDialog({ path })
+    test.wait(0.5)
+    test.key("Ctrl+O")
+    test.match(test.fileDialog(), { type = "openFile", location = folder }, "and from C")
+    test.fileDialog({})
+    os.remove(path)
   end,
 }
