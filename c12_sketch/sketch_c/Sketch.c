@@ -1015,6 +1015,9 @@ static void SketchExportDone(void *data, bool dropped)
 }
 
 /// @brief Starts the export of a canvas to the file the user chose.
+// the file of the last export, where Import's dialog starts: an open dialog given a file starts in its folder (OpenECS DESIGN 7.7)
+static char SKETCH_LAST_EXPORT[4096];
+
 static void SketchExportChosen(void *data, const char *const *files, usz count)
 {
     u32 panelID = (u32)(uintptr_t)data;
@@ -1036,6 +1039,7 @@ static void SketchExportChosen(void *data, const char *const *files, usz count)
         return;
     }
 
+    snprintf(SKETCH_LAST_EXPORT, sizeof(SKETCH_LAST_EXPORT), "%s", files[0]);
     job->panelID = panelID;
     job->width = canvas->width;
     job->height = canvas->height;
@@ -1184,6 +1188,36 @@ static void SketchOpen(const char *path)
     ECS_LogInfo(SKETCH.plugin, "Opened %zu strokes from '%s'.", added, path);
     SketchCanvasTitle(canvas);
     ECSPanel_Redraw(panel);
+}
+
+static void SketchImportChosen(void *data, const char *const *files, usz count)
+{
+    (void)data;
+
+    if (files != nullptr && count > 0)
+    {
+        SketchOpen(files[0]);
+    }
+}
+
+/// @brief Opens a canvas with the strokes of a file that the system's open dialog chooses, which starts where the last export went.
+static void SketchImport(ECSPanel panel)
+{
+    (void)panel;
+    static const ECSDialogFilter filters[] = {{"Strokes", "txt"}};
+
+    ECSDialogDesc desc = {
+        .type = ECSDialogType_OpenFile,
+        .filters = filters,
+        .filterCount = 1,
+        .location = SKETCH_LAST_EXPORT[0] != '\0' ? SKETCH_LAST_EXPORT : nullptr,
+        .Done = SketchImportChosen,
+    };
+
+    if (ECSDialog_Show(SKETCH.plugin, &desc))
+    {
+        ECS_LogWarn(SKETCH.plugin, "Cannot show the import dialog.");
+    }
 }
 
 static void SketchOpenBeside(ECSPanel panel)
@@ -1582,6 +1616,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         {"copy", (ECSFunction)SketchCopy, "void(handle<ecs.panel>)", "Copy the canvas's strokes"},
         {"paste", (ECSFunction)SketchPaste, "void(handle<ecs.panel>)", "Paste strokes"},
         {"open", (ECSFunction)SketchOpen, "void(string)", "Open a canvas with the strokes of a file"},
+        {"import", (ECSFunction)SketchImport, "void(handle<ecs.panel>)", "Open a canvas with the strokes of a file that a dialog chooses"},
         {"openBeside", (ECSFunction)SketchOpenBeside, "void(handle<ecs.panel>)", "Open a canvas beside this one"},
         {"showCanvas", (ECSFunction)SketchShowCanvas, "void()", "Focus an open canvas of this workspace, or open one here"},
         {"gather", (ECSFunction)SketchGather, "void(handle<ecs.panel>)", "Gather every canvas into this group"},
@@ -1610,6 +1645,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         {"Ctrl+V", SKETCH_NAME("paste")},
         {"Ctrl+B", SKETCH_NAME("openBeside")},
         {"Ctrl+G", SKETCH_NAME("gather")},
+        {"Ctrl+O", SKETCH_NAME("import")},
     };
 
     for (usz i = 0; i < sizeof(bindings) / sizeof(*bindings); i++)
