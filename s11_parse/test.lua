@@ -21,6 +21,17 @@ return {
             Ini = "INI, at line 1: a section's line ends with ]",
             Env = ".env, at line 1: the value's quote is not closed",
             Csv = "CSV, at line 2: the field's quote is not closed",
+            Xml = "XML, at line 2, column 10: </map> closes <layer>",
+          },
+          map = {
+            name = "map",
+            attributes = { version = "1.10", width = "2" },
+            children = {
+              { name = "tileset", attributes = { firstgid = "1", source = "terrain.tsx" }, children = {} },
+              { name = "properties", children = { { name = "property", attributes = { name = "title", value = "<Coin & Rün>" } } } },
+              { name = "layer", children = { { name = "data", attributes = { encoding = "csv" }, children = { "\n1,2\n" } } } },
+              { name = "script", children = { "if a < b then A" } },
+            },
           },
         },
       },
@@ -28,6 +39,14 @@ return {
       { state = { format = "Ini", same = true, text = "name = Paint\n\n[size]\nheight = 600\nwidth = 800\n" } },
       { state = { format = "Env", same = true, text = 'GREETING="Hello, world"\nNAME=Paint\n' } },
       { state = { format = "Csv", same = true, text = 'tool,key\nbrush,B\n"eraser, soft",E\n' } },
+      {
+        state = {
+          format = "Xml",
+          same = true,
+          text = '<?xml version="1.0" encoding="UTF-8"?>\n<map height="2" version="1.10" width="2">\n    <layer name="Ground &amp; sky">\n'
+            .. '        <data encoding="csv">1,2,\n3,4</data>\n    </layer>\n    <objectgroup/>\n</map>\n',
+        },
+      },
     }, "the panels' texts")
   end,
 }
