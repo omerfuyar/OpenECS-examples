@@ -78,6 +78,8 @@ return {
       git(folder, "config", "user.name", "Tester")
       git(folder, "config", "user.email", "tester@example.com")
       git(folder, "config", "commit.gpgsign", "false")
+      -- git for Windows writes CRLF line ends at a checkout unless told not to, and the test compares the files' bytes
+      git(folder, "config", "core.autocrlf", "false")
     end
     local function refresh()
       test.call("git.refresh")
@@ -138,7 +140,7 @@ return {
     test.match(state(), { upstream = "origin/" .. main, ahead = 0 }, "Push sends the branch")
 
     -- another clone's commit: Fetch shows it, and Pull brings it
-    git(root, "clone", "-q", remote, other)
+    git(root, "clone", "-q", "-c", "core.autocrlf=false", remote, other)
     identify(other)
     write(other .. "notes.txt", "one\ntwo\n")
     git(other, "commit", "-q", "-am", "Second")
