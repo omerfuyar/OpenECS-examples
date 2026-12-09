@@ -15,7 +15,33 @@ local samples = {
   Env = { NAME = "Paint", GREETING = "Hello, world" },
   -- CSV holds rows of fields; a field with a comma or a quote goes in quotes
   Csv = { { "tool", "key" }, { "brush", "B" }, { "eraser, soft", "E" } },
+  -- XML holds elements, each a table of its name, its attributes and its children, which are elements and texts
+  Xml = {
+    name = "map",
+    attributes = { version = "1.10", width = 2, height = 2 },
+    children = {
+      { name = "layer", attributes = { name = "Ground & sky" }, children = { { name = "data", attributes = { encoding = "csv" }, children = { "1,2,\n3,4" } } } },
+      { name = "objectgroup", attributes = {}, children = {} },
+    },
+  },
 }
+
+-- a map as a tool such as Tiled writes it: the declaration, a comment, attributes in either quotes, elements that close themselves,
+-- references, and a CDATA section
+local map = [==[
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- a map of two tiles -->
+<map version='1.10' width="2">
+ <tileset firstgid="1" source="terrain.tsx"/>
+ <properties>
+  <property name="title" value="&lt;Coin &amp; R&#252;n&gt;"/>
+ </properties>
+ <layer name="Ground"><data encoding="csv">
+1,2
+</data></layer>
+ <script><![CDATA[if a < b then]]> &#x41;</script>
+</map>
+]==]
 
 -- each format is a namespace of parse, with its read and write: parse.json.read and parse.json.write, and so on;
 -- json.write takes whether to indent, and csv's functions take a separator, where an empty one is a comma
@@ -62,13 +88,18 @@ function Formats.create(panel, saved)
   local _, deep = parse.json.read(("["):rep(100000) .. ("]"):rep(100000))
   state.deep = deep
 
+  -- an XML text gives its element; the blanks between elements are left out
+  state.map = parse.xml.read(map)
+
   -- each format fails on its own broken text, and says where: a TOML value left out, an INI section that is not closed, a .env value
-  -- whose quote is not closed, and a CSV field whose quote is not closed
+  -- whose quote is not closed, and a CSV field whose quote is not closed,
+  -- and an XML element that another's end tag closes
   state.broken = {
     Toml = select(2, parse.toml.read("name = \n")),
     Ini = select(2, parse.ini.read("[size\nwidth = 800\n")),
     Env = select(2, parse.env.read('NAME="Paint\n')),
     Csv = select(2, parse.csv.read('tool,key\n"brush,B\n', "")),
+    Xml = select(2, parse.xml.read("<map>\n  <layer></map>")),
   }
   return state
 end
@@ -83,7 +114,7 @@ function Formats:view()
 end
 
 function Formats:saveState()
-  return { format = self.format, text = self.text, same = self.same, problem = self.problem, deep = self.deep, broken = self.broken }
+  return { format = self.format, text = self.text, same = self.same, problem = self.problem, deep = self.deep, broken = self.broken, map = self.map }
 end
 
 ecs.panel.registerType(ui.panelType({
