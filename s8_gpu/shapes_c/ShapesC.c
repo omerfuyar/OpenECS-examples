@@ -1,5 +1,6 @@
 // A panel that draws, with the GPU and in C, the picture that the Lua plugin shapes draws: gpu's shapes, which take draw's arguments, two clips, one
-// inside the other, and text in a font and in its bold style, which draw gives and gpu draws.
+// inside the other, a texture of two pixels drawn larger, sharp and smooth, by its filter, and text in a font and in its bold style, which draw gives
+// and gpu draws.
 
 #include "draw.h" // draw's functions, for the fonts; it includes OpenECS.h
 #include "gpu.h"  // gpu's functions
@@ -12,6 +13,8 @@ static struct
     GpuFunctions gpu;
     void *regular;
     void *bold;
+    void *sharp;         // a texture of two pixels whose filter is "nearest", or nullptr without a GPU renderer
+    void *soft;          // the same pixels, with the filter "linear" that a texture has when made
     ECSSurface *surface; // the surface that the clips' functions draw into, while the panel draws
 } SHAPES = {0};
 
@@ -57,8 +60,30 @@ static void ShapesDraw(void *data, ECSSurface *surface, f64 seconds)
     gpu->clip(surface, 150.0f, 60.0f, 20.0f, 40.0f, ShapesOuter);
     SHAPES.surface = nullptr;
 
+    if (SHAPES.sharp != nullptr && SHAPES.soft != nullptr)
+    {
+        gpu->image(surface, SHAPES.sharp, 250.0f, 10.0f, 40.0f, 20.0f);
+        gpu->image(surface, SHAPES.soft, 250.0f, 40.0f, 40.0f, 20.0f);
+    }
+
     gpu->text(surface, SHAPES.regular, "Wide", 10.0f, 110.0f, 16.0f, 0xFFECEFF4);
     gpu->text(surface, SHAPES.bold, "Wide", 10.0f, 130.0f, 16.0f, 0xFFECEFF4);
+}
+
+// the textures go before gpu, which the plugin depends on
+static void ShapesFree(void *data)
+{
+    (void)data;
+
+    if (SHAPES.sharp != nullptr)
+    {
+        SHAPES.gpu.freeTexture(SHAPES.sharp);
+    }
+
+    if (SHAPES.soft != nullptr)
+    {
+        SHAPES.gpu.freeTexture(SHAPES.soft);
+    }
 }
 
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
@@ -75,6 +100,20 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         ECS_LogError(plugin, "Cannot make the fonts: %s", error);
         return SHUResult_ErrAllocation;
     }
+
+    // two pixels, red and blue, ARGB with premultiplied alpha in the native byte order: blue, green, red, then alpha; without a GPU renderer
+    // there are no textures, and the panel draws the rest
+    static const u8 pixels[] = {0x6A, 0x61, 0xBF, 0xFF, 0xAC, 0x81, 0x5E, 0xFF};
+    SHAPES.sharp = SHAPES.gpu.texture(2, 1, (SHUSlice){.data = (void *)pixels, .size = sizeof(pixels)}, &error);
+    SHAPES.soft = SHAPES.gpu.texture(2, 1, (SHUSlice){.data = (void *)pixels, .size = sizeof(pixels)}, &error);
+
+    if (SHAPES.sharp != nullptr)
+    {
+        SHAPES.gpu.setTextureFilter(SHAPES.sharp, "nearest");
+    }
+
+    const ECSPluginDesc desc = {.Destroy = ShapesFree};
+    SHU_ReturnResult(ECSPlugin_Register(plugin, &desc), ShapesFree(nullptr););
 
     const ECSPanelTypeDesc panel = {
         .name = "panel",
