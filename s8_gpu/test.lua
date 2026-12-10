@@ -68,7 +68,19 @@ return {
         is(215, 30, "#008080", "the pipeline, inside its clip")
         is(240, 30, BACKGROUND, "the pipeline, right of its clip")
         is(215, 60, BACKGROUND, "the pipeline, below its clip")
+        -- a pipeline samples the sharp texture by its filter too
+        is(268, 80, "#BF616A", "the pipeline's sharp texture, left of the middle")
+        is(271, 80, "#5E81AC", "the pipeline's sharp texture, right of the middle")
+        test.match(test.panel(3).state.filters, { "nearest", "linear" }, "the textures' filters")
       end
+
+      -- a texture of a red and a blue pixel drawn 40 wide: with "nearest", each half is one colour up to the middle; with "linear", they blend
+      -- across the middle
+      is(268, 20, "#BF616A", "the sharp texture's left half, by the middle")
+      is(271, 20, "#5E81AC", "the sharp texture's right half, by the middle")
+      is(252, 50, "#BF616A", "the smooth texture's left edge")
+      local blended = at(270, 50)
+      assert(blended ~= "#BF616A" and blended ~= "#5E81AC", ("%s: the smooth texture's middle is %s, not a blend"):format(message, blended))
 
       -- the bold text covers more pixels than the same text in the font itself
       local function covered(top)

@@ -1,5 +1,6 @@
 -- A panel that draws, with the GPU, the shapes that draw has for pixels: a rounded rectangle and its edge, a circle and a ring, an outline, two
--- clips, one inside the other, a pipeline of its own inside a clip, and text in a font and in its bold style. shapes_c draws the same picture in C, but for the pipeline. gpu's shapes take draw's arguments,
+-- clips, one inside the other, a pipeline of its own inside a clip, a texture of two pixels drawn larger, sharp and smooth, by its filter, and text in a
+-- font and in its bold style. shapes_c draws the same picture in C, but for the pipelines. gpu's shapes take draw's arguments,
 -- so a plugin that draws with draw draws the same with gpu.
 
 local ecs = require("ecs")
@@ -15,6 +16,29 @@ local cover = gpu.buffer("vertex", ffi.new("float[6]", -1, -1, 3, -1, -1, 3))
 local teal = gpu.pipeline({
   vertex = gpu.shader({ stage = "vertex", glsl = "#version 450\nlayout(location = 0) in vec2 point;\nvoid main() { gl_Position = vec4(point, 0.0, 1.0); }\n" }),
   fragment = gpu.shader({ stage = "fragment", glsl = "#version 450\nlayout(location = 0) out vec4 color;\nvoid main() { color = vec4(0.0, 128.0 / 255.0, 128.0 / 255.0, 1.0); }\n" }),
+  attributes = { "float2" },
+  depth = false,
+})
+
+-- a texture of two pixels, red and blue, ARGB with premultiplied alpha in the native byte order: blue, green, red, then alpha. Drawn larger,
+-- the one whose filter is "nearest" keeps two sharp halves, as pixel art wants, and the one that keeps "linear" blends them. nil without a GPU renderer
+local PIXELS = string.char(0x6A, 0x61, 0xBF, 0xFF, 0xAC, 0x81, 0x5E, 0xFF)
+local sharp, soft = gpu.texture(2, 1, PIXELS), gpu.texture(2, 1, PIXELS)
+
+if sharp then
+  sharp:setFilter("nearest")
+end
+
+-- a pipeline that samples a texture across a rectangle, given in pixels as its fragment uniforms; a draw's texture is sampled by its filter too
+local sampled = gpu.pipeline({
+  vertex = gpu.shader({ stage = "vertex", glsl = "#version 450\nlayout(location = 0) in vec2 point;\nvoid main() { gl_Position = vec4(point, 0.0, 1.0); }\n" }),
+  fragment = gpu.shader({ stage = "fragment", glsl = [[
+#version 450
+layout(set = 2, binding = 0) uniform sampler2D image;
+layout(set = 3, binding = 0) uniform Area { vec4 area; };
+layout(location = 0) out vec4 color;
+void main() { color = texture(image, (gl_FragCoord.xy - area.xy) / area.zw); }
+]] }),
   attributes = { "float2" },
   depth = false,
 })
@@ -42,6 +66,15 @@ local function picture(surface, draws)
     end)
   end
 
+  if sharp and soft and sampled and cover then
+    gpu.image(surface, sharp, 250, 10, 40, 20)
+    gpu.image(surface, soft, 250, 40, 40, 20)
+    local s = surface.scale
+    gpu.clip(surface, 250, 70, 40, 20, function()
+      gpu.draw(surface, sampled, { vertices = cover, texture = sharp, fragmentUniforms = ffi.new("float[4]", 250 * s, 70 * s, 40 * s, 20 * s) })
+    end)
+  end
+
   gpu.text(surface, regular, "Wide", 10, 110, 16, "#ECEFF4")
   gpu.text(surface, bold, "Wide", 10, 130, 16, "#ECEFF4")
 
@@ -65,6 +98,6 @@ ecs.panel.registerType({
   event = function(self, event)
     if event.type == "pointerMove" then self.panel:redraw() end
   end,
-  -- its count of draws, which the test reads; a new panel counts from 0
-  saveState = function(self) return { draws = self.draws } end,
+  -- its count of draws, and its textures' filters, which the test reads; a new panel counts from 0
+  saveState = function(self) return { draws = self.draws, filters = sharp and { sharp:filter(), soft:filter() } } end,
 })
