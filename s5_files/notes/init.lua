@@ -5,11 +5,13 @@
 -- every file and folder, the same from Lua and C: fs.read reads a whole file, fs.readPart a part of one, and fs.write writes one whole.
 -- The panel follows the folder with fs's watch, so a note that another program adds shows in it too. Show in Files chooses the
 -- opened note in the files panel, as a tool shows there the file of what the user works on, unless the panel is locked.
+-- Each change that the files panel makes, a New, a rename, a move or a delete, is a record of history's, so Ctrl+Z in the panel takes it back.
 
 local ecs = require("ecs")
 local files = require("files")
 local ui = require("ui")
 local fs = require("fs")
+local history = require("history")
 
 local folder = ecs.plugin.folder .. "folder/"
 local opened = "" -- the last file that the files panel opened, by its path in the folder
@@ -20,6 +22,9 @@ ecs.event.declare("shown", "A click chose a note, or a double click opened one: 
 
 -- the folder that the files panel shows; a path ends with a slash
 files.setFolder(folder)
+-- the history that the panel's changes go into, and that Ctrl+Z acts on in the panel; without it, they go into the tool's default history
+-- (OpenECS-std DESIGN 29). A delete sends the file to the system's trash, and the panel keeps a copy while the tool runs, which an undo brings back
+files.setHistory(history.open("notes"))
 
 -- fs keeps the kinds of file that plugins register (OpenECS-std DESIGN 10): loaders, such as image, say which files they read, and a
 -- tool says which it opens and makes. A kind's name is its plugin's, or that, a dot and more, and it goes when the plugin stops. The files
@@ -30,9 +35,9 @@ local function open(path)
 end
 
 -- open and make are kept callbacks (OpenECS DESIGN 10.4): fs calls open at a double click on a note in the files panel, and make at its
--- New, with the path that the panel's name field gives; fs's functions give true, or false and why, which the panel shows
+-- New, with the path in the shown folder that the panel's name field gives; fs's functions give true, or false and why, which the panel shows
 fs.registerKind({ name = "notes", label = "Note", extensions = { "txt" }, icon = "fileText", view = "text" }, open, function(path)
-  return fs.write(folder .. path .. ".txt", "A new note.\n")
+  return fs.write(files.folder() .. path .. ".txt", "A new note.\n")
 end)
 -- a kind with a folder holds the files under it alone, and beats a kind without one, as the longest folder wins: the dried notes are in the
 -- accent, and New does not offer them, as they have no make

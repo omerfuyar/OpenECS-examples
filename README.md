@@ -24,7 +24,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s5_files`: the files panel, fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
 - `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.
 - `s7_first_party`: the first-party plugins: the settings window, the panel list, the plugin list and the launcher, and the themes.
-- `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips and styled text.
+- `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips, sharp and smooth textures, and styled text.
 - `s9_gpu_model`: a glTF model on the GPU with its own shaders. Drag to turn it.
 - `s10_cglm`: cglm's vectors, matrices and quaternions, in Lua and in C. Drag to turn the cube.
 - `s11_parse`: parse's JSON, TOML, INI, .env, CSV and XML, written and read back.
@@ -36,7 +36,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s17_notify`: desktop notifications with buttons, and a tray icon with a menu.
 - `s18_regex`: patterns that filter, read, find, replace and split text.
 - `s19_markdown`: a Markdown file as a help panel, and its headings.
-- `s20_syntax`: C, Lua and JSON with their syntax highlighted.
+- `s20_syntax`: C, Lua, JSON and GLSL with their syntax highlighted.
 - `s21_video`: a video with its sound.
 - `s22_viewer`: an image, a sound and a text in the viewer, each shown as its kind of file says, and the plugin's buttons in the title bar.
 - `s23_console`: the console, with a program's output and a command that opens files.

@@ -5,8 +5,8 @@ local ecs = require("ecs")
 local syntax = require("syntax")
 local ui = require("ui")
 
--- the files it shows: two samples and its own code; a plugin reads its own files by its folder
-local FILES = { "sample.c", "init.lua", "sample.json" }
+-- the files it shows: three samples and its own code; a plugin reads its own files by its folder
+local FILES = { "sample.c", "init.lua", "sample.json", "sample.glsl" }
 
 local function read(name)
   local file = assert(io.open(ecs.plugin.folder .. name, "rb"))
@@ -50,15 +50,27 @@ function Source:view()
   })
 end
 
--- what the test reads: the file and the kinds of a line of each sample, from highlight's ranges
-function Source:saveState()
+-- the kinds of a line of a language, from highlight's ranges, in order
+local function kindsOf(language, line)
   local kinds = {}
 
-  for _, range in ipairs(assert(syntax.highlight("c", "int main(void) { return 0; } // done"))) do
+  for _, range in ipairs(assert(syntax.highlight(language, line))) do
     kinds[#kinds + 1] = range.kind
   end
 
-  return { name = self.name, language = self.language, lines = #self.lines, kinds = kinds, languages = syntax.languages() }
+  return kinds
+end
+
+-- what the test reads: the file, and the kinds of a line of C and of GLSL
+function Source:saveState()
+  return {
+    name = self.name,
+    language = self.language,
+    lines = #self.lines,
+    kinds = kindsOf("c", "int main(void) { return 0; } // done"),
+    glslKinds = kindsOf("glsl", "uniform vec4 tint; // a colour"),
+    languages = syntax.languages(),
+  }
 end
 
 ecs.panel.registerType(ui.panelType({
