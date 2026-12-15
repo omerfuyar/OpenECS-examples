@@ -83,3 +83,8 @@ ecs.plugin.register({
     placed = saved and saved.placed or 0
   end,
 })
+
+-- names the focused panel, so a test gives it a title as long as a path, which the question about unsaved work then holds
+ecs.service.register({
+  rename = { sig = "void(string title)", doc = "Name the focused panel", fn = function(title) ecs.layout.getFocus().title = title end },
+})
