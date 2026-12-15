@@ -17,7 +17,13 @@ return {
     test.match({ call("write", root .. "a/b/one.txt", "first") }, { true }, "write makes the folders above the file")
     test.match({ call("write", root .. "a/b/one.txt", "one\0two") }, { true }, "write replaces the file")
     test.match(call("read", root .. "a/b/one.txt"), "one\0two", "read gives the bytes")
-    test.match(call("info", root .. "a/b/.one.txt.new"), nil, "write leaves no hidden file behind")
+    test.match(call("list", root .. "a/b/", ".one.txt.*new"), {}, "write leaves no hidden file behind")
+    -- each write's hidden file has a name of its own, so a file that a stopped write left there stops no other
+    test.match({ call("write", root .. "a/b/.one.txt.new", "left") }, { true }, "a hidden file as an old write left it")
+    test.match({ call("write", root .. "a/b/one.txt", "one\0two") }, { true }, "write passes by a hidden file left there")
+    test.match(call("read", root .. "a/b/.one.txt.new"), "left", "and leaves it as it was")
+    test.match(#call("list", root .. "a/b/", ".one.txt.*new"), 1, "and leaves no hidden file of its own")
+    call("remove", root .. "a/b/.one.txt.new")
     -- readPart gives a part, fewer bytes at the end, and an empty text past it
     test.match(call("readPart", root .. "a/b/one.txt", 4, 2), "tw", "readPart gives a part")
     test.match(call("readPart", root .. "a/b/one.txt", 4, 100), "two", "fewer bytes at the end")
