@@ -86,7 +86,8 @@ return {
     test.match(call("isInside", root .. "a/b/../c.txt", root .. "a"), true, "a path through .. that stays is inside")
     test.match(call("isInside", root .. "a/../../outside.txt", root), false, "a path through .. that leaves is not inside")
     test.match(call("isInside", root .. "ab/c.txt", root .. "a"), false, "a name that starts as the folder's is not inside it")
-    test.match(call("isInside", root .. "a.txt", root:match("^%a:/") or "/"), true, "every full path is inside the root")
+    -- the executable's folder may have Windows's \, as SDL gives it, so the drive is read after / takes its place
+    test.match(call("isInside", root .. "a.txt", (root:gsub("\\", "/")):match("^%a:/") or "/"), true, "every full path is inside the root")
     local windows = package.config:sub(1, 1) == "\\"
     test.match(call("isInside", root:upper() .. "A.TXT", root), windows, "on Windows, a path in another case is inside; elsewhere it is not")
 
