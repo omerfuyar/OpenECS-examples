@@ -785,22 +785,31 @@ return function(test, number, title)
   test.match(state().renamed, "readme", "the node's menu's entry")
 
   -- typing into an open menu searches it (OpenECS DESIGN 6.8): the menu shows the search at its top, and in one list the entries of every level
-  -- whose labels hold it, whatever its case, those that start with it first, each with the submenus it is in as its place; an entry that opens
-  -- a submenu is not found itself
+  -- whose labels hold it, whatever its case, those that start with it first, then those that only their place holds, each with the submenus
+  -- it is in as its place; an entry that opens a submenu is not found itself
   test.click(x, y, 3)
   test.text("r")
   test.match(test.menu(), {
     search = "r",
     { label = "Rename", chosen = true },
     { label = "Draft", place = "Mark as", chosen = false },
-  }, "the entries that start with the search come first")
+    { label = "Done", place = "Mark as", chosen = false },
+  }, "the entries that start with the search come first, and those whose place holds it last")
   test.text("A")
   test.match(test.menu(), { search = "rA", { label = "Draft", place = "Mark as", chosen = true } }, "the search's case does not matter")
   -- Backspace takes the last character off, Escape clears the search and shows the menu again, and the next Escape closes it
   test.key("Backspace")
-  test.match(#test.menu(), 2, "Backspace takes a character off")
+  test.match(#test.menu(), 3, "Backspace takes a character off")
   test.key("Escape")
   test.match({ test.menu().search == nil, test.menu() }, { true, { { label = "Rename" }, { label = "Mark as" } } }, "Escape clears the search")
+  test.text("mark")
+  test.match(test.menu(), {
+    search = "mark",
+    { label = "Done", place = "Mark as", chosen = true },
+    { label = "Draft", place = "Mark as" },
+  }, "a submenu's name finds what it holds")
+  test.match(#test.menu(), 2)
+  test.key("Escape")
   test.text("zz")
   test.match(test.menu(), { search = "zz", { label = "No entry matches", enabled = false } }, "a search that finds nothing")
   test.key("Escape")
