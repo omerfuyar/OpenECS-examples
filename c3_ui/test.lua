@@ -172,6 +172,10 @@ return {
     test.key("Right")
     test.key("Right")
     test.match(state().tab, "Table", "the tab of the table and the graph")
+    -- a scroll element keeps room for its bar only when its children do not fit
+    local scrolls = state().rects
+    test.match({ scrolls.fitsColumn.width == scrolls.fits.width, scrolls.overflowsColumn.width < scrolls.overflows.width },
+      { true, true }, "a scroll's bar takes its room only when its children overflow")
     local graph = state().rects.graph
     local bar = graph.width / 3
     local function pixel(index, fromBottom)

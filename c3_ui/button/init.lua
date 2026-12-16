@@ -111,7 +111,7 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "noTint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans",
+  "tint", "noTint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "fits", "fitsColumn", "overflows", "overflowsColumn",
   "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix" }
 
 -- the rows of the Table tab, in the order the panel sorts them
@@ -411,6 +411,13 @@ function Controls:view(surface)
         ui.button("Clear", { id = "clear", slot = "heading", onClick = function() self.cleared = true end }),
         ui.notice("warning", "The file is missing.", { id = "warn" }, { ui.button("Fix", { id = "fix", onClick = function() self.fixed = true end }) }),
         ui.notice("done", "Saved.", { id = "saved" }),
+      }),
+      -- a scroll element's bar takes its room only when its children do not fit: the first's column has the whole width, the second's less
+      ui.row({ gap = 8 }, {
+        ui.scroll({ id = "fits", width = 120, height = 60 }, { ui.column({ id = "fitsColumn" }, { ui.text("One") }) }),
+        ui.scroll({ id = "overflows", width = 120, height = 60 }, {
+          ui.column({ id = "overflowsColumn" }, { ui.text("One"), ui.text("Two"), ui.text("Three"), ui.text("Four"), ui.text("Five") }),
+        }),
       }),
     }) or
     -- a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one
