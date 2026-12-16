@@ -1,10 +1,11 @@
 -- the checks of the board, which the Lua plugin and the C plugin pass alike: blocks at their places, choosing with a click, Ctrl and a
--- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, and the
--- show's picture, made in memory, whose pixels change with what it gets.
+-- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, Tab between the chosen blocks' fields, which submits as a press elsewhere does, the
+-- show's picture, made in memory, whose pixels change with what it gets, as wide as its block, a zoomed text that stays inside its width, a
+-- dropdown whose choices open at the board's zoom and close when the board zooms, and an eye in a block's title that hides the picture.
 -- number is the panel's workspace's number
 return function(test, number)
   local function state()
-    return test.session().workspaces[number].windows[1].panels[1].state
+    return test.panel(number).test
   end
 
   local panel = test.rect(number)
@@ -21,11 +22,10 @@ return function(test, number)
     return panel.x + board.x + x, panel.y + board.y + y
   end
 
-  -- the show's picture: the middle of its box is the grey of what the show gets, and its box's left edge, beside the square that fits the
-  -- box's height, is the block's own colour
+  -- the show's picture: its middle is the grey of what the show gets, and it fills the block's width, less its padding, as a square
   local function picture(grey, name)
-    local middle, edge = test.pixel(at("show:picture", 0.5, 0.5)), test.pixel(at("show:picture", 0.05, 0.5))
-    test.match({ middle, edge ~= middle }, { grey, true }, name)
+    local box, block = state().rects["show:picture"], state().rects.show
+    test.match({ test.pixel(at("show:picture", 0.5, 0.5)), box.width > block.width * 0.7, math.abs(box.height - box.width) < 1 }, { grey, true, true }, name)
   end
 
   -- each block is at its place on the board, where the view at its start shows the board's 0, 0 at its top left
@@ -77,11 +77,14 @@ return function(test, number)
   local fromPinX, fromPinY = at("two.value")
   local toPinX, toPinY = at("add.b")
   local midX, midY = (fromPinX + toPinX) / 2, (fromPinY + toPinY) / 2
-  local plain = test.pixel(midX, midY)
+  -- the wire leaves its end level, so it lies a few pixels before the pointer on the pointer's row; the core draws nothing over the panel
+  -- during the drag (OpenECS DESIGN 7.9), so the wire alone changes that pixel, and the pixel the pointer leaves the board's
+  local plain, beside = test.pixel(midX - 4, midY), test.pixel(midX, midY + 40)
   test.press(fromPinX, fromPinY)
   test.move(fromPinX + 20, fromPinY)
   test.move(midX, midY)
-  test.match(test.pixel(midX, midY) ~= plain, true, "the dragged wire reaches the pointer")
+  test.match({ test.pixel(midX - 4, midY) ~= plain, test.pixel(midX, midY + 40) }, { true, beside },
+    "the dragged wire reaches the pointer, and nothing else marks the board")
   test.move(toPinX, toPinY)
   test.release(toPinX, toPinY)
   test.match({ state().wires, state().shown }, { { "add.sum>show.value", "one.value>add.a", "two.value>add.b" }, 5 }, "a wire from an output to an input")
@@ -100,6 +103,18 @@ return function(test, number)
   local afterX, afterY = at("add", 0.5, 0.5)
   test.match(math.abs(afterX - x) < 1 and math.abs(afterY - y) < 1, true, "the point under the pointer stays")
 
+  -- a dropdown on the zoomed board opens its choices as wide as it shows, and they close when the board moves under them
+  test.click(at("add:how"))
+  test.wait()
+  local choices, how = test.popup(1), state().rects["add:how"]
+  test.match({ math.abs(choices.width - how.width) < 2, math.abs(choices.x - (panel.x + how.x)) < 2 }, { true, true }, "a dropdown's choices at the board's zoom")
+  local farX, farY = onBoard(900, 600)
+  test.wheel(farX, farY, 1)
+  test.wait()
+  test.match(pcall(test.popup, 1), false, "a dropdown's choices close when the board zooms")
+  test.wheel(farX, farY, -1)
+  test.wait()
+
   -- a field in a zoomed block takes the pointer and the keys where it shows
   test.click(at("two:value", 0.5, 0.5))
   test.click(at("two:value", 0.5, 0.5))
@@ -110,6 +125,33 @@ return function(test, number)
   test.drag(x, y, at("add.b"))
   test.match(state().shown, 9, "a number typed in a zoomed block")
   picture("#E6E6E6", "the picture in a zoomed block")
+
+  -- Tab gives what a field typed to onSubmit, as Return does, and goes to the next field of the chosen blocks, passing the pins, which
+  -- take no keys; Shift+Tab goes back; a press in a field of a chosen block keeps the blocks chosen
+  test.click(at("one", 0.5, 0.1))
+  x, y = at("two", 0.5, 0.1)
+  test.click(x, y, nil, "Ctrl")
+  test.click(at("one:value", 0.5, 0.5))
+  test.click(at("one:value", 0.5, 0.5))
+  test.key("Ctrl+A")
+  test.text("3")
+  test.key("Tab")
+  test.key("Ctrl+A")
+  test.text("5")
+  test.key("Return")
+  test.match({ state().chosen, state().shown }, { { "one", "two" }, 8 }, "Tab submits a field and goes to the next field, past the pins")
+  test.key("Shift+Tab")
+  test.key("Ctrl+A")
+  test.text("4")
+  test.key("Return")
+  test.match(state().shown, 9, "Shift+Tab goes back to the field before")
+  -- a press elsewhere, as on the board beside the blocks, gives what a field typed to onSubmit too
+  test.click(at("two:value", 0.5, 0.5))
+  test.click(at("two:value", 0.5, 0.5))
+  test.key("Ctrl+A")
+  test.text("1")
+  test.click(onBoard(900, 600))
+  test.match(state().shown, 5, "a press elsewhere submits a field")
 
   -- the middle button moves the view
   local before = state().rects.one
@@ -129,4 +171,61 @@ return function(test, number)
     test.match(rect.x >= board.x and rect.y >= board.y and rect.x + rect.width <= board.x + board.width and rect.y + rect.height <= board.y + board.height, true,
       id .. " shows whole after Fit")
   end
+
+  -- zoomed out, a wire stays a line of whole pixels along all its length, as it does not thin below a pixel and break where a nearly
+  -- level wire's thin strip misses the pixels' middles
+  x, y = onBoard(600, 400)
+  for _ = 1, 10 do
+    test.wheel(x, y, -1)
+  end
+  local x1, y1 = at("add.sum")
+  local x2, y2 = at("show.value")
+  local top, bottom = math.floor(math.min(y1, y2)) - 3, math.ceil(math.max(y1, y2)) + 3
+  local broken = {}
+  for column = math.ceil(x1) + 4, math.floor(x2) - 4, 2 do
+    local above, below, drawn = test.pixel(column, top - 6), test.pixel(column, bottom + 6), false
+    for row = top, bottom do
+      local p = test.pixel(column, row)
+      drawn = drawn or (p ~= above and p ~= below)
+    end
+    if not drawn then
+      broken[#broken + 1] = column
+    end
+  end
+  test.match({ x2 - x1 > 20, broken }, { true, {} }, "a zoomed out wire is whole")
+
+  -- at each zoom, a block's text is drawn inside the width that it was laid out with, as a font's letters do not scale evenly with its
+  -- size, and the core draws it at a whole size: the strip just right of the show's text, a long number, is the block's own colour, as
+  -- the padding left of it is, from a zoom of about a half, whose padding is wider than the strip
+  for _ = 1, 4 do
+    test.wheel(x, y, 1)
+  end
+  test.click(at("two:value", 0.5, 0.5))
+  test.click(at("two:value", 0.5, 0.5))
+  test.key("Ctrl+A")
+  test.text("1234567.25")
+  test.key("Return")
+  local over = {}
+  for step = 1, 5 do
+    local rect = state().rects["show:shown"]
+    local left, right = panel.x + rect.x, panel.x + rect.x + rect.width
+    local plain = test.pixel(math.floor(left) - 2, math.floor(panel.y + rect.y + rect.height / 2))
+    for row = math.ceil(panel.y + rect.y), math.floor(panel.y + rect.y + rect.height) - 1 do
+      for column = math.floor(right) + 1, math.floor(right) + 3 do
+        if test.pixel(column, row) ~= plain and over[#over] ~= step then
+          over[#over + 1] = step
+        end
+      end
+    end
+    test.wheel(x, y, 1)
+  end
+  test.match(over, {}, "a zoomed text stays inside its width")
+
+  -- the eye at the show's title's end hides its picture, and shows it again
+  test.click(at("show:eye"))
+  test.wait()
+  test.match(state().rects["show:picture"], nil, "the eye hides the picture")
+  test.click(at("show:eye"))
+  test.wait()
+  test.match(state().rects["show:picture"] ~= nil, true, "the eye shows the picture again")
 end

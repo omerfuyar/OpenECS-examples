@@ -76,6 +76,13 @@ ecs.service.register({
 ecs.key.bind("stepper.panel", "Up", "stepper.up")
 ecs.key.bind("stepper.panel", "Down", "stepper.down")
 
--- the panel's menu (a right click on its tab) shows these functions with their keys
-ecs.panel.addMenuEntry("stepper.panel", "stepper.up")
-ecs.panel.addMenuEntry("stepper.panel", "stepper.down")
+-- nil as the scope binds a key for the whole tool, which works whichever panel has the focus; the plugin's panel types' keys win over it
+ecs.key.bind(nil, "Ctrl+9", "stepper.resetAll")
+-- the rival plugin binds these too: both are errors, and neither runs, until the preset binds Ctrl+Q
+ecs.key.bind(nil, "Ctrl+R", "stepper.resetAll")
+ecs.key.bind(nil, "Ctrl+Q", "stepper.resetAll")
+
+-- the panel's menu (a right click on its tab) shows these functions with their keys, after the core's entries; the menu of a panel type is
+-- its name, and the items of one group stand together
+ecs.menu.add("stepper.panel", { "stepper.up", group = "step", order = 1 })
+ecs.menu.add("stepper.panel", { "stepper.down", group = "step", order = 2 })

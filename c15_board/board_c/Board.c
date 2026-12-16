@@ -40,6 +40,9 @@ typedef struct Kind
     const char *out;    // nullptr for none
 } Kind;
 
+/// @brief What an add does with its inputs, which its dropdown chooses; only adding is built.
+static const char *const HOWS[] = {"adds", "adds again", nullptr};
+
 static const Kind KINDS[] = {
     {"number", "Number", "#3B5B7E", {nullptr}, "value"},
     {"add", "Add", "#4E6B3A", {"a", "b"}, "sum"},
@@ -58,6 +61,10 @@ typedef struct Block
     char valueId[24];   // its number's id
     char shownId[24];   // a show's text's id
     char pictureId[24]; // a show's picture's id
+    char howId[24];     // an add's dropdown's id
+    char eyeId[24];     // a show's eye's id, at its title's end
+    i32 how;            // what an add's dropdown chose, from 1
+    bool hidden;        // a show's picture is hidden
     void *picture;      // a show's picture, an image of draw, which the block keeps
     i32 grey;           // the grey of the picture's pixels, or -1 before it has any
     char pinIds[3][24]; // its inputs', then its output's
@@ -110,6 +117,9 @@ static void AddBlock(Board *board, const char *id, const Kind *kind, f64 x, f64 
     snprintf(block->valueId, sizeof(block->valueId), "%s:value", id);
     snprintf(block->shownId, sizeof(block->shownId), "%s:shown", id);
     snprintf(block->pictureId, sizeof(block->pictureId), "%s:picture", id);
+    snprintf(block->howId, sizeof(block->howId), "%s:how", id);
+    snprintf(block->eyeId, sizeof(block->eyeId), "%s:eye", id);
+    block->how = 1;
     block->grey = -1;
 
     for (usz i = 0; i < 2 && kind->ins[i] != nullptr; i++)
@@ -379,7 +389,7 @@ static void BoardMenu(void *user, const ECSValue *item, f64 x, f64 y)
 
 /// @brief A show's picture of what it gets. draw's NewImage makes an image of pixels in memory, and UI_PICTURE shows it as UI_IMAGE shows an image
 /// file; when the value changes, SetImagePixels gives the image new pixels, which ui draws at its next show, as it notices the image's new version.
-/// A square in a wider box fits its height, keeping its shape, in the middle.
+/// With fill, it is as wide as the block, as its widest row, and as tall as its square shape gives.
 static void Picture(Block *block, f64 value)
 {
     f64 scaled = value * 25.5 + 0.5;
@@ -412,7 +422,7 @@ static void Picture(Block *block, f64 value)
         DRAW.SetImagePixels(block->picture, (SHUSlice){pixels, sizeof(pixels)});
     }
 
-    UI_PICTURE(block->picture, .id = block->pictureId, .width = 64, .height = 32);
+    UI_PICTURE(block->picture, .id = block->pictureId, .fill = true);
 }
 
 /// @brief A pin and its name in a row: an input's on the left, an output's on the right.
@@ -490,6 +500,11 @@ static void BoardView(void *data, ECSSurface *surface)
                     {
                         UI_NUMBER(&block->value, .id = block->valueId, .width = 80);
                     }
+                    else if (block->kind == &KINDS[1])
+                    {
+                        // a dropdown on the board opens its choices at the board's zoom, and they close when the board moves
+                        UI_DROPDOWN(&block->how, HOWS, .id = block->howId, .width = 80);
+                    }
                     else if (block->kind == &KINDS[2])
                     {
                         f64 value = 0.0;
@@ -500,8 +515,24 @@ static void BoardView(void *data, ECSSurface *surface)
                             snprintf(shown, sizeof(shown), "%g", value);
                         }
 
-                        UI_TEXT(shown, .id = block->shownId);
-                        Picture(block, value);
+                        // in a row, so the text is as wide as it is, which the checks read
+                        UI_ROW()
+                        {
+                            UI_TEXT(shown, .id = block->shownId);
+                        }
+
+                        // the eye at the title's end hides the picture and shows it again
+                        if (UI_BUTTON(block->eyeId, .id = block->eyeId, .slot = "title", .spans = UI_LABEL({.icon = block->hidden ? "eyeClosed" : "eye"}),
+                                      .tooltip = block->hidden ? "Show the picture" : "Hide the picture"))
+                        {
+                            block->hidden = !block->hidden;
+                            ECSPanel_Redraw(board->panel);
+                        }
+
+                        if (!block->hidden)
+                        {
+                            Picture(block, value);
+                        }
                     }
 
                     if (block->kind->out != nullptr)
@@ -562,15 +593,15 @@ static int CompareTexts(const void *first, const void *second)
 }
 
 // the rectangles, the places, the chosen blocks and the wires are saved, sorted as the Lua plugin saves them, so the test can read them
-static SHUResult BoardSaveState(void *data, ECSValue *retSavedState)
+static SHUResult BoardTestState(void *data, ECSValue *retTestState)
 {
     Board *board = data;
-    ECSValue_SetTable(retSavedState);
+    ECSValue_SetTable(retTestState);
     ECSValue *rects = nullptr, *places = nullptr, *chosen = nullptr, *wires = nullptr;
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "rects", &rects));
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "places", &places));
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "chosen", &chosen));
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "wires", &wires));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "rects", &rects));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "places", &places));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "chosen", &chosen));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "wires", &wires));
     ECSValue_SetTable(rects);
     ECSValue_SetTable(places);
     ECSValue_SetTable(chosen);
@@ -583,7 +614,7 @@ static SHUResult BoardSaveState(void *data, ECSValue *retSavedState)
     for (usz i = 0; i < board->blockCount; i++)
     {
         Block *block = &board->blocks[i];
-        const char *ids[] = {block->id, block->valueId, block->shownId, block->pictureId, block->pinIds[0], block->pinIds[1], block->pinIds[2]};
+        const char *ids[] = {block->id, block->valueId, block->shownId, block->pictureId, block->howId, block->eyeId, block->pinIds[0], block->pinIds[1], block->pinIds[2]};
 
         for (usz j = 0; j < COUNT(ids); j++)
         {
@@ -625,18 +656,18 @@ static SHUResult BoardSaveState(void *data, ECSValue *retSavedState)
         SHU_ReturnResult(AddString(wires, wireIds[i]));
     }
 
-    SHU_ReturnResult(SetNumber(retSavedState, "moves", board->moves));
+    SHU_ReturnResult(SetNumber(retTestState, "moves", board->moves));
     f64 shown = 0.0;
 
     if (Input(board, "show.value", &shown, 0))
     {
-        SHU_ReturnResult(SetNumber(retSavedState, "shown", shown));
+        SHU_ReturnResult(SetNumber(retTestState, "shown", shown));
     }
 
     if (board->opened[0] != '\0')
     {
         ECSValue *opened = nullptr;
-        SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "opened", &opened));
+        SHU_ReturnResult(ECSValue_SetTableField(retTestState, "opened", &opened));
         SHU_ReturnResult(ECSValue_SetString(opened, board->opened));
     }
 
@@ -658,7 +689,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
                 .Create = BoardCreate,
                 .Destroy = BoardDestroy,
                 .Event = BoardEvent,
-                .SaveState = BoardSaveState,
+                .TestState = BoardTestState,
             },
         .View = BoardView,
     };

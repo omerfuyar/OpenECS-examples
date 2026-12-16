@@ -44,16 +44,10 @@ return {
     file:write(bytes)
     file:close()
 
-    for _ = 1, 40 do
-      if exists(library(".reload-1-")) then
-        break
-      end
-
-      test.wait(0.25)
-    end
-
-    assert(exists(library(".reload-1-")), "the reload loads from a new copy")
-    assert(not exists(library(".reload-0-")), "the reload removes the old copy")
+    -- the core checks the files every second, and reloads a plugin once they stay the same for one check
+    test.waitUntil(function() return exists(library(".reload-1-")) end, 10, "the reload loads from a new copy")
+    -- the old library is unloaded after the new one loaded, at a later pass of the loop, and its copy goes then
+    test.waitUntil(function() return not exists(library(".reload-0-")) end, 10, "the reload removes the old copy")
     test.match(test.panel(1), { type = "hello_c.greeting", title = "Greeting in C", fault = nil }, "the panel after the reload")
   end,
 }

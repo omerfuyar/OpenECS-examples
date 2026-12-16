@@ -56,5 +56,19 @@ return {
       test.call(plugin .. ".showCanvas")
       test.match({ test.session().workspaces[workspace].focus, canvases(plugin .. ".canvas") }, { id, 2 }, plugin .. ": showCanvas focuses an open canvas")
     end
+
+    -- a canvas open only in another workspace is left there: showCanvas opens one in the current workspace, whose number
+    -- panel.workspace tells, and stays in it. The C workspace has no canvas of sketch_lua's, and the Lua workspace none of sketch_c's.
+    for workspace, plugin in ipairs({ "sketch_lua", "sketch_c" }) do
+      test.call("ecs.workspace.switch" .. workspace)
+      local before = canvases(plugin .. ".canvas")
+      test.call(plugin .. ".showCanvas")
+      local here = 0
+      test.call(plugin .. ".eachCanvas", function(canvas)
+        here = here + (canvas.workspace == workspace and 1 or 0)
+      end)
+      test.match({ test.session().currentWorkspace, canvases(plugin .. ".canvas"), here }, { workspace, before + 1, 1 },
+        plugin .. ": showCanvas opens a canvas in this workspace")
+    end
   end,
 }

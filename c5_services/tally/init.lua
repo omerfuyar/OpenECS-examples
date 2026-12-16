@@ -88,6 +88,33 @@ ecs.service.register({
     fn = addTo,
   },
 
+  -- the tool's data folder, as Lua gets it; counter.folder gets the same one in C
+  folder = {
+    sig = "string()",
+    doc = "Gives the tool's data folder",
+    fn = function()
+      return ecs.path.data()
+    end,
+  },
+
+  -- whether OpenECS runs fresh, with an empty folder that goes at quit (OpenECS DESIGN 13.6); counter.fresh asks in C
+  fresh = {
+    sig = "bool()",
+    doc = "Tells whether OpenECS runs fresh",
+    fn = function()
+      return ecs.app.isFresh()
+    end,
+  },
+
+  -- the program's folder, as Lua gets it, after a web page is opened, which a test only logs; counter.program does the same in C
+  program = {
+    sig = "string()",
+    doc = "Gives the program's folder, and opens a web page",
+    fn = function()
+      return ecs.app.openURL("https://example.org/") and ecs.path.known("install") or ""
+    end,
+  },
+
   -- a function without parameters that gives a value, which no key runs
   clicks = {
     sig = "int()",

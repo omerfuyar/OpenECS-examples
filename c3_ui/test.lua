@@ -6,8 +6,17 @@ return {
   preset = "preset.lua",
   run = function(test)
     -- the setting ui.gpu, on by default, puts ui's panels on the GPU; test_pixels.lua runs the same checks on pixels
-    test.match(test.session().workspaces[1].windows[1].panels[1].state.surface, "gpu", "the panel draws on the GPU")
+    test.match(test.panel(1).test.surface, "gpu", "the panel draws on the GPU")
     checks(test, 1, "Controls")
+
+    -- a tooltip stays while the pointer rests on its element, however long, so a long text can be read; once here, as the C plugin's
+    -- tooltips are ui's too
+    local button, corner = test.panel(1).test.rects.button, test.rect(1)
+    test.move(corner.x + button.x + button.width / 2, corner.y + button.y + button.height / 2)
+    test.wait(6)
+    test.match(test.tooltip() ~= nil, true, "the tooltip stays while the pointer rests")
+    test.move(corner.x + 5, corner.y + 5)
+    test.match(test.tooltip(), nil, "the tooltip goes when the pointer leaves")
 
     -- an icon that ui does not know is a misuse, in an icon element and in a span, and so is a dropdown's choice that is not a text: the
     -- call fails with what the check says
@@ -17,20 +26,23 @@ return {
     end
 
     test.match({
-      problem("ui.icon", "spin"):find("'spin' is not an icon: eye,", 1, true) ~= nil,
+      problem("ui.icon", "spin"):find("'spin' is not an icon: axes, button.dot, button.ring,", 1, true) ~= nil,
       problem("ui.text", { { icon = "spin" } }):find("'spin' is not an icon", 1, true) ~= nil,
       problem("ui.dropdown", 1, { { { icon = "move" } } }):find("A dropdown's choices are texts.", 1, true) ~= nil,
-    }, { true, true, true }, "the misuses of icons and of a dropdown's choices")
-    test.match(#test.misuses(), 3, "the misuses, each once")
+      problem("ui.registerIcon", "test.bad", "####\n#x.#\n#..#\n####"):find("The icon 'test.bad' cannot be read: row 2 has a character other", 1, true) ~= nil
+        and problem("ui.registerIcon", "test.bad", "###\n#.#\n###"):find("not a square of 4 to 64", 1, true) ~= nil
+        and problem("ui.registerIcon", "test.bad", "<svg><circle r='2'/></svg>"):find("an SVG icon needs a viewBox", 1, true) ~= nil,
+    }, { true, true, true, true }, "the misuses of icons, of their registration and of a dropdown's choices")
+    test.match(#test.misuses(), 6, "the misuses, each once")
 
     -- the note beside a label breaks at nearly the column's width, so it takes about as many lines as the note alone, not twice as many
-    local rects = test.session().workspaces[1].windows[1].panels[1].state.rects
+    local rects = test.panel(1).test.rects
     test.match(rects.beside.height < rects.note.height * 1.5, true, "wrapped text in a growing column of a row")
 
     -- in Lua, the tree chooses many nodes: Ctrl adds a node to the chosen ones or takes it out, and Shift chooses the shown nodes from the first
     -- chosen one to the pressed one
     local function state()
-      return test.session().workspaces[1].windows[1].panels[1].state
+      return test.panel(1).test
     end
 
     local box = test.rect(1)
@@ -60,6 +72,18 @@ return {
     x, y = row(4)
     test.click(x, y, nil, "Shift")
     test.match(state().nodes, { "lib", "readme" }, "Shift chooses the nodes from the first chosen one")
+    -- a press on one of the chosen nodes keeps them chosen, so a drag carries them all; a click on one of them, without a drag, chooses it
+    -- alone (OpenECS-std DESIGN 5)
+    x, y = row(4)
+    test.press(x, y)
+    test.match(state().nodes, { "lib", "readme" }, "a press on a chosen node keeps the chosen ones")
+    test.move(x, y - height / 2)
+    x, y = row(1)
+    test.move(x, y)
+    test.release(x, y)
+    test.match(state().nodes, { "lib", "readme" }, "a drag of one of them keeps them chosen")
+    test.click(row(3))
+    test.match(state().nodes, { "lib" }, "a click on one of them chooses it alone")
     test.click(row(2))
     test.match(state().nodes, { "main" }, "a press alone chooses one again")
 
@@ -109,14 +133,14 @@ return {
     test.match(test.menu()[4].chosen, true, "Up goes past the heading and the dimmed entry, round to More")
     test.key("Right")
     local more = test.menu().rect
-    test.match(test.menu(), { { label = "Add ten clicks", chosen = true } }, "the submenu takes the keys")
+    test.match(test.menu(), { { label = "Add ten clicks", chosen = true }, { label = "Even more", chosen = false } }, "the submenu takes the keys")
     test.match(more.x < whole.x, true, "the submenu beside the menu, on its left as the menu is at the window's right edge")
     test.key("Left")
     test.match({ #test.menu(), test.menu()[4] }, { 4, { label = "More", chosen = true } }, "Left closes the submenu alone")
     -- pointing at More opens it too, and pointing at another entry closes it
     test.move(rowAt(2))
     test.move(rowAt(4))
-    test.match(test.menu(), { { label = "Add ten clicks" } }, "pointing opens the submenu")
+    test.match(test.menu()[1], { label = "Add ten clicks" }, "pointing opens the submenu")
     test.move(rowAt(2))
     test.match(#test.menu(), 4, "pointing at another entry closes it")
     test.move(rowAt(4))
@@ -125,6 +149,21 @@ return {
     test.key("Return")
     test.key("Return")
     test.match(state().clicks, 10, "the submenu's entry")
+    -- submenus nest as deep as they are given: five levels below the menu
+    open()
+    for _, label in ipairs({ "More", "Even more", "Much more", "Most", "All", "Add a hundred clicks" }) do
+      test.choose(label)
+    end
+    test.match(state().clicks, 110, "the entry five submenus deep")
+    -- typing searches them all; Backspace takes a letter off the search, and Ctrl+Backspace a word
+    open()
+    test.text("hundred clx")
+    test.key("Backspace")
+    test.match(test.menu().search, "hundred cl", "Backspace takes a letter")
+    test.key("Ctrl+Backspace")
+    test.match({ test.menu().search, test.menu()[1].label }, { "hundred ", "Add a hundred clicks" }, "Ctrl+Backspace takes a word")
+    test.key("Return")
+    test.match(state().clicks, 210, "the search finds the deepest entry")
 
     -- a graph's bars fill its width in the given order, each as high as its share of the highest; the checks left the rows sorted by price,
     -- so the stock is 25, 40 and 12, and the line marks 20 across it
@@ -133,6 +172,13 @@ return {
     test.key("Right")
     test.key("Right")
     test.match(state().tab, "Table", "the tab of the table and the graph")
+    -- a scroll element keeps room for its bar only when its children do not fit
+    local scrolls = state().rects
+    test.match({ scrolls.fitsColumn.width == scrolls.fits.width, scrolls.overflowsColumn.width < scrolls.overflows.width },
+      { true, true }, "a scroll's bar takes its room only when its children overflow")
+    -- a scroll of a fixed width, in a row, measures what it holds again beside its bar, so a text wraps at the narrower width there, in more
+    -- lines than in a scroll of the same width whose content fits
+    test.match(scrolls.overflowsText.height > scrolls.fitsText.height, true, "a text wraps beside a fixed-width scroll's bar")
     local graph = state().rects.graph
     local bar = graph.width / 3
     local function pixel(index, fromBottom)
@@ -144,12 +190,12 @@ return {
 
     -- ui's inspector outlines every element, and names the one under the pointer: the innermost element there, with its id
     local panel = test.rect(1)
-    local state = test.session().workspaces[1].windows[1].panels[1].state
+    local state = test.panel(1).test
     local rect = state.rects.button
     test.call("ui.inspect")
     test.move(panel.x + rect.x + rect.width / 2, panel.y + rect.y + rect.height / 2)
     test.wait(0.2)
-    state = test.session().workspaces[1].windows[1].panels[1].state
+    state = test.panel(1).test
     test.match(state.inspected, { type = "button", id = "button" }, "the inspected element")
     test.call("ui.inspect")
 
@@ -159,7 +205,7 @@ return {
     test.click(panel.x + tab.x + tab.width * 0.02, panel.y + tab.y + tab.height / 2)
     test.key("Left")
     test.key("Left")
-    local list = test.session().workspaces[1].windows[1].panels[1].state.rects.list
+    local list = test.panel(1).test.rects.list
     local folder = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
     local function picture(name)
       local path = folder .. name

@@ -40,6 +40,10 @@ local STATE_VERSION = 1
 
 local MIN_SIZE, MAX_SIZE = 1, 64
 
+-- the brush chip at the canvas's top left, in its surface pixels: a square in the brush's colour, a control that opens the canvas's menu, which
+-- the core's grip does not cover (panel:setControls)
+local CHIP = { x = 8, y = 2, width = 20, height = 20 }
+
 local canvases = {}       -- every open canvas's state, by its panel handle
 local openCanvases = 0   -- counted from the core's events
 local total, saves = 0, 0 -- strokes drawn and canvases saved in every session; the plugin's own state
@@ -273,6 +277,7 @@ function Canvas.create(panel, saved, version)
 
   -- a canvas takes strokes dragged from a canvas, text in their format, and files of it
   panel:acceptDrops({ CLIPBOARD_TYPE, "text", "file-list" })
+  panel:setControls({ CHIP })
 
   -- the plugin owns the timer, so destroy stops it
   canvas.reminder = ecs.timer.start(math.max(1, ecs.setting.get(name("reminderSeconds")) or 30), true, function()
@@ -287,6 +292,11 @@ end
 function Canvas:destroy()
   self.reminder:stop()
   canvases[self.panel] = nil
+end
+
+-- paints the brush chip in the colour of the canvas's brush
+function Canvas:paintChip(surface)
+  surface:fill(CHIP.x, CHIP.y, CHIP.width, CHIP.height, hex(self.brush and self.brush.color or settingColor()))
 end
 
 function Canvas:draw(surface)
@@ -306,6 +316,10 @@ function Canvas:draw(surface)
     if right < 0 then
       surface:changed(0, 0, 0, 0) -- nothing new
     else
+      -- the chip is painted again over a new stroke, and its rectangle changed with it
+      self:paintChip(surface)
+      left, top = math.min(left, CHIP.x), math.min(top, CHIP.y)
+      right, bottom = math.max(right, CHIP.x + CHIP.width), math.max(bottom, CHIP.y + CHIP.height)
       surface:changed(left, top, right - left, bottom - top)
     end
   else
@@ -314,6 +328,7 @@ function Canvas:draw(surface)
     paint(surface.width, surface.height, strokes, function(x, y, count, color)
       surface:fill(x, y, count, 1, hex(color))
     end)
+    self:paintChip(surface)
   end
 
   -- the strokes and points painted; clearing the canvas gives it a new table of strokes, which paints it all again
@@ -329,6 +344,11 @@ function Canvas:event(event)
     if not panel:startDrag(CLIPBOARD_TYPE, strokesToText(self.strokes)) then
       ecs.log.warn("Cannot drag the strokes.")
     end
+  elseif event.type == "pointerDown" and (event.button == 3 or (event.button == 1 and event.x >= CHIP.x and event.x < CHIP.x + CHIP.width
+        and event.y >= CHIP.y and event.y < CHIP.y + CHIP.height)) then
+    -- a right press, or a left one on the brush chip, opens the core's menu at the pointer, with the canvas's own functions, which run on it;
+    -- an entry without a label shows its function's description and keys. The menu takes the release, and the canvas still gets its pointerUp
+    panel:openMenu({ { run = name("clear") }, { run = name("export") } })
   elseif event.type == "pointerDown" and event.button == 1 then
     local brush = self.brush
     table.insert(self.strokes,
@@ -483,6 +503,9 @@ function Canvas:canvasPpm()
   return ppm
 end
 
+-- the file of the last export, where import's dialog starts: an open dialog given a file starts in its folder (OpenECS DESIGN 7.7)
+local lastExport
+
 local function exportChosen(id, files)
   local panel = ecs.layout.findPanel(id)
   local canvas = panel and files and canvases[panel]
@@ -491,6 +514,7 @@ local function exportChosen(id, files)
     return
   end
 
+  lastExport = files[1]
   -- the canvas is painted and written at once; sketch_c does both on a worker thread
   local image = canvas:canvasPpm()
   ecs.log.debug(("Canvas %d is painted; writing %s."):format(id, files[1]))
@@ -593,6 +617,19 @@ function services.open(path)
   canvas.panel:redraw()
 end
 
+-- opens a canvas with the strokes of a file that the system's open dialog chooses, which starts where the last export went
+function services.import()
+  local shown = ecs.dialog.show({ type = "openFile", filters = { { name = "Strokes", pattern = "txt" } }, location = lastExport }, function(files)
+    if files and files[1] then
+      services.open(files[1])
+    end
+  end)
+
+  if not shown then
+    ecs.log.warn("Cannot show the import dialog.")
+  end
+end
+
 function services.openBeside(panel)
   local opened = ecs.layout.open(name("canvas"), nil, panel, "right")
 
@@ -601,11 +638,12 @@ function services.openBeside(panel)
   end
 end
 
--- focuses an open canvas, one in the current workspace first, or opens one, as a menu entry that shows a panel does
+-- focuses an open canvas of the current workspace, or opens one in it, as a menu entry that shows a panel does: a canvas in another
+-- workspace is left there
 function services.showCanvas()
   local shown = ecs.layout.findByType(name("canvas"))
 
-  if shown then
+  if shown and shown.workspace == ecs.workspace.getCurrent() then
     ecs.layout.focus(shown)
   elseif not ecs.layout.open(name("canvas")) then
     ecs.log.warn("Cannot open a canvas.")
@@ -650,9 +688,21 @@ function services.highlight()
 end
 
 function services.nextWorkspace()
-  local next = ecs.workspace.getCurrent() % ecs.workspace.getCount() + 1
-  ecs.workspace.switch(next)
-  ecs.log.info(("Workspace %d, '%s'."):format(next, ecs.workspace.getName(next)))
+  -- the workspaces' numbers may have gaps, so the list gives the ones they have, in order
+  local workspaces = ecs.workspace.list()
+  local current = ecs.workspace.getCurrent()
+  -- the first workspace after the current one, or the first of all after the last
+  local next = workspaces[1]
+
+  for _, workspace in ipairs(workspaces) do
+    if workspace.number > current then
+      next = workspace
+      break
+    end
+  end
+
+  ecs.workspace.switch(next.number)
+  ecs.log.info(("Workspace %d, '%s'."):format(next.number, next.name))
 end
 
 -- calls a function with every open canvas and its number of strokes; the function is valid only during the call
@@ -724,9 +774,10 @@ ecs.service.register({
   copy = { sig = "void(handle<ecs.panel>)", doc = "Copy the canvas's strokes", fn = services.copy },
   paste = { sig = "void(handle<ecs.panel>)", doc = "Paste strokes", fn = services.paste },
   open = { sig = "void(string)", doc = "Open a canvas with the strokes of a file", fn = services.open },
+  import = { sig = "void(handle<ecs.panel>)", doc = "Open a canvas with the strokes of a file that a dialog chooses", fn = services.import },
   openBeside = { sig = "void(handle<ecs.panel>)", doc = "Open a canvas beside this one", fn = services.openBeside },
   gather = { sig = "void(handle<ecs.panel>)", doc = "Gather every canvas into this group", fn = services.gather },
-  showCanvas = { sig = "void()", doc = "Focus an open canvas, or open one", fn = services.showCanvas },
+  showCanvas = { sig = "void()", doc = "Focus an open canvas of this workspace, or open one here", fn = services.showCanvas },
   closeOthers = { sig = "int(handle<ecs.panel>)", doc = "Close the other canvases", fn = services.closeOthers },
   nextWorkspace = { sig = "void()", doc = "Switch to the next workspace", fn = services.nextWorkspace },
   highlight = { sig = "void()", doc = "Draw in yellow for this run, or with the brush's own colour again", fn = services.highlight },
@@ -740,11 +791,15 @@ ecs.service.register({
   },
 })
 
--- default keys that work while a canvas has the focus; the canvas's menu shows the same functions with their keys
-for key, service in pairs({ Delete = "clear", ["Ctrl+E"] = "export", ["Ctrl+C"] = "copy", ["Ctrl+V"] = "paste", ["Ctrl+B"] = "openBeside", ["Ctrl+G"] = "gather" }) do
-  ecs.key.bind(name("canvas"), key, name(service))
-  ecs.panel.addMenuEntry(name("canvas"), name(service))
+-- default keys that work while a canvas has the focus; the canvas's menu, the menu named by the panel type, shows the same functions with
+-- their keys, after the core's entries, in this order
+for order, binding in ipairs({ { "Delete", "clear" }, { "Ctrl+E", "export" }, { "Ctrl+C", "copy" }, { "Ctrl+V", "paste" }, { "Ctrl+B", "openBeside" }, { "Ctrl+G", "gather" } }) do
+  ecs.key.bind(name("canvas"), binding[1], name(binding[2]))
+  ecs.menu.add(name("canvas"), { name(binding[2]), order = order })
 end
+
+-- as sketch_c, Ctrl+O imports, without an entry in the canvas's menu
+ecs.key.bind(name("canvas"), "Ctrl+O", name("import"))
 
 -- the plugin's own name as the scope binds a key for all of its panel types: Ctrl+H highlights while the canvas or the clock has the focus
 ecs.key.bind(NAME, "Ctrl+H", name("highlight"))

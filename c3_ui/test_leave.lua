@@ -5,7 +5,7 @@ return {
   run = function(test)
     local box = test.rect(1)
     local function state()
-      return test.session().workspaces[1].windows[1].panels[1].state
+      return test.panel(1).test
     end
     -- whether a popup shows, such as a tooltip
     local function popup()

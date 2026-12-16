@@ -7,7 +7,7 @@ return {
     local panel = test.rect(1)
 
     local function state()
-      return test.panel(1).state
+      return test.panel(1).test
     end
 
     local function at(id, across)
@@ -32,13 +32,7 @@ return {
     test.click(at("limit", 1 / 6))
     test.click(at("start"))
 
-    for _ = 1, 200 do
-      if not state().running then
-        break
-      end
-
-      test.wait(0.05)
-    end
+    test.waitUntil(function() return not state().running end, 10, "the workers")
 
     test.match(state(), { running = false, primes = 9592, chunks = 40 }, "the primes below 100000, after the plugin came back")
   end,

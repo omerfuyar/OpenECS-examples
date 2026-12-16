@@ -16,9 +16,16 @@ return {
     local function state()
       return test.panel(runner).state
     end
-    test.match(test.panel(logId).state.show, "info", "the preset's console.show starts the console at Info")
+    test.match(test.panel(logId).test.show, "info", "the preset's console.show starts the console at Info")
     local mark = state().folder .. "main.lua.3"
     os.remove(mark)
+    local function exists(path)
+      local file = io.open(path, "rb")
+      if file then
+        file:close()
+      end
+      return file ~= nil
+    end
 
     -- a run clears the console, as the runner chooses, and adds two entries, the second added twice, which stacks; the core's lines
     -- that came in before differ on each machine
@@ -26,34 +33,24 @@ return {
     test.click(button.x + 30, button.y + 24)
     test.match(state(), { entries = 2, count = 2 }, "Run adds two entries, and the repeated one stacks")
     test.wait()
-    local count = test.panel(logId).state.rects.count
+    local count = test.panel(logId).test.rects.count
     assert(count, "the stacked entry shows its count, ×2")
-    assert(count.height > test.panel(logId).state.rects.sort.height * 0.5, "a quarter larger than the text, so it stands out")
+    assert(count.height > test.panel(logId).test.rects.sort.height * 0.5, "a quarter larger than the text, so it stands out")
 
     -- the error's entry names main.lua at line 3, above its text: a click runs console.editor with the file's path in the
     -- console's folder; touch is a program of Linux, so the click is checked there. The program may take seconds to start on a slow machine
     if package.config:sub(1, 1) == "/" then
       test.click(log.x + 166, log.y + 151)
-      local found = false
-      for _ = 1, 400 do
-        local file = io.open(mark, "rb")
-        if file then
-          file:close()
-          found = true
-          break
-        end
-        test.wait(0.05)
-      end
-      assert(found, "the click ran the command of console.editor")
+      test.waitUntil(function() return exists(mark) end, 20, "the click ran the command of console.editor")
       os.remove(mark)
     end
 
     test.click(log.x + 225, log.y + 151)
-    test.match(state(), { shown = 1 }, "a click on the error's own link calls its function")
+    test.match(state(), { shown = 1, links = { "Show" } }, "a click on the error's own link calls its function; main.lua is no setting")
 
     -- a click on an entry chooses it, and Ctrl+C copies its text, with how many times it stacked
     test.click(log.x + 400, log.y + 169)
-    test.match(test.panel(logId).state, { chosen = "main.lua:3: attempt to call a nil value" }, "a click chooses the entry")
+    test.match(test.panel(logId).test, { chosen = "main.lua:3: attempt to call a nil value" }, "a click chooses the entry")
     test.key("Ctrl+C")
     test.match(state(), { clipboard = "main.lua:3: attempt to call a nil value (×2)" }, "Ctrl+C copies the chosen entry")
     test.wait(0.5)
@@ -62,22 +59,12 @@ return {
     -- entry names neither, and the error's runs console.editor, as a click on its place does
     test.click(log.x + 400, log.y + 102)
     test.click(log.x + 400, log.y + 102)
-    test.match(test.panel(logId).state, { chosen = "Running main.lua\nstarted" }, "a double click on an entry without a place chooses it")
+    test.match(test.panel(logId).test, { chosen = "Running main.lua\nstarted" }, "a double click on an entry without a place chooses it")
     test.wait(0.5)
     if package.config:sub(1, 1) == "/" then
       test.click(log.x + 400, log.y + 169)
       test.click(log.x + 400, log.y + 169)
-      local found = false
-      for _ = 1, 100 do
-        local file = io.open(mark, "rb")
-        if file then
-          file:close()
-          found = true
-          break
-        end
-        test.wait(0.05)
-      end
-      assert(found, "a double click on the error ran the command of console.editor")
+      test.waitUntil(function() return exists(mark) end, 5, "a double click on the error ran the command of console.editor")
       os.remove(mark)
       test.wait(0.5)
     end
@@ -91,39 +78,46 @@ return {
 
     -- the Show dropdown shows the entries from a level up, at once, which the panel's state keeps: Error hides the info's entry,
     -- and Info shows it again; the setting console.show stays as the preset set it
-    local function show(choice)
-      local dropdown = test.panel(logId).state.rects.show
+    local function show(level)
+      local dropdown = test.panel(logId).test.rects.show
       test.click(log.x + dropdown.x + dropdown.width / 2, log.y + dropdown.y + dropdown.height / 2)
       local levels = test.popup(1)
       assert(levels, "the Show dropdown opens its levels")
-      test.click(levels.x + 20, levels.y + levels.height * (choice * 2 - 1) / 8)
+      -- Show offers only the levels that have entries, so a machine that logs no debug line has three rows (OpenECS-std DESIGN 31): the
+      -- level is clicked at its place among those offered
+      local offered, choice = test.panel(logId).test.offered, nil
+      for i, name in ipairs(offered) do
+        choice = name == level and i or choice
+      end
+      assert(choice, "Show offers " .. level)
+      test.click(levels.x + 20, levels.y + levels.height * (choice * 2 - 1) / (#offered * 2))
       test.wait()
     end
     -- the counts are taken from the console, as a machine may log a line meanwhile, such as one that its clipboard is missing. A machine whose
     -- GPU cannot present to a popup's window logs that once, at its first popup (OpenECS DESIGN 5.3), so the dropdown opens and closes first
-    local dropdown = test.panel(logId).state.rects.show
+    local dropdown = test.panel(logId).test.rects.show
     test.click(log.x + dropdown.x + dropdown.width / 2, log.y + dropdown.y + dropdown.height / 2)
     test.key("Escape")
     test.wait()
-    local all = test.panel(logId).state.shown
-    show(1)
-    test.match(test.panel(logId).state.show, "error", "Error is chosen")
+    local all = test.panel(logId).test.shown
+    show("error")
+    test.match(test.panel(logId).test.show, "error", "Error is chosen")
     test.match(test.setting("console.show"), "Info", "a console's Show does not change the setting")
-    assert(test.panel(logId).state.shown < all, "Error hides the info's entry, at once")
-    test.match(test.panel(logId).state.sources.program, 2, "a source's checkbox counts the entries of the level shown: the error, twice")
-    show(3)
-    test.match(test.panel(logId).state, { show = "info", shown = all }, "and Info shows every entry again")
-    test.match(test.panel(logId).state.sources.program, 3, "and the source counts the info too")
+    assert(test.panel(logId).test.shown < all, "Error hides the info's entry, at once")
+    test.match(test.panel(logId).test.sources.program, 2, "a source's checkbox counts the entries of the level shown: the error, twice")
+    show("info")
+    test.match(test.panel(logId).test, { show = "info", shown = all }, "and Info shows every entry again")
+    test.match(test.panel(logId).test.sources.program, 3, "and the source counts the info too")
 
     -- the search, at the bar's start, shows only the entries that hold its text
     test.click(log.x + 100, log.y + 16)
     test.text("NIL")
     test.wait()
-    test.match(test.panel(logId).state, { shown = 1 }, "the search shows the error alone")
+    test.match(test.panel(logId).test, { shown = 1 }, "the search shows the error alone")
     test.key("Ctrl+A")
     test.key("Backspace")
     test.wait()
-    test.match(test.panel(logId).state, { shown = all }, "and every entry when it is empty")
+    test.match(test.panel(logId).test, { shown = all }, "and every entry when it is empty")
 
     test.click(log.x + log.width - 34, log.y + 16)
     test.match(state(), { entries = 0 }, "Clear empties the console")
@@ -132,23 +126,28 @@ return {
     test.call("runner.warn")
     test.match(state(), { entries = 1, source = "runner", text = "The runner warns." }, "the warning comes in, from its plugin")
     test.click(log.x + 68, log.y + 48)
-    test.match(test.panel(logId).state, { hiddenSources = { runner = true }, shown = 0 }, "the source's checkbox hides its entries")
+    test.match(test.panel(logId).test, { hiddenSources = { runner = true }, shown = 0 }, "the source's checkbox hides its entries")
     test.click(log.x + 68, log.y + 48)
-    test.match(test.panel(logId).state, { hiddenSources = {}, shown = 1 }, "and shows them again")
+    test.match(test.panel(logId).test, { hiddenSources = {}, shown = 1 }, "and shows them again")
+    test.click(log.x + log.width - 34, log.y + 16)
+
+    -- an entry that names a setting that a plugin declared, and a folder, gets links to them of itself
+    test.call("runner.named")
+    test.match(state(), { links = { "Open the setting console.editor", "Open the folder" } }, "a setting and a folder that an entry names are links")
     test.click(log.x + log.width - 34, log.y + 16)
 
     -- a long console builds only the entries in view, and follows the last; Up chooses the entries above, which were not built, and
     -- scrolls to each
     test.call("runner.many")
     test.wait(0.2)
-    test.match(test.panel(logId).state.shown, 500, "the long console's entries")
-    assert(test.panel(logId).state.built < 100, "a long console builds only the entries in view")
+    test.match(test.panel(logId).test.shown, 500, "the long console's entries")
+    assert(test.panel(logId).test.built < 100, "a long console builds only the entries in view")
     test.click(log.x + 400, log.y + log.height - 20)
-    test.match(test.panel(logId).state.chosen, "entry 500", "the long console follows its last entry")
+    test.match(test.panel(logId).test.chosen, "entry 500", "the long console follows its last entry")
     for _ = 1, 30 do
       test.key("Up")
     end
-    test.match(test.panel(logId).state.chosen, "entry 470", "Up chooses entries that were not built")
-    assert(test.panel(logId).state.built < 100, "and the console still builds only the entries in view")
+    test.match(test.panel(logId).test.chosen, "entry 470", "Up chooses entries that were not built")
+    assert(test.panel(logId).test.built < 100, "and the console still builds only the entries in view")
   end,
 }

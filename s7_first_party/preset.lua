@@ -10,6 +10,9 @@ return {
   -- the core's settings file loads settings, panels and launcher for every tool; a preset names them too when it needs them, as a test loads only the preset's plugins
   depends = { shapes = "0.1", settings = "0.1", panels = "0.1", launcher = "0.1" },
   pluginsDir = ".",
+  themes = {
+    studio = { ["ecs.colorAccent"] = "#EC5AA4" },
+  },
   workspaces = {
     { name = "Main", windows = { { panels = { { type = "shapes.square" } } } } },
   },

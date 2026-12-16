@@ -17,7 +17,13 @@ return {
     test.match({ call("write", root .. "a/b/one.txt", "first") }, { true }, "write makes the folders above the file")
     test.match({ call("write", root .. "a/b/one.txt", "one\0two") }, { true }, "write replaces the file")
     test.match(call("read", root .. "a/b/one.txt"), "one\0two", "read gives the bytes")
-    test.match(call("info", root .. "a/b/.one.txt.new"), nil, "write leaves no hidden file behind")
+    test.match(call("list", root .. "a/b/", ".one.txt.*new"), {}, "write leaves no hidden file behind")
+    -- each write's hidden file has a name of its own, so a file that a stopped write left there stops no other
+    test.match({ call("write", root .. "a/b/.one.txt.new", "left") }, { true }, "a hidden file as an old write left it")
+    test.match({ call("write", root .. "a/b/one.txt", "one\0two") }, { true }, "write passes by a hidden file left there")
+    test.match(call("read", root .. "a/b/.one.txt.new"), "left", "and leaves it as it was")
+    test.match(#call("list", root .. "a/b/", ".one.txt.*new"), 1, "and leaves no hidden file of its own")
+    call("remove", root .. "a/b/.one.txt.new")
     -- readPart gives a part, fewer bytes at the end, and an empty text past it
     test.match(call("readPart", root .. "a/b/one.txt", 4, 2), "tw", "readPart gives a part")
     test.match(call("readPart", root .. "a/b/one.txt", 4, 100), "two", "fewer bytes at the end")
@@ -56,6 +62,34 @@ return {
     end
     local trashed, gone = call("trash", root .. "a")
     test.match({ trashed == nil, gone ~= nil }, { true, true }, "a path that is not there is not trashed")
+
+    -- setExecutable gives a file the mark that lets it run, where the system has one, and takes it away
+    call("write", root .. "run.sh", "#!/bin/sh\nexit 7\n")
+    test.match({ call("setExecutable", root .. "run.sh", true) }, { true }, "setExecutable marks a file")
+    if package.config:sub(1, 1) == "/" then
+      local ran = { os.execute("'" .. root .. "run.sh'") }
+      test.match(ran[#ran], 7, "the marked file runs")
+      test.match({ call("setExecutable", root .. "run.sh", false) }, { true }, "setExecutable takes the mark away")
+      ran = { os.execute("'" .. root .. "run.sh' 2>/dev/null") }
+      test.match(ran[#ran] ~= 7, true, "the file without the mark does not run")
+    end
+    local marked, missing = call("setExecutable", root .. "nothing.sh", true)
+    test.match({ marked == nil, missing ~= nil }, { true, true }, "a file that is not there is not marked, and fs says why")
+
+    -- currentFolder is the folder the program started in, whole and ending with /, which a relative path does not start at
+    local current = call("currentFolder")
+    test.match({ type(current), current:sub(-1), current:find("\\", 1, true) }, { "string", "/" }, "currentFolder is whole, with / between its folders and at its end")
+    test.match(call("isInside", current .. "a.txt", current), true, "a file in the working folder is inside it")
+
+    -- isInside compares full forms: a folder is inside itself, .. is passed through, and a name that only starts the same is not inside
+    test.match(call("isInside", root, root), true, "a folder is inside itself")
+    test.match(call("isInside", root .. "a/b/../c.txt", root .. "a"), true, "a path through .. that stays is inside")
+    test.match(call("isInside", root .. "a/../../outside.txt", root), false, "a path through .. that leaves is not inside")
+    test.match(call("isInside", root .. "ab/c.txt", root .. "a"), false, "a name that starts as the folder's is not inside it")
+    -- the executable's folder may have Windows's \, as SDL gives it, so the drive is read after / takes its place
+    test.match(call("isInside", root .. "a.txt", (root:gsub("\\", "/")):match("^%a:/") or "/"), true, "every full path is inside the root")
+    local windows = package.config:sub(1, 1) == "\\"
+    test.match(call("isInside", root:upper() .. "A.TXT", root), windows, "on Windows, a path in another case is inside; elsewhere it is not")
 
     call("remove", root)
     test.match(test.errors(), {}, "the errors")

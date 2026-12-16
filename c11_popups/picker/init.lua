@@ -1,6 +1,7 @@
 -- A panel whose colour a right-click menu chooses. The menu is a popup: it draws itself and gets its own events. Its row More opens a
 -- submenu, a popup opened from the menu's popup, beside it. The title bar's field Find a colour, or Ctrl+F, opens a finder below the field:
--- a popup that takes typed text, and shows the colours whose names hold it.
+-- a popup that takes typed text, and shows the colours whose names hold it. The menu Colour of the title bar, which the preset names, holds
+-- the plugin's items: a submenu made each time it opens, the finder, and a reset that is dimmed while it has nothing to do.
 
 local ecs = require("ecs")
 
@@ -219,6 +220,13 @@ end
 
 -- the pickers, so the finder opens for the one that has the focus, or the first
 local pickers = {}
+local FIRST = "#4C566A" -- a new picker's colour
+
+-- the picker that the title bar's menus act on: the focused one, or the first
+local function current()
+  local focus = ecs.layout.getFocus()
+  return focus and pickers[focus.id] or select(2, next(pickers))
+end
 
 ecs.service.register({
   find = {
@@ -233,14 +241,84 @@ ecs.service.register({
       end
     end,
   },
+  reset = {
+    sig = "void()",
+    doc = "Reset the colour",
+    fn = function()
+      local picker = current()
+
+      if picker then
+        picker.color = FIRST
+        picker.panel:redraw()
+      end
+    end,
+  },
+  addButtons = {
+    sig = "void(int count)",
+    doc = "Add a field Find and buttons named by their numbers to the right of the title bar, as a test does to fill the title bar",
+    fn = function(count)
+      ecs.menu.add("ecs.titleBar", { "picker.find", label = "Find", side = "right", look = "field", order = 10 })
+
+      for i = 1, count do
+        ecs.menu.add("ecs.titleBar", { "picker.find", label = tostring(i), side = "right", order = 10 + i })
+      end
+    end,
+  },
 })
+
+-- a button at the right of the title bar, drawn as a field with its keys; a click opens the finder below it; the items of ecs.titleBar are
+-- the title bar's buttons, in their order
+ecs.menu.add("ecs.titleBar", { "picker.find", label = "Find a colour", side = "right", look = "field", width = 200 })
+
+-- the menu Colour: an item of entries is a submenu made each time the menu opens, and each of its entries runs its onClick; groups are set
+-- apart by lines, and come in the order of the lowest order in each
+ecs.menu.add("Colour", {
+  label = "Choose", group = "choose", order = 10,
+  entries = function()
+    local picker, entries = current(), {}
+
+    for _, choice in ipairs({ CHOICES[1], CHOICES[2], CHOICES[3], CHOICES[4], MORE[1], MORE[2] }) do
+      entries[#entries + 1] = {
+        label = choice[1],
+        checked = picker and picker.color == choice[2],
+        onClick = function()
+          local chosen = current()
+
+          if chosen then
+            chosen.color = choice[2]
+            chosen.panel:redraw()
+          end
+        end,
+      }
+    end
+
+    return entries
+  end,
+})
+ecs.menu.add("Colour", { "picker.find", label = "Find…", group = "choose", order = 20 })
+
+-- a label and the state of the entry come from functions, asked each time the menu opens
+ecs.menu.add("Colour", {
+  "picker.reset", group = "reset", order = 30,
+  label = function()
+    local picker = current()
+    return picker and picker.color ~= FIRST and "Reset to grey" or "Reset"
+  end,
+  enabled = function()
+    local picker = current()
+    return picker ~= nil and picker.color ~= FIRST or "The colour is grey already."
+  end,
+})
+
+-- a panel type's menu, a right click on its tab, shows its own items after the core's
+ecs.menu.add("picker.panel", { "picker.reset" })
 
 -- each panel's state is an object of Picker, whose functions are methods
 local Picker = {}
 Picker.__index = Picker
 
 function Picker.create(panel, saved)
-  local picker = setmetatable({ panel = panel, color = saved and saved.color or "#4C566A", scale = 1 }, Picker)
+  local picker = setmetatable({ panel = panel, color = saved and saved.color or FIRST, scale = 1 }, Picker)
   pickers[panel.id] = picker
   return picker
 end

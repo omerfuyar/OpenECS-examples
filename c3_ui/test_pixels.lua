@@ -7,7 +7,7 @@ return {
   preset = "preset_pixels.lua",
   run = function(test)
     local function surface(number)
-      return test.session().workspaces[number].windows[1].panels[1].state.surface
+      return test.panel(number).test.surface
     end
 
     test.match(surface(1), "pixels", "the panel in Lua draws into pixels")

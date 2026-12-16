@@ -6,7 +6,7 @@ return function(test, number, name)
   local panel = test.rect(number)
 
   local function state()
-    return test.panel(number).state
+    return test.panel(number).test
   end
 
   -- the middle of an element, or a place along it, in the window

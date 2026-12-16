@@ -1,6 +1,6 @@
 -- the files panel shows the tool's folder as a tree of its folders beside a grid of the chosen folder's files: a click on a folder of the
--- tree chooses it, a double click or Return shows it in the grid, and its arrow, Right and Left open or close it; a click on a tile chooses a file and a double click opens it, through
--- the tool's handlers; it follows the folder's changes, and its right click's menu makes the tool's own kind of file, renames, and deletes into the
+-- tree chooses it, a double click or Return shows it in the grid, and its arrow, Right and Left open or close it; a click on a tile chooses a file through
+-- the tool's handler, and a double click opens it with its kind's open; it follows the folder's changes, and its right click's menu makes the tool's own kind of file, renames, and deletes into the
 -- system's trash, a folder with all in it
 return {
   preset = "preset.lua",
@@ -41,7 +41,7 @@ return {
     local folder = notes().folder
     -- files that a run that stopped early left go first
     for _, name in ipairs({ "milk.txt", "bread.txt", "banana.txt", "dropped.txt", "dropped 2.txt", "fruit/dropped.txt", "fruit/dropped 2.txt",
-      "fruit/apples.txt", "box/inside.txt", "box", "zebra crossing on a very long road.txt" }) do
+      "fruit/dropped note.txt", "fruit/apples.txt", "box/inside.txt", "box", "zebra crossing on a very long road.txt" }) do
       test.call("fs.remove", folder .. name)
     end
     if trash then
@@ -52,7 +52,7 @@ return {
     local files = idOf("files.tree")
     local panel = test.rect(files)
     local function state()
-      return test.panel(files).state
+      return test.panel(files).test
     end
     -- the tree's rows, below the top row of the switch, the lock and the search: the folder itself, then its folders by name
     local function row(i)
@@ -76,8 +76,8 @@ return {
 
     -- the tree shows the folders only: the folder, then fruit; below them is nothing to choose, as apples.txt and plumber.txt are in the grid
     test.match(state(), { dir = "", treeShown = true, treeWidth = 160 }, "the top folder shows, with the tree")
-    -- each tile shows a picture of its kind: a folder, a page of text for a .txt, and the tool's own for the plumber's note
-    test.match(state().icons, { fruit = "folder", ["apples.txt"] = "fileText", ["plumber.txt"] = "file" }, "the tiles' pictures")
+    -- each tile shows a picture of its kind of fs's: a folder, and a page of text for the tool's notes
+    test.match(state().icons, { fruit = "folder", ["apples.txt"] = "fileText", ["plumber.txt"] = "fileText" }, "the tiles' pictures")
     test.click(row(3))
     test.match(state(), { dir = "" }, "the tree has no third row: its files are not in it")
     -- every tree's rule (OpenECS-std DESIGN 5): a click on fruit chooses it, for its menu and keys, and neither opens it nor moves the grid;
@@ -157,6 +157,12 @@ return {
     top()
     test.wait(0.5)
 
+    -- over the divider, the pointer shows two arrows across, as over a divider between panels, and the default shape again off it
+    test.move(panel.x + 173, panel.y + 300)
+    test.match(state(), { cursor = "resizeX" }, "the pointer over the divider")
+    test.move(panel.x + 300, panel.y + 300)
+    test.match(state(), { cursor = "default" }, "the pointer off the divider")
+
     -- the divider between the tree and the grid changes the tree's width at a drag, and the panel's saved state keeps it
     test.drag(panel.x + 173, panel.y + 300, panel.x + 253, panel.y + 300)
     test.match(state(), { treeWidth = 240 }, "the drag widens the tree")
@@ -198,7 +204,7 @@ return {
     -- a right click beside the tiles opens the menu of New: a folder, the tool's note, or a file; the note's entry asks for a name in a
     -- field above the files, which has the keys, and Return makes it with the tool's make
     test.click(besideTiles[1], besideTiles[2], 3)
-    test.choose("New note")
+    test.choose("New") test.choose("Note")
     -- the field shows, and takes the keys, at the panel's next draw
     test.wait()
     test.text("milk")
@@ -246,18 +252,18 @@ return {
 
     -- the search field in the top row shows in the grid only the files whose name holds its text, whatever its case, in every folder below
     -- the shown one
-    test.click(panel.x + panel.width - 80, panel.y + 20)
+    test.click(panel.x + panel.width - 140, panel.y + 20)
     test.text("PLUM")
     test.wait()
     test.click(tile(1))
     test.match(notes(), { chosen = "plumber.txt" }, "the search shows only plumber.txt")
-    test.click(panel.x + panel.width - 80, panel.y + 20)
+    test.click(panel.x + panel.width - 140, panel.y + 20)
     test.key("Ctrl+A")
     test.text("kiwi")
     test.wait()
     test.click(tile(1))
     test.match(notes(), { chosen = "fruit/kiwi.txt" }, "the search finds kiwi.txt in fruit")
-    test.click(panel.x + panel.width - 80, panel.y + 20)
+    test.click(panel.x + panel.width - 140, panel.y + 20)
     test.key("Ctrl+A")
     test.key("Backspace")
     test.wait()
@@ -302,7 +308,12 @@ return {
     assert(waitFor(function()
       return exists(folder .. "fruit/dropped 2.txt")
     end), "dropped on a folder in the tree, into the folder")
-    for _, name in ipairs({ "dropped.txt", "dropped 2.txt", "fruit/dropped.txt", "fruit/dropped 2.txt" }) do
+    -- data of another type goes to the tool's handler of that type, with the folder under the pointer: here text makes a note
+    test.dropText(x, y, "Dropped words.")
+    assert(waitFor(function()
+      return exists(folder .. "fruit/dropped note.txt")
+    end), "dropped text goes to the tool's handler, with the folder")
+    for _, name in ipairs({ "dropped.txt", "dropped 2.txt", "fruit/dropped.txt", "fruit/dropped 2.txt", "fruit/dropped note.txt" }) do
       test.call("fs.remove", folder .. name)
     end
     test.call("fs.remove", outside)
@@ -318,6 +329,20 @@ return {
       return exists(folder .. "fruit/apples.txt") and not exists(folder .. "apples.txt")
     end), "a tile dragged onto fruit in the tree moves apples.txt into it")
     assert(test.call("fs.move", folder .. "fruit/apples.txt", folder .. "apples.txt"))
+    test.wait(0.5)
+    top()
+
+    -- a tile dragged onto a folder of the grid's path above it moves its file there, as with the tree hidden: kiwi.txt, in fruit, onto
+    -- the path's first folder, the top
+    test.click(tile(1))
+    test.click(tile(1))
+    test.match(state().dir, "fruit/", "fruit shows, for the drag onto its path")
+    x, y = tile(2)
+    test.drag(x, y, panel.x + 210, panel.y + 50)
+    assert(waitFor(function()
+      return exists(folder .. "kiwi.txt") and not exists(folder .. "fruit/kiwi.txt")
+    end), "a tile dragged onto the path's top moves kiwi.txt into it")
+    assert(test.call("fs.move", folder .. "kiwi.txt", folder .. "fruit/kiwi.txt"))
     test.wait(0.5)
     top()
 
@@ -356,11 +381,19 @@ return {
     test.click(opened.x + 50, opened.y + 20)
     test.wait()
     test.match(state(), { selected = "fruit/kiwi.txt", dir = "fruit/", open = { [""] = true } }, "Show in Files shows kiwi.txt in fruit")
+    -- Show in Files again, of the file that the panel shows already, leaves the panel as it is: the top folder closed in the tree stays closed
+    test.click(panel.x + 34 - 16, panel.y + 49)
+    test.wait()
+    assert(not state().open[""], "the arrow closes the top folder")
+    test.click(opened.x + 50, opened.y + 20)
+    test.wait()
+    test.match(state(), { selected = "fruit/kiwi.txt", dir = "fruit/" }, "kiwi.txt stays chosen")
+    assert(not state().open[""], "a file shown already leaves the panel as it is")
     top()
 
     -- a folder made after the panel opened is watched too: a file that another program writes into it shows when the folder shows
     test.click(besideTiles[1], besideTiles[2], 3)
-    test.choose("New folder")
+    test.choose("New") test.choose("Folder")
     test.wait()
     test.text("box")
     test.key("Return")

@@ -57,7 +57,7 @@ end
 local IDS = { "add", "break", "forget", "level" }
 
 -- not read back; the test reads the panel's values, its history, and where its elements are, in layout units, here
-function Tally:saveState()
+function Tally:testState()
   local rects = {}
 
   for _, id in ipairs(IDS) do
@@ -87,7 +87,7 @@ function Note:view()
 end
 
 -- not read back; the test reads where the buttons are, in layout units, here
-function Note:saveState()
+function Note:testState()
   return { rects = { tally = ui.rect(self.panel, "tally"), none = ui.rect(self.panel, "none") } }
 end
 
@@ -96,7 +96,7 @@ ecs.panel.registerType(ui.panelType({
   title = "Note",
   create = Note.create,
   view = Note.view,
-  saveState = Note.saveState,
+  testState = Note.testState,
 }))
 
 ecs.panel.registerType(ui.panelType({
@@ -105,5 +105,5 @@ ecs.panel.registerType(ui.panelType({
   redrawOn = { "history.changed" },
   create = Tally.create,
   view = Tally.view,
-  saveState = Tally.saveState,
+  testState = Tally.testState,
 }))

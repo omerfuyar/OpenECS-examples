@@ -41,12 +41,8 @@ return function(test, fn)
   test.key("Escape")
   assert(not pcall(test.popup, 1), "Escape closed the finder")
 
-  -- without a width, a field is as wide as its label and keys; any number of buttons go at the right, in the list's order, while they fit
-  local buttons = { { fn, label = "Find", side = "right", look = "field" } }
-  for i = 1, 10 do
-    buttons[#buttons + 1] = { fn, label = tostring(i), side = "right" }
-  end
-  test.setSetting("ecs.titleButtons", buttons)
+  -- without a width, a field is as wide as its label and keys; any number of buttons go at the right, in their order, while they fit
+  test.call(fn:match("^[^.]+") .. ".addButtons", 10)
   local labels, narrow = {}, nil
   for _, part in ipairs(test.titleBar()) do
     if part.side == "right" then
@@ -54,8 +50,7 @@ return function(test, fn)
       narrow = part.label == "Find" and part or narrow
     end
   end
-  test.match(labels, { "Find", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" }, "every button at the right, in order")
+  test.match(labels, { "Find a colour", "Find", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" }, "every button at the right, in order")
   local width = narrow and narrow.rect.width or 0
   test.match(width < 200 and width > 40, true, "a field without a width fits its label and keys")
-  test.setSetting("ecs.titleButtons", nil)
 end

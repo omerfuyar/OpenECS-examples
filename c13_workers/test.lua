@@ -6,7 +6,7 @@ return {
     local panel = test.rect(1)
 
     local function state()
-      return test.session().workspaces[1].windows[1].panels[1].state
+      return test.panel(1).test
     end
 
     local function at(id, across)
@@ -14,15 +14,9 @@ return {
       return panel.x + rect.x + rect.width * (across or 0.5), panel.y + rect.y + rect.height / 2
     end
 
-    -- waits until the workers are done, at most a few seconds
+    -- waits until the workers are done; each message from a worker wakes the main thread, so the test goes on once the last one came
     local function finish()
-      for _ = 1, 200 do
-        if not state().running then
-          return
-        end
-
-        test.wait(0.05)
-      end
+      test.waitUntil(function() return not state().running end, 10, "the workers")
     end
 
     -- the first of the three limits
@@ -42,6 +36,11 @@ return {
     end
 
     test.match(total, 40, "the chunks of all the workers")
+
+    -- test.waitUntil gives what its function gave, and fails the test once its seconds are over; pcall takes that failure here, so the test goes on
+    test.match(test.waitUntil(function() return state().primes end, 1), 9592, "test.waitUntil gives what its function gives")
+    local waited, why = pcall(test.waitUntil, function() return false end, 0.1, "nothing")
+    test.match({ waited, why:find("nothing: waited 0.1 seconds in vain", 1, true) ~= nil }, { false, true }, "test.waitUntil fails after its seconds: " .. tostring(why))
 
     -- a second start counts again, from nothing
     test.click(at("start"))

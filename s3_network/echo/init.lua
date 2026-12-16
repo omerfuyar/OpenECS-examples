@@ -1,6 +1,7 @@
 -- A server and a client on this computer, with the net standard plugin. The client sends each typed line, and the server sends it back in capitals.
 -- A line that starts with /udp goes in a UDP datagram instead of the TCP connection, and comes back the same way.
--- Nothing in net waits: a timer moves the connections on, taking what arrived and answering it, so the program never stops for the network.
+-- Nothing in net waits: a timer moves the connections on, taking what arrived and answering it, so the program never stops for the network;
+-- a watched connection calls a function as soon as something arrives on it, with no timer.
 
 local ecs = require("ecs")
 local net = require("net")
@@ -25,6 +26,45 @@ local localClient = net.connect("127.0.0.1", localPort)
 local localAccepted
 local localSent = false
 local localAnswer = "" -- what came back from the local server, saved for the test
+local localTold = 0 -- how many times the watch told that something arrived, saved for the test
+
+-- watch calls a function on the main thread as soon as something arrives, so the answer is taken at once, not at the timer's next call;
+-- it waits until the connection connects, and closing the connection ends it
+localClient:watch(function()
+  localTold = localTold + 1
+  localAnswer = localAnswer .. localClient:receive(1024)
+end)
+
+-- every TCP connection sends each write at once: small messages to a server end that answers none arrive one by one, not held until
+-- the server acknowledges the last, which the system delays up to 40 ms; the client sends one every 5 ms, and the server's watch counts
+-- the arrivals after the 20th, when Linux has stopped acknowledging at once as it does at a connection's start
+local quietServer = assert(net.listen("127.0.0.1", 0))
+local quietClient = net.connect("127.0.0.1", quietServer:port())
+local quietAccepted
+local quietSent, quietGot, quietTold = 0, 0, 0 -- the messages sent and received, and the arrivals after the 20th, saved for the test
+local quietTimer = ecs.timer.start(0.005, true, function()
+  -- asking the client's status moves its connection on, as net does nothing in between
+  local connected = quietClient:status() == 1
+  if not quietAccepted then
+    quietAccepted = quietServer:accept()
+    if quietAccepted then
+      quietAccepted:watch(function()
+        local got = #quietAccepted:receive(1024)
+        if got > 0 and quietGot >= 20 then
+          quietTold = quietTold + 1
+        end
+        -- an answer now and then, after which the system holds its acknowledgements back, as a program does that answers some
+        -- messages only
+        if got > 0 and math.floor((quietGot + got) / 4) > math.floor(quietGot / 4) then
+          quietAccepted:send("y")
+        end
+        quietGot = quietGot + got
+      end)
+    end
+  elseif quietSent < 60 and connected and quietClient:send("x") then
+    quietSent = quietSent + 1
+  end
+end)
 
 -- a host that does not resolve gives nil and why
 local _, badHost = net.listen("no-such-host.invalid", 0)
@@ -76,8 +116,6 @@ local timer = ecs.timer.start(0.05, true, function()
   if not localSent and localClient:status() == 1 then
     localSent = localClient:send("?")
   end
-
-  localAnswer = localAnswer .. localClient:receive(1024)
 
   secureAccepted = secureAccepted or (secureServer and secureServer:accept())
 
@@ -190,10 +228,12 @@ ecs.plugin.register({
   stateVersion = 1,
   saveState = function()
     return { log = log, tls = tls, tlsError = tlsError, secure = secureAnswer, connected = client:status() == 1,
-      localPort = localPort, localAnswer = localAnswer, badHost = badHost }
+      localPort = localPort, localAnswer = localAnswer, localTold = localTold, badHost = badHost,
+      quietGot = quietGot, quietTold = quietTold, quietSent = quietSent }
   end,
   restoreState = function() end,
   destroy = function()
     timer:stop()
+    quietTimer:stop()
   end,
 })

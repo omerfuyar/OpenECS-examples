@@ -1,8 +1,9 @@
 -- a right click opens the menu at the pointer, and a click on a row chooses its colour and closes the menu; near the window's edge
 -- the menu keeps inside it; then submenu.lua checks the submenu of the row More, which popup:openPopup opens, and find.lua the finder,
--- which opens below the title bar's field and takes typed text
+-- which opens below the title bar's field and takes typed text, and menus.lua the menus that the plugin fills
 local submenu = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "submenu.lua")
 local find = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "find.lua")
+local menus = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "menus.lua")
 
 return {
   preset = "preset.lua",
@@ -23,6 +24,7 @@ return {
     test.key("Escape")
 
     submenu(test)
+    menus(test, "picker")
     find(test, "picker.find")
   end,
 }

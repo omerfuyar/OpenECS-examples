@@ -17,17 +17,18 @@ ecs.panel.registerType({
   title = "Lister",
 
   create = function()
-    local listed = {}
+    local listed, origins = {}, {}
 
     for _, plugin in ipairs(ecs.plugins.list()) do
       listed[#listed + 1] = plugin.name
+      origins[plugin.name] = plugin.origin
     end
 
-    return { listed = listed }
+    return { listed = listed, origins = origins }
   end,
 
   saveState = function(self)
-    return { listed = self.listed, refused = refused }
+    return { listed = self.listed, origins = self.origins, refused = refused }
   end,
 
   draw = function(_, surface)

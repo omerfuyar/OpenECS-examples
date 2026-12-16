@@ -4,10 +4,17 @@
 return function(test, number, title)
   local panel = test.rect(number)
 
-  -- the state of the panel, and the middle of an element in the window
-  local function state()
-    return test.session().workspaces[number].windows[1].panels[1].state
+  -- what the session keeps of the panel: once a section that ui keeps is closed, ui's part, as the panel saves nothing of its own; and what a
+  -- test reads of it, its testState, and the middle of an element in the window
+  local function saved()
+    return test.session().workspaces[number].windows[1].panels[1].state or {}
   end
+
+  local function state()
+    return test.panel(number).test
+  end
+
+  test.match({ saved().rects, saved().own }, { nil, nil }, "the session keeps nothing of what a test reads")
 
   local function at(id, across, down)
     local rect = state().rects[id]
@@ -77,6 +84,13 @@ return function(test, number, title)
   test.key("x")
   test.match(state().untaken, 1, "a key that ui did not take")
 
+  -- a toggle's box, off, lights while it is pressed, as a clickable row does (OpenECS-std DESIGN 5); a release away from it changes nothing
+  local idle = test.pixel(at("sound", 0.03))
+  test.press(at("sound", 0.03))
+  local pressed = test.pixel(at("sound", 0.03))
+  test.release(panel.x + 2, panel.y + panel.height - 2)
+  test.match({ pressed ~= idle, state().sound }, { true, false }, "the toggle's box while it is pressed")
+
   test.click(at("sound", 0.05))
   test.match(state().sound, true, "the toggle")
 
@@ -99,9 +113,24 @@ return function(test, number, title)
   -- the slider has the keys after its drag: Right gives the next value, and onChange hears it is no drag
   test.key("Right")
   test.match({ state().volume, state().volumeDragging }, { 0.1, false }, "Right on the slider is no drag")
+  -- Escape during a drag ends it and gives onSubmit the value that it started from
+  test.press(x, y)
+  test.move(right, y)
+  test.key("Escape")
+  test.release(right, y)
+  test.match({ state().volume, state().kept }, { 0.1, 0.1 }, "Escape puts the slider back")
 
   test.click(at("size", 5 / 6))
   test.match(state().size, "L", "the selector")
+  -- a choice of the selector lights under the pointer, and takes the accent while it is pressed, as a button does
+  local cx, cy = at("size", 1 / 6, 0.15)
+  local before = test.pixel(cx, cy)
+  test.move(cx, cy)
+  local over = test.pixel(cx, cy)
+  test.press(cx, cy)
+  local held = test.pixel(cx, cy)
+  test.release(panel.x + 2, panel.y + panel.height - 2)
+  test.match({ over ~= before, held ~= over, state().size }, { true, true, "L" }, "a choice of the selector under the pointer and pressed")
 
   -- the dropdown opens its choices in a popup, one row each
   test.click(at("fruit"))
@@ -119,6 +148,12 @@ return function(test, number, title)
   test.key("N")
   test.key("Return")
   test.match(state().fruit, "Banana", "the dropdown's search")
+  -- a search that matches nothing says so, on a row below what is typed, and Escape closes the popup
+  test.click(at("fruit"))
+  test.key("Z")
+  test.match(test.popup(1).height > state().rects.fruit.height * 1.5, true, "a search that matches nothing says so")
+  test.key("Escape")
+  test.key("Escape")
 
   -- the Find button opens a popup of ui's elements below it: its field has the keys at once, so typing filters the fruits, and Return
   -- chooses the first; a click on a row chooses its fruit, and both close the popup. A panel in C takes a click or Return at its next draw,
@@ -171,11 +206,19 @@ return function(test, number, title)
   test.click(at("item"))
   local long = test.popup(1)
   local row = long.height / math.floor(long.height / (menu.height / 3) + 0.5)
-  test.match({ long.y >= 0, long.y + long.height <= box.y + box.height, long.height < 40 * row }, { true, true, true },
+  -- the window's edge is the frame's width below the panel, as it is left of it
+  test.match({ long.y >= 0, long.y + long.height <= box.y + box.height + box.x, long.height < 40 * row }, { true, true, true },
     "the long dropdown keeps inside the window")
   test.wheel(long.x + 10, long.y + 10, -1)
   test.click(long.x + 10, long.y + row / 2)
   test.match(state().item, "Item " .. math.floor((test.setting("ui.wheelStep") + row / 2) / row) + 1, "the wheel scrolls the long dropdown")
+
+  -- a dropdown with folders opens the core's menu below it, a submenu for each folder: Right opens Fruit, and Cherry is chosen
+  test.click(at("snack"))
+  test.match({ test.menu()[1], test.menu()[2] }, { { label = "Fruit", chosen = true }, { label = "Nut" } }, "the snack's folders")
+  test.key("Right")
+  test.choose("Cherry")
+  test.match(state().snack, "Fruit/Cherry", "a snack chosen in a folder")
   test.click(at("item"))
   for _ = 1, 39 do
     test.key("Down")
@@ -203,11 +246,18 @@ return function(test, number, title)
   test.key("Return")
   test.match(state().count, 7, "the number, from a sum")
 
-  -- a drag sideways on the number changes it by a step each unit, kept from 0 to 10, and a tenth of that with Shift
+  -- over the number, and while it drags, the pointer shows two arrows across, as over a divider between side-by-side panels
   local x, y = at("count")
+  test.move(x, y)
+  test.match(state().cursor, "resizeX", "the pointer over the number")
+  test.move(at("button"))
+  test.match(state().cursor == "resizeX", false, "the pointer over the button")
+
+  -- a drag sideways on the number changes it by a step each unit, kept from 0 to 10, and a tenth of that with Shift
   test.press(x, y)
   test.move(x - 20, y)
   test.match(state().countDragging, true, "a drag sideways tells onChange it is one")
+  test.match(state().cursor, "resizeX", "the pointer while the number drags")
   test.release(x - 20, y)
   test.drag(x, y, x - 40, y)
   test.match(state().count, 0, "a drag to the left, down to the least")
@@ -215,6 +265,147 @@ return function(test, number, title)
   test.match(state().count, 10, "a drag to the right, up to the most")
   test.drag(x, y, x - 20, y, "Shift")
   test.match(state().count, 8, "a drag with Shift, by a tenth of the steps")
+  -- Escape during a drag ends it where it started, and the release gives nothing
+  test.press(x, y)
+  test.move(x + 30, y)
+  test.key("Escape")
+  test.release(x + 30, y)
+  test.match(state().count, 8, "Escape puts the number back")
+
+  -- the ratio, 2/3, shows 0.67 at the left of its field, as every field's text, with digits = 2: the right of the field has no text
+  local function inked(id, from, to)
+    local any = false
+    for i = 0, 15 do
+      for _, down in ipairs({ 0.35, 0.5, 0.65 }) do
+        any = any or test.pixel(at(id, from + (to - from) * i / 15, down)) ~= "#1E1E1E"
+      end
+    end
+    return any
+  end
+  test.match({ inked("ratio", 0.08, 0.45), inked("ratio", 0.55, 0.92) }, { true, false }, "the ratio's two digits at its left")
+
+  -- a property's controls stand at its row's right edge, a child with slot = "end" last; the number's unit is at its field's right
+  local rects = state().rects
+  local row, reset, count = rects.countRow, rects.resetCount, rects.count
+  test.match(math.abs(reset.x + reset.width - (row.x + row.width)) < 1, true, "a property's last child at the row's right edge")
+  test.match(count.x > row.x + row.width / 3, true, "a property's controls at the row's right, after its label")
+  test.match(row.y + row.height > count.y + count.height + 8, true, "a property's note under its row")
+  test.click(at("resetCount"))
+  test.match(state().count, 3, "a property's button in the end slot")
+
+
+  -- the curve's lines divide its field into 7 columns across and 2 rows up, in place of 4 and 4: a line stands at 1/7 and 6/7 across and
+  -- half way up, and none at a quarter, nor at three quarters up, away from the curve from bottom left to top right
+  local fade, scale, inset = state().rects.fade, test.setting("ecs.scale") or 1, 5
+  local function inField(across, up)
+    local width, height = fade.width - 2 * inset * scale, fade.height - 2 * inset * scale
+    return test.pixel(panel.x + fade.x + inset * scale + across * width + 0.5 * scale, panel.y + fade.y + inset * scale + (1 - up) * height + 0.5 * scale)
+  end
+  local fieldColor = inField(0.25, 0.85)
+  test.match({ inField(1 / 7, 0.85) ~= fieldColor, inField(6 / 7, 0.15) ~= fieldColor, inField(0.9, 0.5) ~= fieldColor, inField(0.1, 0.75) },
+    { true, true, true, fieldColor }, "the curve's lines in 7 columns and 2 rows")
+
+  -- the curve: a press on its empty part adds a point there and drags it, and the release gives the points to onSubmit
+  local fadeX, fadeY = at("fade", 0.5, 0.2)
+  test.drag(fadeX, fadeY, fadeX, fadeY + 1)
+  test.match({ #state().fade, state().fade[2].y > 0.6 }, { 3, true }, "a press on the curve's empty part adds a point")
+  -- a drag moves the point, and Escape before the release puts the points back
+  local _, low = at("fade", 0.5, 0.9)
+  -- each press waits past the double click's time, as two quick presses on a point take it away
+  test.wait(0.6)
+  test.press(fadeX, fadeY + 1)
+  test.move(fadeX, low)
+  test.match(state().fadeDragging, true, "a drag of the curve's point tells onChange it is one")
+  test.key("Escape")
+  test.release(fadeX, low)
+  test.match({ #state().fade, state().fade[2].y > 0.6 }, { 3, true }, "Escape puts the curve's point back")
+  test.wait(0.6)
+  test.drag(fadeX, fadeY + 1, fadeX, low)
+  test.match(state().fade[2].y < 0.4, true, "a drag moves the curve's point")
+  -- a double click on the point takes it away; the ends stay
+  test.wait(0.6)
+  test.click(fadeX, low)
+  test.click(fadeX, low)
+  test.match(#state().fade, 2, "a double click takes the curve's point away")
+  test.wait(0.6)
+  test.click(at("fade", 0.02, 0.9))
+  test.click(at("fade", 0.02, 0.9))
+  test.match(#state().fade, 2, "the curve keeps its ends")
+
+  -- a right click on a curve's point chooses it and opens its menu: the way to the next point, its slope, and Delete on a point between the
+  -- ends; each choice is one edit
+  local function pointMenu(x, y, label)
+    test.wait(0.6)
+    test.click(x, y, 3)
+    local labels = {}
+
+    for _, entry in ipairs(test.menu() or {}) do
+      if entry.label then
+        labels[entry.label] = entry.keys or true
+      end
+    end
+
+    if label then
+      test.choose(label)
+    else
+      test.key("Escape")
+    end
+
+    return labels
+  end
+
+  test.wait(0.6)
+  local midX, midY = at("fade", 0.5, 0.5)
+  test.click(midX, midY)
+  local labels = pointMenu(midX, midY, "Flat")
+  test.match({ labels.Smooth, labels.Straight, labels.Steps, labels["Auto slope"], labels.Delete }, { "\u{2022}", true, true, "\u{2022}", true },
+    "a curve's point's menu, with its blend and its automatic slope marked")
+  test.match(state().fade[2].slope, 0, "Flat gives the curve's point slope 0")
+  -- the chosen point's handle lies along its slope, 16 units each side, and a drag of its end gives the point the slope to the pointer;
+  -- Escape during the drag puts the slope back
+  local unit = state().rects.fade.height / 48
+  local handleX, up = midX + 16 * unit, midY - 10 * unit
+  test.wait(0.6)
+  test.press(handleX, midY)
+  test.move(handleX, up)
+  test.match(state().fadeDragging, true, "a drag of the curve's handle tells onChange it is one")
+  test.key("Escape")
+  test.release(handleX, up)
+  test.match(state().fade[2].slope, 0, "Escape puts the curve's slope back")
+  test.wait(0.6)
+  test.drag(handleX, midY, handleX, up)
+  test.match(state().fade[2].slope > 0, true, "a drag of the curve's handle gives its point a slope")
+  pointMenu(midX, midY, "Auto slope")
+  test.match({ #state().fade, state().fade[2].slope == nil }, { 3, true }, "Auto slope takes the curve's point's slope away")
+  pointMenu(midX, midY, "Steps")
+  test.match(state().fade[2].blend, "steps", "Steps holds the curve's point's y to the next point")
+  -- the last point, at the box's top right, inside its room of 5 units
+  local fadeLeft, fadeTop = at("fade", 0, 0)
+  labels = pointMenu(fadeLeft + state().rects.fade.width - 5 * unit, fadeTop + 5 * unit)
+  test.match({ labels.Steps == nil, labels.Delete == nil, labels["Auto slope"] }, { true, true, "\u{2022}" }, "the last point's menu has no way and no Delete")
+  pointMenu(midX, midY, "Delete")
+  test.match(#state().fade, 2, "Delete takes the curve's point away")
+
+  -- the gradient: its bar is dark at the left and light at the right; a press on the bar adds a stop there, in the colour the bar shows, and
+  -- chooses it; a drag moves it; a drag down off the bar takes it away, while two stay, and Delete takes away none of the last two
+  test.match({ test.pixel(at("ramp", 0.03, 0.2)) < "#404040", test.pixel(at("ramp", 0.97, 0.2)) > "#C0C0C0" }, { true, true }, "the gradient's bar")
+  local rampX, rampY = at("ramp", 0.5, 0.2)
+  test.click(rampX, rampY)
+  local grey = tonumber(state().ramp[2].color:sub(2, 3), 16)
+  test.match({ #state().ramp, state().rampChosen, grey > 0x60 and grey < 0xA0 }, { 3, 2, true }, "a press on the bar adds a stop in the grey it shows, and chooses it")
+  local _, marker = at("ramp", 0.5, 0.85)
+  local leftX = at("ramp", 0.25, 0.85)
+  test.drag(rampX, marker, leftX, marker)
+  test.match(math.abs(state().ramp[2].position - 0.25) < 0.05, true, "a drag moves the stop")
+  test.drag(leftX, marker, leftX, marker + 80)
+  test.match({ #state().ramp, state().rampChosen }, { 2, 0 }, "a drag down off the bar takes the stop away")
+  -- the first stop's marker, half a marker in from the bar's left, as the bar is inset so the end markers fit
+  test.click(at("ramp", 5 / state().rects.ramp.width, 0.85))
+  test.key("Delete")
+  test.match({ #state().ramp, state().rampChosen }, { 2, 1 }, "the gradient keeps two stops")
+
+  -- an empty swatch shows the button alone inside: its two halves, white and black under a colour, are alike
+  test.match(test.pixel(at("noTint", 0.3)) == test.pixel(at("noTint", 0.7)), true, "an empty swatch")
 
   -- the colour element opens a picker in a popup; a press in its square gives the colour there, more saturated and brighter to the top right,
   -- and Return closes it
@@ -235,6 +426,22 @@ return function(test, number, title)
   test.match(state().tint ~= picked, true, "the colour that Shift+Down gives")
   test.key("Return")
   swatch("a new swatch for each colour")
+
+  -- the picker's field takes a typed colour at Return, also short and without #; a press outside the picker closes it
+  test.click(at("tint"))
+  picker = test.popup(1)
+  test.click(picker.x + picker.width / 2, picker.y + picker.height - 16)
+  test.key("Ctrl+A")
+  test.text("f80")
+  test.key("Return")
+  test.match(state().tint, "#FF8800", "a typed colour")
+  test.click(panel.x + 5, panel.y + 5)
+  swatch("a new swatch for the typed colour")
+  -- the swatch is a control in the core's grip zone at the panel's top edge: a press on it clicks it, as the core's grip shows only beside it
+  test.wait(0.6)
+  test.click(at("swatchReset", 0.5, 0.1))
+  test.match(state().tint:upper(), "#3366CC", "a press on the swatch at the top edge clicks it, not the grip")
+  swatch("the swatch of the first tint again")
 
   -- a click on the section's heading hides what is below it
   test.click(at("colors:heading"))
@@ -307,11 +514,32 @@ return function(test, number, title)
   test.key("Return")
   test.match(state().submitted, "Z", "the field submitted with Return")
 
+  -- a secret field takes what is typed, shows a dot for each character, and copies nothing: Ctrl+V in the name pastes what was copied
+  -- before, not the secret
+  test.click(at("password"))
+  test.text("pässword")
+  test.match(state().password, "pässword", "the secret field takes the text")
+  test.key("Ctrl+A")
+  test.key("Ctrl+C")
+  test.key("Ctrl+X")
+  test.match(state().password, "pässword", "Ctrl+X cuts nothing from a secret")
+  test.click(at("name"))
+  test.key("End")
+  test.key("Ctrl+V")
+  test.match(state().name, "Zcd", "Ctrl+C copied nothing from a secret")
+  -- a disabled field takes no click and no typing
+  test.click(at("code"))
+  test.text("42")
+  test.match(state().code, "", "a disabled field takes no typing")
+  test.click(at("password"))
+
   -- the note wraps into more than one line
   test.match(state().rects.note.height > state().rects.name.height, true, "the wrapped text")
 
-  -- Escape stops typing; the field is the last control, so Tab goes round to the first, the button, which Space presses
+  -- Escape stops typing; the secret field is the last control that Tab stops at, as the disabled field after it takes no stop, so Tab
+  -- goes round to the first, the swatch, and then to the button, which Space presses
   test.key("Escape")
+  test.key("Tab")
   test.key("Tab")
   test.key("Space")
   test.match(state().clicks, 4, "the keys")
@@ -338,6 +566,11 @@ return function(test, number, title)
   local lines = state().rects.lines
   test.match({ tags.cut.height, tags.cutLines.height, tags.cutSpans.height }, { lines.height, lines.height, lines.height }, "the texts cut to two lines")
   test.match({ tags.cutLines.width > lines.width, tags.cutSpans.width > lines.width }, { true, true }, "the ellipsis of the cut texts")
+  -- a node's arrow lights under the pointer, as a clickable row does
+  local ax, ay = at("tree:src:arrow", 0.5, 0.1)
+  local unlit = test.pixel(ax, ay)
+  test.move(ax, ay)
+  test.match(test.pixel(ax, ay) ~= unlit, true, "a tree's arrow under the pointer")
   local _, srcY = at("tree:src")
   test.click(panel.x + state().rects["tree:src"].x + 14, srcY)
   test.match(state().open, { src = true }, "the opened node")
@@ -412,7 +645,8 @@ return function(test, number, title)
   test.click(at("tree:readme:lock"))
   test.match(state().locked, false, "and another opens it")
   -- each icon is a square a line of text high
-  local barIcons = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop" }
+  local barIcons = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop", "grid", "window", "axes", "target", "sparkle",
+    "motion" }
   local icons = { "eye", "eyeClosed", "lock", "lockOpen" }
 
   for _, name in ipairs(barIcons) do
@@ -424,18 +658,30 @@ return function(test, number, title)
     test.match(icon ~= nil and math.abs(icon.width - icon.height) <= 1 and icon.height > 8, true, "the icon " .. name)
   end
 
-  -- each icon of a tool's bar draws in its colour inside its square: a point of a grid over the square shows it, and the corner, where no
+  -- each icon of a tool's bar draws in its colour inside its square: a point of a fine grid over the square shows it, as its strokes are a pixel thin, and the corner, where no
   -- icon draws, shows the panel
   for _, name in ipairs(barIcons) do
     local found = false
 
-    for down = 1, 5 do
-      for across = 1, 5 do
-        found = found or test.pixel(at("icon:" .. name, across / 6, down / 6)) == "#E5C07B"
+    for down = 1, 15 do
+      for across = 1, 15 do
+        found = found or test.pixel(at("icon:" .. name, across / 16, down / 16)) == "#E5C07B"
       end
     end
 
     test.match({ found, test.pixel(at("icon:" .. name, 0.02, 0.02)) }, { true, "#303030" }, "the icon " .. name .. " in its colour")
+  end
+
+  -- an SVG icon fills its square at any scale, so it grows with the text: across its middle, Move's line spans from near its left edge to
+  -- near its right, where a grid drawn only at whole multiples of its cells would leave a margin at 1.25
+  do
+    local first, last
+    for across = 0, 39 do
+      if test.pixel(at("icon:move", (across + 0.5) / 40, 0.5)) ~= "#303030" then
+        first, last = first or across, across
+      end
+    end
+    test.match(first ~= nil and last - first >= 32, true, "the icon move fills its square: " .. tostring(first) .. " to " .. tostring(last))
   end
 
   -- each picture of a file or a folder draws in its colour, at the size that its width and height give; a label is written inside a page,
@@ -456,12 +702,18 @@ return function(test, number, title)
     local any = false
 
     for across = 6, 10 do
-      any = any or test.pixel(at(id, across / 16, 0.6)) ~= test.pixel(at(id, 0.5, 0.3))
+      any = any or test.pixel(at(id, across / 16, 0.6)) ~= test.pixel(at(id, 0.5, 0.4))
     end
 
     return any
   end
   test.match({ written("icon:label"), written("icon:file") }, { true, false }, "a label is written inside its page")
+  -- the plugin's own icon, a ring, draws in its colour at its edge, scaled from its grid of 8 to 32, and not in its middle
+  test.match({ test.pixel(at("icon:ring", 0.5, 1 / 16)), test.pixel(at("icon:ring", 0.5, 0.5)) == test.pixel(at("icon:ring", 0.02, 0.02)) },
+    { "#E5C07B", true }, "a registered icon")
+  -- the plugin's SVG icon, a dot, draws in its colour in its middle and not at its corner
+  test.match({ test.pixel(at("icon:dot", 0.5, 0.5)), test.pixel(at("icon:dot", 0.05, 0.05)) == test.pixel(at("icon:dot", 0.02, 0.02)) },
+    { "#E5C07B", true }, "a registered SVG icon")
 
   -- a selector of icons: each choice is as wide as its icon with padding of 8 on both sides, and a click chooses it
   local tool, side = state().rects.tool, state().rects["icon:move"].height
@@ -548,11 +800,56 @@ return function(test, number, title)
   test.click(row(2))
   test.click(x, y, 3)
   test.match({ state().node, state().menuNode }, { "readme", "readme" }, "a right click chooses a node, and gives it to onMenu")
-  test.match(test.menu(), { { label = "Rename", enabled = true, chosen = true } }, "the node's menu")
+  test.match(test.menu(), { { label = "Rename", enabled = true, chosen = true }, { label = "Mark as" } }, "the node's menu")
   local menu = test.menu().rect
   test.match({ math.abs(menu.x - x) < 0.5, math.abs(menu.y - y) < 0.5 }, { true, true }, "the menu at the pointer")
   test.click(menu.x + 10, menu.y + 10)
   test.match(state().renamed, "readme", "the node's menu's entry")
+
+  -- typing into an open menu searches it (OpenECS DESIGN 6.8): the menu shows the search at its top, and in one list the entries of every level
+  -- whose labels hold it, whatever its case, those that start with it first, then those that only their place holds, each with the submenus
+  -- it is in as its place; an entry that opens a submenu is not found itself
+  test.click(x, y, 3)
+  test.text("r")
+  test.match(test.menu(), {
+    search = "r",
+    { label = "Rename", chosen = true },
+    { label = "Draft", place = "Mark as", chosen = false },
+    { label = "Done", place = "Mark as", chosen = false },
+  }, "the entries that start with the search come first, and those whose place holds it last")
+  test.text("A")
+  test.match(test.menu(), { search = "rA", { label = "Draft", place = "Mark as", chosen = true } }, "the search's case does not matter")
+  -- Backspace takes the last character off, Escape clears the search and shows the menu again, and the next Escape closes it
+  test.key("Backspace")
+  test.match(#test.menu(), 3, "Backspace takes a character off")
+  test.key("Escape")
+  test.match({ test.menu().search == nil, test.menu() }, { true, { { label = "Rename" }, { label = "Mark as" } } }, "Escape clears the search")
+  test.text("mark")
+  test.match(test.menu(), {
+    search = "mark",
+    { label = "Done", place = "Mark as", chosen = true },
+    { label = "Draft", place = "Mark as" },
+  }, "a submenu's name finds what it holds")
+  test.match(#test.menu(), 2)
+  test.key("Escape")
+  test.text("zz")
+  test.match(test.menu(), { search = "zz", { label = "No entry matches", enabled = false } }, "a search that finds nothing")
+  test.key("Escape")
+  test.key("Escape")
+  test.match(test.menu(), nil, "the second Escape closes the menu")
+  -- Return runs the chosen entry found, and Space types into the search, as it runs an entry only while nothing is typed
+  test.click(x, y, 3)
+  test.text("do")
+  test.key("Space")
+  test.match(test.menu(), { search = "do", { label = "Done", place = "Mark as", chosen = true } }, "Space with a search runs nothing")
+  test.key("Return")
+  test.match({ test.menu(), state().marked }, { nil, "done" }, "Return runs the entry found")
+  -- a click runs an entry found: the search is the menu's first row, and the entry the second
+  test.click(x, y, 3)
+  test.text("dr")
+  local found = test.menu().rect
+  test.click(found.x + 10, found.y + found.height * 3 / 4)
+  test.match({ test.menu(), state().marked }, { nil, "draft" }, "a click runs the entry found")
 
   -- the Table tab: the rows are sorted by name, a click on a title sorts by its column, and a second click reverses the order
   test.click(at("tab", 0.02))
@@ -571,4 +868,17 @@ return function(test, number, title)
   -- a click on a row chooses it
   test.click(at("table:2"))
   test.match(state().row, 2, "the chosen row")
+
+  -- a section's child with slot = "heading" stands in its heading, at the heading's right
+  local heading, clear = state().rects["notes:heading"], state().rects.clear
+  test.match({ clear.y >= heading.y, clear.y + clear.height <= heading.y + heading.height + 1, math.abs(clear.x + clear.width - (heading.x + heading.width)) < 1 },
+    { true, true, true }, "a button in a section's heading, at its right")
+  test.click(at("clear"))
+  test.click(at("fix"))
+  test.match({ state().cleared, state().fixed }, { true, true }, "the buttons of a section's heading and of a notice")
+  -- a section that ui keeps closes at a click on its heading, and its children go; the panel's saved state keeps it closed
+  test.click(at("notes:heading", 0.3))
+  test.match({ state().rects.warn == nil, saved().ui and saved().ui.folds.notes }, { true, false }, "a closed section that ui keeps, in the saved state")
+  test.click(at("notes:heading", 0.3))
+  test.match({ state().rects.warn ~= nil, saved().ui == nil }, { true, true }, "the section open again")
 end

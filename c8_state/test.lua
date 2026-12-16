@@ -24,6 +24,19 @@ return {
     test.match(test.dialog(), nil, "the dialog after Escape")
     test.match(test.panel(1).unsaved, true, "the panel Cancel kept")
 
+    -- a word wider than the dialog, such as a path, breaks to the dialog's width (DESIGN 7.7), so it stays inside its box
+    local path = "/home/someone/projects/a-game-with-a-long-name/nodes/levels/the-first-level-of-the-game.lua"
+    test.call("marks.rename", path)
+    test.key("Alt+W")
+    test.key("X")
+    local shown = test.dialog().shown
+    test.match({ shown:find(path, 1, true), (shown:gsub("\n", "")):find(path, 1, true) ~= nil }, { nil, true }, "a long path breaks into lines")
+    for line in shown:gmatch("[^\n]+") do
+      test.match(#line < #path, true, "each line is shorter than the path")
+    end
+    test.key("Escape")
+    test.call("marks.rename", "Marks")
+
     -- Right chooses the next button, and a click on Discard closes the panel without saving
     test.key("Alt+W")
     test.key("X")

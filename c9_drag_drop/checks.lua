@@ -1,5 +1,5 @@
 -- the checks of the sample, which the sample in Lua and the one in C pass alike: it marks the pointer while a colour from the palette is over it,
--- from the core's dragOver until its dragLeave, and takes the colour dropped on it
+-- from the core's dragOver until its dragLeave, as the core draws no mark over a panel during a drag of data, and takes the colour dropped on it
 return function(test, name)
   local palette, sample = test.rect(1), test.rect(2)
   local x, y = sample.x + 50, sample.y + 50
@@ -12,11 +12,12 @@ return function(test, name)
     return test.session().workspaces[1].windows[1][2].panels[1].state.color
   end
 
-  -- the third swatch, held over the sample: the sample marks the pointer
+  -- the third swatch, held over the sample: the sample marks the pointer, and the core draws nothing over it, no outline at its edge and no fill
   test.press(palette.x + 2 * 48 + 10, palette.y + 10)
   test.move(sample.x + 20, y)
   test.move(x, y)
   test.match(marked(), true, name .. " marks the pointer while a colour is over it")
+  test.match({ test.pixel(sample.x + 1, y), test.pixel(x + 30, y) }, { "#4C566A", "#4C566A" }, "the core draws nothing over " .. name)
 
   -- back over the palette, the colour left the sample
   test.move(palette.x + 10, palette.y + 60)

@@ -16,6 +16,10 @@
 static const char *const SKETCH_COLOR_NAMES[] = {"white", "red", "green", "blue", "yellow", nullptr};
 static const ECSColor SKETCH_COLORS[] = {0xFFECEFF4, 0xFFBF616A, 0xFFA3BE8C, 0xFF5E81AC, 0xFFEBCB8B};
 #define SKETCH_BACKGROUND 0xFF2E3440
+
+// the brush chip at the canvas's top left, in its surface pixels: a square in the brush's colour, a control that opens the canvas's menu, which
+// the core's grip does not cover (ECSPanel_SetControls)
+static const ECSRect SKETCH_CHIP = {8.0f, 2.0f, 20.0f, 20.0f};
 #define SKETCH_CLOCK_HAND 0xFF88C0D0
 
 /// @brief The clipboard type of strokes; both sketch plugins use it, so strokes copied in one paste into the other.
@@ -480,6 +484,8 @@ static SHUResult SketchCanvasCreate(ECSPanel panel, const ECSValue *savedState, 
         ECS_LogWarn(SKETCH.plugin, "A canvas cannot take dropped strokes.");
     }
 
+    ECSPanel_SetControls(panel, &SKETCH_CHIP, 1);
+
     f64 seconds = ECSValue_GetNumber(ECSSetting_Get(SKETCH_NAME("reminderSeconds")), 30.0);
 
     if (ECSTimer_Start(SKETCH.plugin, &state->reminder, seconds > 1.0 ? seconds : 1.0, true, SketchCanvasRemind, state))
@@ -511,6 +517,25 @@ static void SketchCanvasDestroy(void *data)
     free(state);
 }
 
+/// @brief Paints the brush chip in the colour of the canvas's brush.
+static void SketchPaintChip(ECSSurface *surface, const SketchCanvas *state)
+{
+    u32 color = state->brush != nullptr ? state->brush->color : SketchSettingColor();
+    ECSSurface_Fill(surface, (i32)SKETCH_CHIP.x, (i32)SKETCH_CHIP.y, (i32)SKETCH_CHIP.width, (i32)SKETCH_CHIP.height, color);
+}
+
+/// @brief Paints the brush chip again, over what a draw painted, and adds its rectangle to the painted one.
+static void SketchRepaintChip(ECSSurface *surface, const SketchCanvas *state, SketchTarget *target)
+{
+    SketchPaintChip(surface, state);
+    i32 right = (i32)(SKETCH_CHIP.x + SKETCH_CHIP.width) - 1;
+    i32 bottom = (i32)(SKETCH_CHIP.y + SKETCH_CHIP.height) - 1;
+    target->left = target->left < (i32)SKETCH_CHIP.x ? target->left : (i32)SKETCH_CHIP.x;
+    target->top = target->top < (i32)SKETCH_CHIP.y ? target->top : (i32)SKETCH_CHIP.y;
+    target->right = target->right > right ? target->right : right;
+    target->bottom = target->bottom > bottom ? target->bottom : bottom;
+}
+
 static void SketchCanvasDraw(void *data, ECSSurface *surface, f64 seconds)
 {
     (void)seconds;
@@ -529,12 +554,20 @@ static void SketchCanvasDraw(void *data, ECSSurface *surface, f64 seconds)
         usz first = state->paintedStrokes > 0 && state->paintedPoints >= 2 ? state->paintedPoints - 2 : 0;
         SketchPaintFrom(&target, state->strokes, state->strokeCount, from, first);
         bool any = target.right >= target.left;
+
+        // the chip is painted again over a new stroke, and its rectangle changed with it
+        if (any)
+        {
+            SketchRepaintChip(surface, state, &target);
+        }
+
         ECSSurface_Changed(surface, target.left, target.top, any ? target.right - target.left + 1 : 0, any ? target.bottom - target.top + 1 : 0);
     }
     else
     {
         ECSSurface_Fill(surface, 0, 0, surface->width, surface->height, SKETCH_BACKGROUND);
         SketchPaintFrom(&target, state->strokes, state->strokeCount, 0, 0);
+        SketchPaintChip(surface, state);
     }
 
     state->painted = true;
@@ -649,6 +682,23 @@ static void SketchCanvasDrop(SketchCanvas *canvas, ECSDropData data)
 /// @brief Starts a stroke where the left button presses the canvas; with Shift, the press drags the canvas's strokes, in the text format of copy.
 static void SketchCanvasPress(SketchCanvas *canvas, const ECSPanelEvent *event)
 {
+    // a right press, or a left one on the brush chip, opens the core's menu at the pointer, with the canvas's own functions, which run on it; an
+    // entry without a label shows its function's description and keys. The menu takes the release, and the canvas still gets its PointerUp
+    f32 x = event->pointer.x;
+    f32 y = event->pointer.y;
+    bool chip = x >= SKETCH_CHIP.x && x < SKETCH_CHIP.x + SKETCH_CHIP.width && y >= SKETCH_CHIP.y && y < SKETCH_CHIP.y + SKETCH_CHIP.height;
+
+    if (event->pointer.button == 3 || (event->pointer.button == 1 && chip))
+    {
+        const ECSMenuEntry entries[] = {{.function = SKETCH_NAME("clear")}, {.function = SKETCH_NAME("export")}};
+        if (ECSPanel_OpenMenu(canvas->panel, entries, sizeof(entries) / sizeof(entries[0])) != SHUResult_Ok)
+        {
+            ECS_LogWarn(SKETCH.plugin, "Cannot open the canvas's menu.");
+        }
+
+        return;
+    }
+
     if (event->pointer.button != 1)
     {
         return;
@@ -965,6 +1015,9 @@ static void SketchExportDone(void *data, bool dropped)
 }
 
 /// @brief Starts the export of a canvas to the file the user chose.
+// the file of the last export, where Import's dialog starts: an open dialog given a file starts in its folder (OpenECS DESIGN 7.7)
+static char SKETCH_LAST_EXPORT[4096];
+
 static void SketchExportChosen(void *data, const char *const *files, usz count)
 {
     u32 panelID = (u32)(uintptr_t)data;
@@ -986,6 +1039,7 @@ static void SketchExportChosen(void *data, const char *const *files, usz count)
         return;
     }
 
+    snprintf(SKETCH_LAST_EXPORT, sizeof(SKETCH_LAST_EXPORT), "%s", files[0]);
     job->panelID = panelID;
     job->width = canvas->width;
     job->height = canvas->height;
@@ -1136,6 +1190,36 @@ static void SketchOpen(const char *path)
     ECSPanel_Redraw(panel);
 }
 
+static void SketchImportChosen(void *data, const char *const *files, usz count)
+{
+    (void)data;
+
+    if (files != nullptr && count > 0)
+    {
+        SketchOpen(files[0]);
+    }
+}
+
+/// @brief Opens a canvas with the strokes of a file that the system's open dialog chooses, which starts where the last export went.
+static void SketchImport(ECSPanel panel)
+{
+    (void)panel;
+    static const ECSDialogFilter filters[] = {{"Strokes", "txt"}};
+
+    ECSDialogDesc desc = {
+        .type = ECSDialogType_OpenFile,
+        .filters = filters,
+        .filterCount = 1,
+        .location = SKETCH_LAST_EXPORT[0] != '\0' ? SKETCH_LAST_EXPORT : nullptr,
+        .Done = SketchImportChosen,
+    };
+
+    if (ECSDialog_Show(SKETCH.plugin, &desc))
+    {
+        ECS_LogWarn(SKETCH.plugin, "Cannot show the import dialog.");
+    }
+}
+
 static void SketchOpenBeside(ECSPanel panel)
 {
     ECSPanel opened = nullptr;
@@ -1146,12 +1230,13 @@ static void SketchOpenBeside(ECSPanel panel)
     }
 }
 
-/// @brief Focuses an open canvas, one in the current workspace first, or opens one, as a menu entry that shows a panel does.
+/// @brief Focuses an open canvas of the current workspace, or opens one in it, as a menu entry that shows a panel does: a canvas in
+/// another workspace is left there.
 static void SketchShowCanvas(void)
 {
     ECSPanel shown = ECSLayout_FindByType(SKETCH_NAME("canvas"));
 
-    if (shown != nullptr)
+    if (shown != nullptr && ECSPanel_GetWorkspace(shown) == ECSWorkspace_GetCurrent())
     {
         ECSLayout_Focus(shown);
     }
@@ -1225,9 +1310,35 @@ static void SketchHighlight(void)
 
 static void SketchNextWorkspace(void)
 {
-    usz next = ECSWorkspace_GetCurrent() % ECSWorkspace_GetCount() + 1;
-    ECSWorkspace_Switch(next);
-    ECS_LogInfo(SKETCH.plugin, "Workspace %zu, '%s'.", next, ECSWorkspace_GetName(next));
+    // the workspaces' numbers may have gaps, so the list gives the ones they have, in order
+    ECSValue *list = nullptr;
+
+    if (ECSValue_Create(&list) || ECSWorkspace_List(list))
+    {
+        ECS_LogWarn(SKETCH.plugin, "Cannot list the workspaces.");
+        ECSValue_Destroy(&list);
+        return;
+    }
+
+    // the first workspace after the current one, or the first of all after the last
+    usz current = ECSWorkspace_GetCurrent();
+    const ECSValue *next = ECSValue_GetListItem(list, 0);
+
+    for (usz i = 0; i < ECSValue_GetListCount(list); i++)
+    {
+        const ECSValue *entry = ECSValue_GetListItem(list, i);
+
+        if ((usz)ECSValue_GetInteger(ECSValue_GetTableField(entry, "number"), 0) > current)
+        {
+            next = entry;
+            break;
+        }
+    }
+
+    usz number = (usz)ECSValue_GetInteger(ECSValue_GetTableField(next, "number"), 0);
+    ECSWorkspace_Switch(number);
+    ECS_LogInfo(SKETCH.plugin, "Workspace %zu, '%s'.", number, ECSValue_GetString(ECSValue_GetTableField(next, "name"), ""));
+    ECSValue_Destroy(&list);
 }
 
 /// @brief Calls a function with every open canvas and its number of strokes. The function is valid only during the call.
@@ -1531,8 +1642,9 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         {"copy", (ECSFunction)SketchCopy, "void(handle<ecs.panel>)", "Copy the canvas's strokes"},
         {"paste", (ECSFunction)SketchPaste, "void(handle<ecs.panel>)", "Paste strokes"},
         {"open", (ECSFunction)SketchOpen, "void(string)", "Open a canvas with the strokes of a file"},
+        {"import", (ECSFunction)SketchImport, "void(handle<ecs.panel>)", "Open a canvas with the strokes of a file that a dialog chooses"},
         {"openBeside", (ECSFunction)SketchOpenBeside, "void(handle<ecs.panel>)", "Open a canvas beside this one"},
-        {"showCanvas", (ECSFunction)SketchShowCanvas, "void()", "Focus an open canvas, or open one"},
+        {"showCanvas", (ECSFunction)SketchShowCanvas, "void()", "Focus an open canvas of this workspace, or open one here"},
         {"gather", (ECSFunction)SketchGather, "void(handle<ecs.panel>)", "Gather every canvas into this group"},
         {"closeOthers", (ECSFunction)SketchCloseOthers, "int(handle<ecs.panel>)", "Close the other canvases"},
         {"nextWorkspace", (ECSFunction)SketchNextWorkspace, "void()", "Switch to the next workspace"},
@@ -1550,7 +1662,8 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         SHU_ReturnResult(ECSService_RegisterFunction(plugin, services[i].name, services[i].function, services[i].signature, services[i].description));
     }
 
-    // default keys that work while a canvas has the focus; the canvas's menu shows the same functions with their keys
+    // default keys that work while a canvas has the focus; the canvas's menu, a menu of ECSMenu_Add named by the panel type, shows the same
+    // functions with their keys, after the core's entries
     const char *const bindings[][2] = {
         {"Delete", SKETCH_NAME("clear")},
         {"Ctrl+E", SKETCH_NAME("export")},
@@ -1558,13 +1671,18 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         {"Ctrl+V", SKETCH_NAME("paste")},
         {"Ctrl+B", SKETCH_NAME("openBeside")},
         {"Ctrl+G", SKETCH_NAME("gather")},
+        {"Ctrl+O", SKETCH_NAME("import")},
     };
 
     for (usz i = 0; i < sizeof(bindings) / sizeof(*bindings); i++)
     {
+        const ECSMenuItemDesc item = {.menu = SKETCH_NAME("canvas"), .function = bindings[i][1], .order = (i32)i};
         SHU_ReturnResult(ECSKey_Bind(plugin, SKETCH_NAME("canvas"), bindings[i][0], bindings[i][1]));
-        SHU_ReturnResult(ECSPanelType_AddMenuEntry(plugin, SKETCH_NAME("canvas"), bindings[i][1]));
+        SHU_ReturnResult(ECSMenu_Add(plugin, &item));
     }
+
+    // nullptr as the scope binds a key for the whole tool, which works whichever panel has the focus, the Lua plugin's too
+    SHU_ReturnResult(ECSKey_Bind(plugin, nullptr, "Ctrl+Shift+H", SKETCH_NAME("highlight")));
 
     // the plugin's own name as the scope binds a key for all of its panel types: Ctrl+H highlights while the canvas or the clock has the focus
     SHU_ReturnResult(ECSKey_Bind(plugin, "sketch_c", "Ctrl+H", SKETCH_NAME("highlight")));

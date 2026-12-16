@@ -10,7 +10,7 @@ return {
       end
     end
 
-    test.match(menus, { "File", "Window" }, "the title bar's menus, which the preset leaves to the core")
+    test.match(menus, { "File", "Panel", "Window" }, "the title bar's menus, which the preset leaves to the core")
     test.match(test.setting("ecs.reloadPlugins"), true, "the preset's setting")
 
     -- the layout, the lock and the dots are the user's, so they stay
@@ -37,6 +37,6 @@ return {
 
     -- a saved session names its preset again, by the path it was found at
     test.match(session.preset:sub(-#"preset.lua"), "preset.lua", "the preset that the session names")
-    test.match(session.settings["ecs.titleMenus"], nil, "the settings that the session saves")
+    test.match(session.menus, nil, "the menus that the session saves, the preset's")
   end,
 }

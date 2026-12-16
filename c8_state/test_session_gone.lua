@@ -10,7 +10,7 @@ return {
       end
     end
 
-    test.match(menus, { "Old" }, "the session's menus")
+    test.match(menus, { "Window" }, "the session's menus")
     test.match(test.setting("ecs.reloadPlugins"), false, "the session's setting")
 
     test.key("Ctrl+M")

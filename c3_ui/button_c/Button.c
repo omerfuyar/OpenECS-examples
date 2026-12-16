@@ -25,6 +25,8 @@ static const UiProps LABELED = {.gap = 8};
 #define COUNT(array) (sizeof(array) / sizeof((array)[0]))
 
 static const char *const FRUITS[] = {"Apple", "Banana", "Cherry", nullptr};
+// choices in folders, by "/": the dropdown opens the core's menu, with a submenu for each folder
+static const char *const SNACKS[] = {"Fruit/Apple", "Fruit/Cherry", "Nut/Almond", nullptr};
 // more choices than a window holds, so the dropdown's popup scrolls
 static const char *const ITEMS[] = {"Item 1", "Item 2", "Item 3", "Item 4", "Item 5", "Item 6", "Item 7", "Item 8", "Item 9", "Item 10", "Item 11", "Item 12", "Item 13", "Item 14", "Item 15", "Item 16", "Item 17", "Item 18", "Item 19", "Item 20", "Item 21", "Item 22", "Item 23", "Item 24", "Item 25", "Item 26", "Item 27", "Item 28", "Item 29", "Item 30", "Item 31", "Item 32", "Item 33", "Item 34", "Item 35", "Item 36", "Item 37", "Item 38", "Item 39", "Item 40", nullptr};
 static const char *const SIZES[] = {"S", "M", "L", nullptr};
@@ -32,14 +34,16 @@ static const char *const TABS[] = {"Options", "About", "Table", nullptr};
 // the tools of a scene's editor, which a selector of icons chooses between, as its bar does
 static const char *const TOOLS[] = {"Move", "Turn", "Scale", nullptr};
 // the icons for a tool's bar: a tool's mark, and a player's buttons
-static const char *const BAR_ICONS[] = {"move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop"};
+static const char *const BAR_ICONS[] = {"move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop", "grid", "window", "axes", "target", "sparkle", "motion"};
 // the pictures of files and folders, which a files panel draws large in its grid
 static const char *const FILE_ICONS[] = {"folder", "folderPackage", "file", "fileText", "fileCode", "fileData", "fileNode", "fileSound", "fileFont", "fileShader", "fileSettings"};
 static const char *const FILE_ICON_IDS[] = {"icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings"};
-static const char *const BAR_ICON_IDS[] = {"icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop"};
+static const char *const BAR_ICON_IDS[] = {"icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion"};
 #define ITEM_COUNT 40
 static const char *const TAGS[] = {"Lua", "C", "SDL", "Clay", "libffi", "stb"};
 static const char *const TAG_IDS[] = {"tag:1", "tag:2", "tag:3", "tag:4", "tag:5", "tag:6"};
+// a curve's point's blend as Lua names it, nullptr for the curve's own
+static const char *const BLENDS[] = {nullptr, "smooth", "linear", "steps"};
 
 /// @brief The Table tab's columns and rows; the panel sorts the rows, and the table shows them in its order.
 static const UiColumn COLUMNS[] = {{.id = "name", .title = "Fruit"}, {.id = "price", .title = "Price"}, {.id = "stock", .title = "In stock"}, {0}};
@@ -56,9 +60,10 @@ typedef struct FruitRow
 static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple", 1.2, 40, "1.2", "40"}, {"Banana", 0.8, 25, "0.8", "25"}};
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "count", "item:2", "name", "note", "beside", "tree:src",
-                                  "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
-                                  "tint", "swatch", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans"};
+static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow",
+                                  "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
+                                  "tint", "noTint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans",
+                                  "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
                                 "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. "
@@ -84,12 +89,22 @@ typedef struct Controls
     i32 fruitChanges;    // the times the user chose another fruit in the dropdown
     i32 listChanges;     // the times a press chose another item of the list
     i32 item;            // the chosen item's number in ITEMS, from 1
+    i32 snack;           // the chosen snack's number in SNACKS, from 1
     f64 count;
+    f64 ratio;        // a number shown with 2 digits after the point
+    UiPoint fade[16]; // a curve's points, and their count
+    i32 fadeCount;
+    bool fadeDragging; // whether a drag gave the curve's last change
+    UiStop ramp[8];    // a gradient's stops, their count, and the chosen one's number, from 1, 0 for none
+    i32 rampCount;
+    i32 rampChosen;
     i32 tab;      // the chosen tab's number in TABS, from 1
     i32 tool;     // the chosen tool's number in TOOLS, from 1
     i32 selected; // the list's chosen item, from 1
     char name[64];
     char submitted[64]; // the name when Return was last pressed in its field
+    char password[64];  // what the field that shows dots holds
+    char code[16];      // what the disabled field holds, which nothing types in
     char file[256];
     const char *node;   // the tree's chosen node's id
     const char *opened; // the tree's node last opened, with a double click or Return
@@ -103,6 +118,8 @@ typedef struct Controls
     char link[96];     // the link last clicked in the About tab's text
     char tint[10];     // a colour, "#RRGGBB"
     bool colors;       // whether the Colour section is open
+    bool cleared;      // whether the Notes section's Clear was clicked
+    bool fixed;        // whether the warning's Fix was clicked
     void *swatch;      // the tint's swatch, an image of draw
     char swatchOf[10]; // the tint the swatch is of
     struct
@@ -113,6 +130,7 @@ typedef struct Controls
     } dropped;
     char menuNode[16]; // the node a right click gave to the tree's onMenu
     char renamed[16];  // the node whose menu's Rename was clicked
+    char marked[8];    // what the menu's submenu Mark as marked the node as: done or draft
     ECSPopup finder;   // the finder's popup while it is open, or nullptr
     char query[32];    // the finder's field
 } Controls;
@@ -129,7 +147,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .tab = 1, .tool = 1, .count = 3, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
     *retState = state;
 
     // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
@@ -244,6 +262,23 @@ static void DescribeTable(Controls *controls)
 
     UI_TABLE(&controls->row, COLUMNS, cells, COUNT(FRUIT_ROWS), .id = "table", .height = 110, .grow = UI_FIXED, .stretch = true, .border = "frame",
              .onSort = true, .sort = controls->sort, .ascending = controls->ascending ? UI_TRUE : UI_FALSE);
+
+    // a section without a place for open is kept by ui, open at first, in the panel's saved state; an icon stands before its title, and
+    // a child with .slot = "heading" at its heading's right. A notice is a line of a kind, info, done, warning or error, with its icon
+    // and colour, and its block's elements at its right
+    UI_SECTION(nullptr, "Notes", .id = "notes", .icon = "info")
+    {
+        controls->cleared = UI_BUTTON("Clear", .id = "clear", .slot = "heading") || controls->cleared;
+
+        UI_NOTICE("warning", "The file is missing.", .id = "warn")
+        {
+            controls->fixed = UI_BUTTON("Fix", .id = "fix") || controls->fixed;
+        }
+
+        UI_NOTICE("done", "Saved.", .id = "saved")
+        {
+        }
+    }
 }
 
 /// @brief The parent of a node of the tree, or nullptr for src and README.md, at the top; lib holds every file but main.c.
@@ -315,15 +350,29 @@ static void TreeRename(void *user)
     snprintf(controls->renamed, sizeof(controls->renamed), "%s", controls->menuNode);
 }
 
-// a right click on a node chooses it, unless it is chosen, and gives its id, and the tree opens the core's menu about the node at the pointer
+static void TreeMarkDone(void *user)
+{
+    Controls *controls = user;
+    snprintf(controls->marked, sizeof(controls->marked), "done");
+}
+
+static void TreeMarkDraft(void *user)
+{
+    Controls *controls = user;
+    snprintf(controls->marked, sizeof(controls->marked), "draft");
+}
+
+// a right click on a node chooses it, unless it is chosen, and gives its id, and the tree opens the core's menu about the node at the pointer;
+// typing into the menu searches its entries and its submenus' (OpenECS DESIGN 6.8)
 static void TreeMenu(void *user, const ECSValue *item, f64 x, f64 y)
 {
     (void)x;
     (void)y;
     Controls *controls = user;
     snprintf(controls->menuNode, sizeof(controls->menuNode), "%s", ECSValue_GetString(item, ""));
-    const ECSMenuEntry entries[] = {{.label = "Rename", .Click = TreeRename, .data = controls}};
-    SHUResult result = ECSPanel_OpenMenu(controls->panel, entries, 1);
+    const ECSMenuEntry marks[] = {{.label = "Done", .Click = TreeMarkDone, .data = controls}, {.label = "Draft", .Click = TreeMarkDraft, .data = controls}};
+    const ECSMenuEntry entries[] = {{.label = "Rename", .Click = TreeRename, .data = controls}, {.label = "Mark as", .entries = marks, .count = COUNT(marks)}};
+    SHUResult result = ECSPanel_OpenMenu(controls->panel, entries, COUNT(entries));
     (void)ECS_Check(UI_PLUGIN.plugin, result == SHUResult_Ok, "The tree's menu does not open: %s", SHUResult_String(result));
 }
 
@@ -405,6 +454,8 @@ static void DescribeTree(Controls *controls)
             }
 
             UI_ICON("file", .id = "icon:label", .label = "ZIP", .color = "#E5C07B", .width = 32, .height = 32);
+            UI_ICON("button_c.ring", .id = "icon:ring", .color = "#E5C07B", .width = 32, .height = 32);
+            UI_ICON("button_c.dot", .id = "icon:dot", .color = "#E5C07B", .width = 32, .height = 32);
         }
 
         // C functions in the props give what ui asks at once, such as where a dragged node may land, and get what the user did, with the props'
@@ -605,7 +656,8 @@ static void OpenFinder(Controls *controls)
 
 static void DescribeOptions(Controls *controls)
 {
-    UI_GROUP(.title = "Options", .gap = 8)
+    // a section with .fold = UI_FALSE is a box whose heading does not fold
+    UI_SECTION(nullptr, "Options", .id = "options", .fold = UI_FALSE)
     {
         UI_TOGGLE(&controls->sound, .id = "sound", .label = "Sound");
         UI_TOGGLE(&controls->dark, .id = "dark", .label = "Dark", .look = "switch");
@@ -655,18 +707,52 @@ static void DescribeOptions(Controls *controls)
         {
             UI_TEXT("Item");
             UI_DROPDOWN(&controls->item, ITEMS, .id = "item");
+            UI_DROPDOWN(&controls->snack, SNACKS, .id = "snack", .folders = "/");
         }
 
-        // a number field takes a number from min to max: Return gives what is typed, and Up and Down change it by step
-        UI_ROW(.style = &LABELED)
+        // a property is a label and its controls, at the row's right edge; the label takes two fifths of the row, so every property's controls start at one place.
+        // A number field takes a number from min to max: Return gives what is typed, and Up and Down change it by step; it shows at most
+        // 3 digits after the point, and .unit shows dimmed beside it; .note is a dimmed line under the row, such as
+        // a description that must be read, not only hovered
+        UI_PROPERTY("Count", .id = "countRow", .tooltip = "How many, from 0 to 10", .note = "Up and Down change it by one")
         {
-            UI_TEXT("Count");
             bool dragging = false;
 
-            if (UI_NUMBER_DRAG(&controls->count, &dragging, .id = "count", .min = 0, .max = 10, .step = 1, .grow = 1))
+            if (UI_NUMBER_DRAG(&controls->count, &dragging, .id = "count", .min = 0, .max = 10, .step = 1, .unit = "px"))
             {
                 controls->countDragging = dragging;
             }
+
+            // .digits shows at most 2 digits after the point while the number is not typed in
+            UI_NUMBER(&controls->ratio, .id = "ratio", .digits = 2, .width = 90);
+
+            // a child with .slot = "end" stands after the others, such as a button that resets the value
+            if (UI_BUTTON("resetCount", .spans = UI_LABEL({.icon = "reset"}), .slot = "end", .tooltip = "Reset"))
+            {
+                controls->count = 3;
+            }
+        }
+
+        // a curve through points, as many as the array holds: a press on the empty part adds a point and drags it, a double click takes one
+        // away, the chosen point's handle sets its slope, and a right click on a point opens a menu of its blend and its slope; UI_CURVE_DRAG
+        // writes the points, with their blends and slopes, and whether a drag gave them; lines divide its field into 7 columns across and 2 rows up
+        UI_ROW(.style = &LABELED)
+        {
+            UI_TEXT("Fade");
+            bool dragging = false;
+
+            if (UI_CURVE_DRAG(controls->fade, &controls->fadeCount, (i32)COUNT(controls->fade), &dragging, .id = "fade", .height = 48, .grow = 1, .smooth = UI_TRUE, .columns = 7, .rows = 2))
+            {
+                controls->fadeDragging = dragging;
+            }
+        }
+
+        // a colour ramp, as many stops as the array holds: a press on the bar adds a stop and drags it, a press on a marker chooses it, and a
+        // marker dragged off below, or Delete, takes it away; UI_GRADIENT writes the stops and the chosen one's number
+        UI_ROW(.style = &LABELED)
+        {
+            UI_TEXT("Ramp");
+            UI_GRADIENT(controls->ramp, &controls->rampCount, (i32)COUNT(controls->ramp), &controls->rampChosen, .id = "ramp", .grow = 1);
         }
 
         // a section's heading shows and hides what is below it, at a click, which UI_SECTION writes into the bool, as UI_TOGGLE does
@@ -681,6 +767,14 @@ static void DescribeOptions(Controls *controls)
                 {
                     ECSPanel_Redraw(controls->panel);
                 }
+            }
+
+            // an empty text is an empty swatch, as values that differ show
+            UI_ROW(.style = &LABELED)
+            {
+                char none[10] = "";
+                UI_TEXT("None");
+                UI_COLOR(none, sizeof(none), .id = "noTint", .tooltip = "No colour");
             }
         }
     }
@@ -702,10 +796,20 @@ static void ControlsView(void *data, ECSSurface *surface)
         {
             UI_TEXT(clicked, .style = &UI_PLUGIN.styles.title);
 
-            if (Swatch(state) != nullptr)
+            // a clickable row is a control: near the panel's top edge, ui tells the core where it is, so the core's grip does not cover it
+            UI_ROW(.id = "swatchReset", .onClick = true, .tooltip = "The tint; a click gives back the first")
             {
-                UI_PICTURE(state->swatch, .id = "swatch", .width = 24, .height = 24, .tooltip = "The tint");
+                if (Swatch(state) != nullptr)
+                {
+                    UI_PICTURE(state->swatch, .id = "swatch", .width = 24, .height = 24);
+                }
             }
+        }
+
+        if (UI_CLICKED("swatchReset"))
+        {
+            snprintf(state->tint, sizeof(state->tint), "%s", "#3366CC");
+            ECSPanel_Redraw(state->panel);
         }
 
         // UI_BUTTON gives whether the button was clicked since the last draw; a tooltip shows when the pointer rests on its element
@@ -790,6 +894,14 @@ static void ControlsView(void *data, ECSSurface *surface)
             {
                 snprintf(state->submitted, sizeof(state->submitted), "%s", state->name);
             }
+
+            // a field with .secret = true shows a dot for each character, and Ctrl+C and Ctrl+X copy nothing from it
+            UI_TEXT("Password");
+            UI_FIELD(state->password, sizeof(state->password), .id = "password", .grow = 1, .secret = true);
+
+            // a disabled element is dimmed, and takes neither the pointer nor the keys, nor a stop of Tab
+            UI_TEXT("Code");
+            UI_FIELD(state->code, sizeof(state->code), .id = "code", .width = 60, .disabled = true);
         }
 
         // text with wrap = true breaks into lines at the width of its column
@@ -870,25 +982,30 @@ static SHUResult SaveRects(const Controls *controls, ECSValue *retRects)
 }
 
 // the values and the rectangles are saved, so the test can read them
-static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
+/// @brief What a test reads of the panel; the panel reads nothing back when it opens again, so it saves nothing, and the session keeps none of
+/// this (OpenECS DESIGN 4.1).
+static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
 {
     Controls *state = data;
-    ECSValue_SetTable(retSavedState);
-    SHU_ReturnResult(SetString(retSavedState, "surface", state->gpu ? "gpu" : "pixels"));
-    SHU_ReturnResult(SetNumber(retSavedState, "clicks", state->clicks));
-    SHU_ReturnResult(SetNumber(retSavedState, "doubled", state->doubled));
-    SHU_ReturnResult(SetNumber(retSavedState, "untaken", state->untaken));
-    SHU_ReturnResult(SetBool(retSavedState, "sound", state->sound));
-    SHU_ReturnResult(SetNumber(retSavedState, "volume", state->volume));
-    SHU_ReturnResult(SetNumber(retSavedState, "kept", state->kept));
-    SHU_ReturnResult(SetBool(retSavedState, "volumeDragging", state->volumeDragging));
-    SHU_ReturnResult(SetBool(retSavedState, "countDragging", state->countDragging));
-    SHU_ReturnResult(SetString(retSavedState, "size", SIZES[state->size - 1]));
-    SHU_ReturnResult(SetString(retSavedState, "fruit", FRUITS[state->fruit - 1]));
-    SHU_ReturnResult(SetNumber(retSavedState, "fruitChanges", state->fruitChanges));
-    SHU_ReturnResult(SetNumber(retSavedState, "listChanges", state->listChanges));
-    SHU_ReturnResult(SetString(retSavedState, "submitted", state->submitted[0] != '\0' ? state->submitted : nullptr));
-    SHU_ReturnResult(SetString(retSavedState, "finding", state->finder != nullptr ? state->query : nullptr));
+    ECSValue_SetTable(retTestState);
+    SHU_ReturnResult(SetString(retTestState, "surface", state->gpu ? "gpu" : "pixels"));
+
+    // the pointer's shape that ui gave the panel, two arrows across over the number (OpenECS DESIGN 4)
+    SHU_ReturnResult(SetString(retTestState, "cursor", ECSPanel_GetCursor(state->panel) == ECSCursor_ResizeX ? "resizeX" : "other"));
+    SHU_ReturnResult(SetNumber(retTestState, "clicks", state->clicks));
+    SHU_ReturnResult(SetNumber(retTestState, "doubled", state->doubled));
+    SHU_ReturnResult(SetNumber(retTestState, "untaken", state->untaken));
+    SHU_ReturnResult(SetBool(retTestState, "sound", state->sound));
+    SHU_ReturnResult(SetNumber(retTestState, "volume", state->volume));
+    SHU_ReturnResult(SetNumber(retTestState, "kept", state->kept));
+    SHU_ReturnResult(SetBool(retTestState, "volumeDragging", state->volumeDragging));
+    SHU_ReturnResult(SetBool(retTestState, "countDragging", state->countDragging));
+    SHU_ReturnResult(SetString(retTestState, "size", SIZES[state->size - 1]));
+    SHU_ReturnResult(SetString(retTestState, "fruit", FRUITS[state->fruit - 1]));
+    SHU_ReturnResult(SetNumber(retTestState, "fruitChanges", state->fruitChanges));
+    SHU_ReturnResult(SetNumber(retTestState, "listChanges", state->listChanges));
+    SHU_ReturnResult(SetString(retTestState, "submitted", state->submitted[0] != '\0' ? state->submitted : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "finding", state->finder != nullptr ? state->query : nullptr));
 
     // the second row of the finder, in its popup's pixels
     const ECSValue *second = state->finder != nullptr ? UI_PLUGIN.functions.popupRect(state->finder, "match:2") : nullptr;
@@ -897,7 +1014,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     {
         static const char *const NAMES[] = {"x", "y", "width", "height"};
         ECSValue *saved = nullptr;
-        SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "secondMatch", &saved));
+        SHU_ReturnResult(ECSValue_SetTableField(retTestState, "secondMatch", &saved));
         ECSValue_SetTable(saved);
 
         for (usz j = 0; j < COUNT(NAMES); j++)
@@ -905,34 +1022,78 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
             SHU_ReturnResult(SetNumber(saved, NAMES[j], ECSValue_GetNumber(ECSValue_GetTableField(second, NAMES[j]), 0.0) * state->scale));
         }
     }
-    SHU_ReturnResult(SetString(retSavedState, "item", ITEMS[state->item - 1]));
-    SHU_ReturnResult(SetNumber(retSavedState, "count", state->count));
-    SHU_ReturnResult(SetString(retSavedState, "tab", TABS[state->tab - 1]));
-    SHU_ReturnResult(SetString(retSavedState, "tool", TOOLS[state->tool - 1]));
-    SHU_ReturnResult(SetString(retSavedState, "tip", ECSValue_GetString(UI_PLUGIN.functions.tooltip(state->panel), nullptr)));
-    SHU_ReturnResult(SetNumber(retSavedState, "selected", state->selected));
-    SHU_ReturnResult(SetString(retSavedState, "name", state->name));
-    SHU_ReturnResult(SetString(retSavedState, "file", state->file));
-    SHU_ReturnResult(SetString(retSavedState, "link", state->link[0] != '\0' ? state->link : nullptr));
-    SHU_ReturnResult(SetString(retSavedState, "tint", state->tint));
-    SHU_ReturnResult(SetBool(retSavedState, "colors", state->colors));
-    SHU_ReturnResult(SetString(retSavedState, "node", state->node));
-    SHU_ReturnResult(SetString(retSavedState, "opened", state->opened));
+    SHU_ReturnResult(SetString(retTestState, "item", ITEMS[state->item - 1]));
+    SHU_ReturnResult(SetString(retTestState, "snack", SNACKS[state->snack - 1]));
+    SHU_ReturnResult(SetNumber(retTestState, "count", state->count));
+    SHU_ReturnResult(SetNumber(retTestState, "ratio", state->ratio));
+    SHU_ReturnResult(SetBool(retTestState, "fadeDragging", state->fadeDragging));
+
+    // the curve's points, as the Lua plugin saves them: a list of { x = , y = , blend = , slope = }
+    ECSValue *fade = nullptr;
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "fade", &fade));
+    ECSValue_SetTable(fade);
+
+    for (i32 i = 0; i < state->fadeCount; i++)
+    {
+        ECSValue *point = nullptr;
+        SHU_ReturnResult(ECSValue_AddListItem(fade, &point));
+        ECSValue_SetTable(point);
+        SHU_ReturnResult(SetNumber(point, "x", state->fade[i].x));
+        SHU_ReturnResult(SetNumber(point, "y", state->fade[i].y));
+        SHU_ReturnResult(SetString(point, "blend", BLENDS[state->fade[i].blend]));
+
+        if (state->fade[i].sloped)
+        {
+            SHU_ReturnResult(SetNumber(point, "slope", state->fade[i].slope));
+        }
+    }
+
+    // the gradient's stops, as the Lua plugin saves them: a list of { position = , color = }
+    ECSValue *ramp = nullptr;
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "ramp", &ramp));
+    ECSValue_SetTable(ramp);
+
+    for (i32 i = 0; i < state->rampCount; i++)
+    {
+        ECSValue *stop = nullptr;
+        SHU_ReturnResult(ECSValue_AddListItem(ramp, &stop));
+        ECSValue_SetTable(stop);
+        SHU_ReturnResult(SetNumber(stop, "position", state->ramp[i].position));
+        SHU_ReturnResult(SetString(stop, "color", state->ramp[i].color));
+    }
+
+    SHU_ReturnResult(SetNumber(retTestState, "rampChosen", state->rampChosen));
+    SHU_ReturnResult(SetString(retTestState, "tab", TABS[state->tab - 1]));
+    SHU_ReturnResult(SetString(retTestState, "tool", TOOLS[state->tool - 1]));
+    SHU_ReturnResult(SetString(retTestState, "tip", ECSValue_GetString(UI_PLUGIN.functions.tooltip(state->panel), nullptr)));
+    SHU_ReturnResult(SetNumber(retTestState, "selected", state->selected));
+    SHU_ReturnResult(SetString(retTestState, "name", state->name));
+    SHU_ReturnResult(SetString(retTestState, "password", state->password));
+    SHU_ReturnResult(SetString(retTestState, "code", state->code));
+    SHU_ReturnResult(SetString(retTestState, "file", state->file));
+    SHU_ReturnResult(SetString(retTestState, "link", state->link[0] != '\0' ? state->link : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "tint", state->tint));
+    SHU_ReturnResult(SetBool(retTestState, "colors", state->colors));
+    SHU_ReturnResult(SetBool(retTestState, "cleared", state->cleared));
+    SHU_ReturnResult(SetBool(retTestState, "fixed", state->fixed));
+    SHU_ReturnResult(SetString(retTestState, "node", state->node));
+    SHU_ReturnResult(SetString(retTestState, "opened", state->opened));
     // anchored names the list's item that it keeps in place while it is scrolled away from its start, and anchorMoved, before range,
     // would give its number when items came
-    SHU_ReturnResult(SetString(retSavedState, "anchored", ECSValue_GetString(UI_PLUGIN.functions.anchored(state->panel, "list"), nullptr)));
-    SHU_ReturnResult(SetBool(retSavedState, "starred", state->starred));
-    SHU_ReturnResult(SetBool(retSavedState, "locked", state->locked));
-    SHU_ReturnResult(SetString(retSavedState, "sort", state->sort));
-    SHU_ReturnResult(SetBool(retSavedState, "ascending", state->ascending));
+    SHU_ReturnResult(SetString(retTestState, "anchored", ECSValue_GetString(UI_PLUGIN.functions.anchored(state->panel, "list"), nullptr)));
+    SHU_ReturnResult(SetBool(retTestState, "starred", state->starred));
+    SHU_ReturnResult(SetBool(retTestState, "locked", state->locked));
+    SHU_ReturnResult(SetString(retTestState, "sort", state->sort));
+    SHU_ReturnResult(SetBool(retTestState, "ascending", state->ascending));
 
-    SHU_ReturnResult(SetString(retSavedState, "menuNode", state->menuNode[0] != '\0' ? state->menuNode : nullptr));
-    SHU_ReturnResult(SetString(retSavedState, "renamed", state->renamed[0] != '\0' ? state->renamed : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "menuNode", state->menuNode[0] != '\0' ? state->menuNode : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "renamed", state->renamed[0] != '\0' ? state->renamed : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "marked", state->marked[0] != '\0' ? state->marked : nullptr));
 
     if (state->dropped.node[0] != '\0')
     {
         ECSValue *dropped = nullptr;
-        SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "dropped", &dropped));
+        SHU_ReturnResult(ECSValue_SetTableField(retTestState, "dropped", &dropped));
         ECSValue_SetTable(dropped);
         SHU_ReturnResult(SetString(dropped, "node", state->dropped.node));
         SHU_ReturnResult(SetString(dropped, "where", state->dropped.where));
@@ -940,7 +1101,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     }
 
     ECSValue *open = nullptr;
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "open", &open));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "open", &open));
     ECSValue_SetTable(open);
 
     if (state->srcOpen)
@@ -955,18 +1116,18 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
 
     if (state->row > 0)
     {
-        SHU_ReturnResult(SetNumber(retSavedState, "row", state->row));
+        SHU_ReturnResult(SetNumber(retTestState, "row", state->row));
     }
 
     if (strcmp(TABS[state->tab - 1], "Table") == 0)
     {
         FruitRow rows[COUNT(FRUIT_ROWS)];
         SortRows(state, rows);
-        SHU_ReturnResult(SetString(retSavedState, "first", rows[0].name));
+        SHU_ReturnResult(SetString(retTestState, "first", rows[0].name));
     }
 
     ECSValue *rects = nullptr;
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "rects", &rects));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "rects", &rects));
     return SaveRects(state, rects);
 }
 
@@ -974,6 +1135,10 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     // Ui_Init looks up ui's functions, which the manifest's dependency on ui makes sure exist
     SHU_ReturnResult(Ui_Init(&UI_PLUGIN, plugin));
+    // the plugin's own icon, as the Lua panel registers its own: a grid of characters, # a covered cell and . an empty one
+    UI_PLUGIN.functions.registerIcon("button_c.ring", "..####..\n.#....#.\n#......#\n#......#\n#......#\n#......#\n.#....#.\n..####..");
+    // and one in SVG, a square viewBox in currentColor, which ui draws smooth at any size in the element's colour
+    UI_PLUGIN.functions.registerIcon("button_c.dot", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"5\" fill=\"currentColor\"/></svg>");
     SHU_ReturnResult(ECSService_GetFunction(plugin, (ECSFunction *)&DRAW.NewImage, "draw.newImage", "handle<draw.image>(int width, int height, buffer pixels, out string error)"));
     SHU_ReturnResult(ECSService_GetFunction(plugin, (ECSFunction *)&DRAW.FreeImage, "draw.freeImage", "void(handle<draw.image> image)"));
 
@@ -988,7 +1153,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
                 .Create = ControlsCreate,
                 .Destroy = ControlsDestroy,
                 .Event = ControlsEvent,
-                .SaveState = ControlsSaveState,
+                .TestState = ControlsTestState,
             },
         .View = ControlsView,
     };

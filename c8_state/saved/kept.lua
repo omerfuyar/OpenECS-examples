@@ -1,15 +1,16 @@
--- A session that an older version of the tool saved: its preset then gave a menu "Old", keys for the tool and the workspace, and did not reload plugins.
+-- A session that an older version of the tool saved: its preset then gave only the menu Window, keys for the tool and the workspace, and did not reload plugins.
 -- It names its preset, so when it opens, the preset's menus, keys and settings come from the preset as it is now. The session keeps what the user made:
 -- the workspaces and their panels, where they are and which group is locked, the panels' dots, and the plugin's own state.
 ---@type ecs.Session
 return {
-  format = 4,
+  format = 5,
   name = "state",
   version = "0.0.1",
   app = { id = "openecs.example.state", name = "State" },
   depends = { marks = "0.1" },
   pluginsDir = "..",
-  settings = { ["ecs.titleMenus"] = { { label = "Old", "ecs.app.quit" } }, ["ecs.reloadPlugins"] = false },
+  menus = { "Window" },
+  settings = { ["ecs.reloadPlugins"] = false },
   keys = { ["Ctrl+P"] = "ecs.layout.popOut" },
   -- a name, or a path relative to this file; OpenECS writes an absolute path
   preset = "../preset.lua",

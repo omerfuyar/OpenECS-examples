@@ -40,6 +40,10 @@ ecs.service.register({
   warn = { sig = "void()", doc = "Log a warning, which the console takes in with every line of the log", fn = function()
     ecs.log.warn("The runner warns.")
   end },
+  named = { sig = "void()", doc = "Add an entry that names a setting and a folder, which give it links of themselves", fn = function()
+    -- a short text, as a wrapped entry is what OpenECS's TODO says the long console's check below fails on
+    console.add("The setting console.editor opens files in ../runner/.", "info", nil, "program")
+  end },
   many = { sig = "void()", doc = "Add 500 entries, numbered on from the last ones", fn = function()
     for _ = 1, 500 do
       numbered += 1
@@ -63,7 +67,11 @@ end
 -- the console's entries, the folder and the clipboard, for the test
 function Runner:saveState()
   local entries = console.entries()
-  return { entries = #entries, count = entries[#entries] and entries[#entries].count or 0, shown = shown, folder = ecs.plugin.folder,
+  local linkTexts = {}
+  for _, link in ipairs(entries[#entries] and entries[#entries].links or {}) do
+    linkTexts[#linkTexts + 1] = link.text
+  end
+  return { links = linkTexts, entries = #entries, count = entries[#entries] and entries[#entries].count or 0, shown = shown, folder = ecs.plugin.folder,
     clipboard = ecs.clipboard.getText(), source = entries[#entries] and entries[#entries].source, text = entries[#entries] and entries[#entries].text }
 end
 

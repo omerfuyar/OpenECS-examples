@@ -19,6 +19,7 @@ return {
             { type = "formats.panel", state = { format = "Ini" } },
             { type = "formats.panel", state = { format = "Env" } },
             { type = "formats.panel", state = { format = "Csv" } },
+            { type = "formats.panel", state = { format = "Xml" } },
           },
         },
       },

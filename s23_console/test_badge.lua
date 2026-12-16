@@ -1,5 +1,5 @@
 -- a console that is not shown counts the entries that it would show in a badge after its title, coloured by the worst of them: the theme's
--- text colour for info, its warning colour for a warning and its error colour for an error; the badge clears when the console shows
+-- info colour for info, its warning colour for a warning and its error colour for an error; the badge clears when the console shows
 return {
   preset = "preset_badge.lua",
   run = function(test)
@@ -25,7 +25,7 @@ return {
     -- an info entry counts in the first console only, which shows from Info; debug in neither
     test.call("console.add", "started", "info", nil, "game")
     test.call("console.add", "a detail", "debug", nil, "game")
-    test.match({ badges(), colors() }, { { "1", "none" }, { "text", "none" } }, "an info entry, in the text colour")
+    test.match({ badges(), colors() }, { { "1", "none" }, { test.setting("ecs.colorInfo") .. "FF", "none" } }, "an info entry, in the info colour")
 
     -- a warning and an error: the worst gives the colour, and the second console counts the error alone
     test.call("console.add", "careful", "warn", nil, "game")

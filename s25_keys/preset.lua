@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --fresh --preset examples/s25_keys/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "keys",
   version = "0.1.0",
   app = { id = "openecs.example.keys", name = "Keys" },
@@ -10,6 +10,8 @@ return {
   pluginsDir = ".",
   -- the preset binds a key for the whole tool; the user's settings, which the key list writes, win over it
   keys = { ["Ctrl+J"] = "counter.count" },
+  -- the title bar's menus: the counter adds its function to Counter, which shows its description and its keys
+  menus = { "File", "Counter", "Panel" },
   workspaces = {
     {
       name = "Main",

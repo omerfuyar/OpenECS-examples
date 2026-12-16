@@ -72,7 +72,7 @@ return {
     test.key("Return")
     test.match(find(test, "shapes.frame"), { type = "shapes.frame" }, "the frame opened")
 
-    -- every tool has the launcher: Alt+W, then /, opens its list of presets and sessions, and a second time gives it the focus
+    -- every tool has the launcher: Alt+W, then /, opens its list of presets, and a second time gives it the focus
     test.key("Alt+W")
     test.key("/")
     test.match(find(test, "launcher.list") ~= nil, true, "the launcher opened")

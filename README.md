@@ -7,42 +7,44 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c3_ui`: ui's controls, a popup of ui's elements whose rows show tooltips and drag onto the panel, and menus of the panel that the core shows, in Lua and in C, on the GPU; `preset_pixels.lua` draws them into pixels.
 - `c4_settings`: settings, their layers, and the warning for a value of the wrong type.
 - `c5_services`: services, functions that plugins share.
-- `c6_keys`: keys that a plugin binds, and keys after the prefix.
+- `c6_keys`: keys that a plugin binds, for its panels, after the prefix and for the whole tool, the same key from two plugins, which neither runs until the preset binds it, and a panel type's items in its menu.
 - `c7_events`: events, from Lua and from C.
 - `c8_state`: a panel's saved state, which the session keeps.
 - `c9_drag_drop`: drag and drop between panels, and files from a file manager.
 - `c10_text_input`: typed text and input methods.
-- `c11_popups`: popups, a menu and its submenu, and a finder that a field in the title bar opens and that takes typing, in Lua and in C.
+- `c11_popups`: popups, a menu and its submenu, and a finder that a field in the title bar opens and that takes typing, in Lua and in C; the title bar's menus that the preset names, filled by the plugin's items in groups, with a submenu made when it opens and a label and a state that functions give.
 - `c12_sketch`: a whole tool, `sketch_c` in C and `sketch_lua` in Lua, which do the same things.
 - `c13_workers`: workers, Lua scripts on threads of their own, here four that count primes at once while the panel stays free.
 - `c14_structs`: structs, plain data of a C plugin that Lua uses as cdata of its own type, with fields, methods and operators.
 - `c15_board`: a board of blocks and wires, built with ui's board in Lua and in C: choosing, moving, wiring and zooming.
+- `c16_components`: a component of ui's elements shown twice, in Lua and in C: ids kept apart by a scope, each counter's state kept by ui, a section that builds its body only while open, `disabled` passed down, a drop on a property, and a panel type's `afterShow` and `beforeEvent`.
 - `s1_terminal`: textgrid.
 - `s2_media`: the loaders image and audio, with draw and mixer.
-- `s3_network`: net, over TCP and UDP.
+- `s3_network`: net, over TCP and UDP, and a connection watched so its answer is taken as it arrives.
 - `s4_model`: gltf, with draw's lines.
-- `s5_files`: the files panel, fs's files and folders, and its recursive watch from Lua and from C.
+- `s5_files`: the files panel, fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
 - `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.
 - `s7_first_party`: the first-party plugins: the settings window, the panel list, the plugin list and the launcher, and the themes.
-- `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips and styled text.
+- `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips, sharp and smooth textures, and styled text.
 - `s9_gpu_model`: a glTF model on the GPU with its own shaders. Drag to turn it.
 - `s10_cglm`: cglm's vectors, matrices and quaternions, in Lua and in C. Drag to turn the cube.
-- `s11_parse`: parse's JSON, TOML, INI, .env and CSV, written and read back.
+- `s11_parse`: parse's JSON, TOML, INI, .env, CSV and XML, written and read back.
 - `s12_compress`: gzip, zlib, deflate, zstd and zip archives.
-- `s13_process`: running programs, with their input, output and errors.
+- `s13_process`: running programs, with their input, output and errors; opening and showing a path that is not there.
 - `s14_gamepad`: gamepads, and a virtual one that the keyboard drives.
 - `s15_hash`: hash's algorithms, on a text and on a file in parts.
 - `s16_sqlite`: a database in memory with sqlite.
 - `s17_notify`: desktop notifications with buttons, and a tray icon with a menu.
 - `s18_regex`: patterns that filter, read, find, replace and split text.
 - `s19_markdown`: a Markdown file as a help panel, and its headings.
-- `s20_syntax`: C, Lua and JSON with their syntax highlighted.
+- `s20_syntax`: C, Lua, JSON and GLSL with their syntax highlighted.
 - `s21_video`: a video with its sound.
-- `s22_viewer`: an image, a sound and a text in the viewer.
+- `s22_viewer`: an image, a sound and a text in the viewer, each shown as its kind of file says; views of their own, a palette registered from Lua and a dump from C, with `UI_DESCRIBE`, which go when their plugin stops; and the plugin's buttons in the title bar.
 - `s23_console`: the console, with a program's output and a command that opens files.
 - `s24_profiler`: the profiler, which measures each plugin, panel and step of the frames.
-- `s25_keys`: the key list, which changes, removes and adds keys.
+- `s25_keys`: the key list, by the plugin that each key belongs to, which changes, removes and adds keys, and resolves two plugins' clash with Use this one.
 - `s26_history`: history's undo and redo, and the History panel.
+- `s27_git`: the Git panel on a repository that its test makes: commits, pushes, pulls, branches and conflicts, the files panel's marks, and a tool's handlers in C.
 
 Each example holds a preset, `preset.lua`, its plugins and its tests. The examples are the tests of OpenECS and its standard plugins too: each test checks what its example shows. OpenECS ships the examples in `examples/`, next to the program. Run one with `--fresh`, so it starts from its preset directly:
 
@@ -50,7 +52,7 @@ Each example holds a preset, `preset.lua`, its plugins and its tests. The exampl
 ./OpenECS --fresh --preset examples/c1_hello/preset.lua
 ```
 
-`c12_sketch` shows two plugins that do the same things, `sketch_c` in C and `sketch_lua` in Lua, so their code can be compared: workspace 1 holds the C canvas, workspace 2 the Lua canvas, and workspace 3 both. Draw with the mouse; the wheel changes the brush size. On a canvas, Ctrl+C and Ctrl+V copy and paste strokes, also between the two plugins, Ctrl+B opens a canvas beside, Ctrl+G gathers every canvas, Ctrl+E exports an image and Delete clears. Shift and a drag carry a canvas's strokes to another canvas, and a canvas takes strokes files dropped from a file manager. Ctrl+Tab switches workspace.
+`c12_sketch` shows two plugins that do the same things, `sketch_c` in C and `sketch_lua` in Lua, so their code can be compared: workspace 1 holds the C canvas, workspace 2 the Lua canvas, and workspace 3 both. Draw with the mouse; the wheel changes the brush size. On a canvas, Ctrl+C and Ctrl+V copy and paste strokes, also between the two plugins, Ctrl+B opens a canvas beside, Ctrl+G gathers every canvas, Ctrl+E exports an image, Ctrl+O imports strokes with a dialog that starts where the last export went, and Delete clears. Shift and a drag carry a canvas's strokes to another canvas, and a canvas takes strokes files dropped from a file manager. Ctrl+Tab switches workspace.
 
 Each example's plugins declare their names without the plugin's own name: `name = "greeting"` in the plugin `hello` registers `hello.greeting`. The build writes a `.luarc.json` here, so an editor with LuaLS completes `require("ui")` and the other plugins' functions.
 

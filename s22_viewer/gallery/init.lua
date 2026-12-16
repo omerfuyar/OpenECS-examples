@@ -1,9 +1,11 @@
--- A gallery of its own files, built on the viewer: the viewer plugin shows a file as what it is, with the standard loaders, so the gallery only names the file. An image fills the panel, a sound gets Play and Stop, and a text shows in syntax's colours with its lines' numbers; a line too long for the panel, as this one, wraps, and each row after its first shows a dim mark where a number would be.
+-- A gallery of its own files, built on the viewer: the viewer plugin shows a file as what it is, with the standard loaders, so the gallery only names the file. An image fills the panel, a sound gets Play and Stop, a text shows in syntax's colours with its lines' numbers, a palette shows in the gallery's own view and a dump in bytes_c's; a line too long for the panel, as this one, wraps, and each row after its first shows a dim mark where a number would be.
 
 local ecs = require("ecs")
+local fs = require("fs")
+local ui = require("ui")
 local viewer = require("viewer")
 
-local FILES = { "halves.png", "click.wav", "init.lua" }
+local FILES = { "halves.png", "click.wav", "init.lua", "colors.palette", "sample.dump" }
 local shown = 0
 
 local function step(by)
@@ -38,6 +40,9 @@ ecs.setting.declare({
 ecs.service.register({
   next = { sig = "void()", doc = "Next File", fn = next },
   previous = { sig = "void()", doc = "Previous File", fn = function() step(-1) end },
+  -- the test stops bytes_c, whose view goes with it, and starts it again
+  stopBytes = { sig = "void()", doc = "Disable the bytes_c plugin", fn = function() ecs.plugins.disable("bytes_c") end },
+  startBytes = { sig = "void()", doc = "Enable the bytes_c plugin", fn = function() ecs.plugins.enable("bytes_c") end },
   -- setForRun starts and stops the slideshow for this run only, so the next start shows it stopped
   slideshow = {
     sig = "void()",
@@ -47,6 +52,39 @@ ecs.service.register({
     end,
   },
 })
+
+-- a view of its own, registered from Lua, as ../bytes_c registers one from C: a palette, a text of one colour on each line, as #RRGGBB, shows a
+-- swatch of each. The kind of its files names the view, and the view goes when the gallery stops (OpenECS-std DESIGN 30)
+fs.registerKind({ name = "gallery", label = "Palette", extensions = { "palette" }, icon = "fileData", view = "palette" }, nil, nil)
+
+viewer.registerView(ecs.plugin.name, "palette", function(path)
+  local text, err = fs.read(path)
+  if not text then
+    return nil, ecs.fail(err)
+  end
+  local colors = {}
+  for color in text:gmatch("#%x%x%x%x%x%x") do
+    colors[#colors + 1] = color
+  end
+  -- a palette without colours is not shown as one, so the viewer shows its size
+  return #colors > 0 and colors or false
+end, function(colors)
+  local swatches = {}
+  for i, color in ipairs(colors) do
+    swatches[i] = ui.column({ width = 48, height = 48, background = color }, {})
+  end
+  return ui.row({ gap = 8 }, swatches)
+end, nil, function(colors)
+  return ("%d colours"):format(#colors)
+end)
+
+-- the tool's own buttons in the title bar, after the core's menus: a label may be a symbol, and the slideshow's button shows on while
+-- it runs
+ecs.menu.add("ecs.titleBar", { "gallery.previous", label = "\u{25C0}", order = 10 })
+ecs.menu.add("ecs.titleBar", { "gallery.next", label = "\u{25B6}", order = 20 })
+ecs.menu.add("ecs.titleBar", { "gallery.slideshow", label = "Slideshow", order = 30, checked = function()
+  return ecs.setting.get("gallery.slideshow") == true
+end })
 
 -- the first file shows once the layout's panels exist, when the tool has started
 ecs.timer.start(0, false, next)

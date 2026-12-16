@@ -1,10 +1,13 @@
 // The picker of picker in C: a right-click menu chooses the panel's colour, and its row More opens a submenu beside it, a popup opened
 // from the menu's popup with ECSPopup_OpenFrom. The title bar's field Find a colour, or Ctrl+F, opens a finder below the field, which
-// ECSPanel_FindTitleButton finds: a popup that takes typed text, with ECSPopup_SetTextInput, and shows the colours whose names hold it.
+// ECSPanel_FindTitleButton finds: a popup that takes typed text, with ECSPopup_SetTextInput, and shows the colours whose names hold it. The
+// menu Colour of the title bar, which the preset names, holds the plugin's items, added with ECSMenu_Add: a submenu made each time it opens,
+// the finder, and a reset that is dimmed while it has nothing to do.
 
 #include "OpenECS.h"
 
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -14,6 +17,7 @@
 #define PICKER_FIND_WIDTH 220.0f // the finder's width, in layout units
 #define PICKER_QUERY_SIZE 64     // the most bytes of typed text the finder keeps, with its end
 #define PICKER_MAX 8             // the most pickers the finder knows of
+#define PICKER_FIRST 0xFF4C566A  // a new picker's colour
 
 /// @brief A row of a menu: a colour, or none for the row that opens the submenu.
 typedef struct PickerRow
@@ -60,6 +64,7 @@ struct Picker
 };
 
 static Picker *PICKERS[PICKER_MAX]; // the open pickers, so the finder opens for the focused one, or the first
+static ECSPlugin PICKER_PLUGIN;     // the plugin, which adds its items
 
 static void PickerMenuDraw(void *data, ECSSurface *surface)
 {
@@ -396,8 +401,8 @@ static void PickerOpenFinder(Picker *picker)
     PickerFindColors(finder);
 }
 
-/// @brief Opens the finder of the focused picker, or of the first, unless it is open.
-static void PickerFind(void)
+/// @brief Gives the picker that the title bar's menus act on: the focused one, or the first, or nullptr.
+static Picker *PickerCurrent(void)
 {
     ECSPanel focus = ECSLayout_GetFocus();
     Picker *picker = nullptr;
@@ -406,6 +411,14 @@ static void PickerFind(void)
     {
         picker = PICKERS[i] != nullptr && (picker == nullptr || PICKERS[i]->panel == focus) ? PICKERS[i] : picker;
     }
+
+    return picker;
+}
+
+/// @brief Opens the finder of the focused picker, or of the first, unless it is open.
+static void PickerFind(void)
+{
+    Picker *picker = PickerCurrent();
 
     if (picker != nullptr && picker->finder == nullptr)
     {
@@ -426,7 +439,7 @@ static SHUResult PickerCreate(ECSPanel panel, const ECSValue *savedState, u32 ve
     }
 
     picker->panel = panel;
-    picker->color = 0xFF4C566A;
+    picker->color = PICKER_FIRST;
     picker->scale = 1.0f;
 
     for (usz i = 0; i < PICKER_MAX; i++)
@@ -480,8 +493,98 @@ static void PickerEvent(void *state, const ECSPanelEvent *event)
     picker->menu = PickerOpenMenu(picker, nullptr, PICKER_CHOICES, PICKER_COUNT(PICKER_CHOICES), event->pointer.x, event->pointer.y);
 }
 
+/// @brief Sets the current picker's colour back to the first.
+static void PickerReset(void)
+{
+    Picker *picker = PickerCurrent();
+
+    if (picker != nullptr)
+    {
+        picker->color = PICKER_FIRST;
+        ECSPanel_Redraw(picker->panel);
+    }
+}
+
+/// @brief An entry of the submenu Choose runs this, with the colour's row as its data.
+static void PickerTakeChoice(void *data)
+{
+    Picker *picker = PickerCurrent();
+
+    if (picker != nullptr)
+    {
+        picker->color = ((const PickerRow *)data)->color;
+        ECSPanel_Redraw(picker->panel);
+    }
+}
+
+/// @brief The submenu Choose, made each time the menu opens: every colour, the current one marked. The entries stay valid until the next call.
+static usz PickerChoices(ECSPanel panel, void *data, const ECSMenuEntry **retEntries)
+{
+    (void)panel;
+    (void)data;
+    static ECSMenuEntry entries[PICKER_COUNT(PICKER_CHOICES) - 1 + PICKER_COUNT(PICKER_MORE)];
+    const Picker *picker = PickerCurrent();
+    usz count = 0;
+
+    for (usz i = 0; i < PICKER_COUNT(PICKER_CHOICES) + PICKER_COUNT(PICKER_MORE); i++)
+    {
+        const PickerRow *row = i < PICKER_COUNT(PICKER_CHOICES) ? &PICKER_CHOICES[i] : &PICKER_MORE[i - PICKER_COUNT(PICKER_CHOICES)];
+
+        if (row->color != 0)
+        {
+            entries[count++] = (ECSMenuEntry){.label = row->label, .Click = PickerTakeChoice, .data = (void *)row, .checked = picker != nullptr && picker->color == row->color};
+        }
+    }
+
+    *retEntries = entries;
+    return count;
+}
+
+/// @brief The reset's label, which says what it would do.
+static const char *PickerResetLabel(ECSPanel panel, void *data)
+{
+    (void)panel;
+    (void)data;
+    const Picker *picker = PickerCurrent();
+    return picker != nullptr && picker->color != PICKER_FIRST ? "Reset to grey" : "Reset";
+}
+
+/// @brief The reset is dimmed, with why, while the colour is the first one.
+static bool PickerResetEnabled(ECSPanel panel, void *data, const char **retWhy)
+{
+    (void)panel;
+    (void)data;
+    const Picker *picker = PickerCurrent();
+    *retWhy = "The colour is grey already.";
+    return picker != nullptr && picker->color != PICKER_FIRST;
+}
+
+/// @brief Adds buttons to the right of the title bar, as a test does to fill the title bar: a field Find without a width, then plain buttons, each
+/// named by its number.
+static void PickerAddButtons(i32 count)
+{
+    const ECSMenuItemDesc field = {.menu = "ecs.titleBar", .function = "picker_c.find", .label = "Find", .order = 10, .right = true, .field = true};
+    if (ECSMenu_Add(PICKER_PLUGIN, &field))
+    {
+        return;
+    }
+
+    for (i32 i = 1; i <= count; i++)
+    {
+        char label[16];
+        (void)snprintf(label, sizeof(label), "%d", (int)i);
+        // the core copies the item's texts
+        const ECSMenuItemDesc button = {.menu = "ecs.titleBar", .function = "picker_c.find", .label = label, .order = 10 + i, .right = true};
+        if (ECSMenu_Add(PICKER_PLUGIN, &button))
+        {
+            return;
+        }
+    }
+}
+
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
+    PICKER_PLUGIN = plugin;
     const ECSPanelTypeDesc picker = {
         .name = "panel",
         .title = "Picker in C",
@@ -492,5 +595,25 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     };
 
     SHU_ReturnResult(ECSPanelType_Register(plugin, &picker));
-    return ECSService_RegisterFunction(plugin, "find", (ECSFunction)PickerFind, "void()", "Find a colour by its name");
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "find", (ECSFunction)PickerFind, "void()", "Find a colour by its name"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "reset", (ECSFunction)PickerReset, "void()", "Reset the colour"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "addButtons", (ECSFunction)PickerAddButtons, "void(int count)",
+                                                 "Add a field Find and buttons named by their numbers to the right of the title bar, as a test does to fill the title bar"));
+
+    // the items of the menus, as picker in Lua adds them: the title bar's field, the menu Colour's items in their groups, which lines set
+    // apart, and the panel type's own item, which a right click on its tab shows after the core's
+    const ECSMenuItemDesc items[] = {
+        {.menu = "ecs.titleBar", .function = "picker_c.find", .label = "Find a colour", .right = true, .field = true, .width = 200.0f},
+        {.menu = "Colour", .label = "Choose", .group = "choose", .order = 10, .Entries = PickerChoices},
+        {.menu = "Colour", .function = "picker_c.find", .label = "Find…", .group = "choose", .order = 20},
+        {.menu = "Colour", .function = "picker_c.reset", .group = "reset", .order = 30, .Label = PickerResetLabel, .Enabled = PickerResetEnabled},
+        {.menu = "picker_c.panel", .function = "picker_c.reset"},
+    };
+
+    for (usz i = 0; i < PICKER_COUNT(items); i++)
+    {
+        SHU_ReturnResult(ECSMenu_Add(plugin, &items[i]));
+    }
+
+    return SHUResult_Ok;
 }
