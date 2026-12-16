@@ -84,6 +84,13 @@ return function(test, number, title)
   test.key("x")
   test.match(state().untaken, 1, "a key that ui did not take")
 
+  -- a toggle's box, off, lights while it is pressed, as a clickable row does (OpenECS-std DESIGN 5); a release away from it changes nothing
+  local idle = test.pixel(at("sound", 0.03))
+  test.press(at("sound", 0.03))
+  local pressed = test.pixel(at("sound", 0.03))
+  test.release(panel.x + 2, panel.y + panel.height - 2)
+  test.match({ pressed ~= idle, state().sound }, { true, false }, "the toggle's box while it is pressed")
+
   test.click(at("sound", 0.05))
   test.match(state().sound, true, "the toggle")
 
@@ -115,6 +122,15 @@ return function(test, number, title)
 
   test.click(at("size", 5 / 6))
   test.match(state().size, "L", "the selector")
+  -- a choice of the selector lights under the pointer, and takes the accent while it is pressed, as a button does
+  local cx, cy = at("size", 1 / 6, 0.15)
+  local before = test.pixel(cx, cy)
+  test.move(cx, cy)
+  local over = test.pixel(cx, cy)
+  test.press(cx, cy)
+  local held = test.pixel(cx, cy)
+  test.release(panel.x + 2, panel.y + panel.height - 2)
+  test.match({ over ~= before, held ~= over, state().size }, { true, true, "L" }, "a choice of the selector under the pointer and pressed")
 
   -- the dropdown opens its choices in a popup, one row each
   test.click(at("fruit"))
@@ -550,6 +566,11 @@ return function(test, number, title)
   local lines = state().rects.lines
   test.match({ tags.cut.height, tags.cutLines.height, tags.cutSpans.height }, { lines.height, lines.height, lines.height }, "the texts cut to two lines")
   test.match({ tags.cutLines.width > lines.width, tags.cutSpans.width > lines.width }, { true, true }, "the ellipsis of the cut texts")
+  -- a node's arrow lights under the pointer, as a clickable row does
+  local ax, ay = at("tree:src:arrow", 0.5, 0.1)
+  local unlit = test.pixel(ax, ay)
+  test.move(ax, ay)
+  test.match(test.pixel(ax, ay) ~= unlit, true, "a tree's arrow under the pointer")
   local _, srcY = at("tree:src")
   test.click(panel.x + state().rects["tree:src"].x + 14, srcY)
   test.match(state().open, { src = true }, "the opened node")

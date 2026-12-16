@@ -3,13 +3,22 @@
 return {
   preset = "preset.lua",
   run = function(test)
-    local counter, list
+    local counter, list, listId
     for _, panel in ipairs(test.panels()) do
       if panel.type == "counter.panel" then
         counter = panel.id
       elseif panel.type == "keys.list" then
-        list = test.rect(panel.id)
+        list, listId = test.rect(panel.id), panel.id
       end
+    end
+    -- the middle of the shown row's button whose id starts with what it is, such as reset:, which the panel's test state places
+    local function at(kind)
+      for id, rect in pairs(test.panel(listId).test.rects) do
+        if id:sub(1, #kind) == kind then
+          return list.x + rect.x + rect.width / 2, list.y + rect.y + rect.height / 2
+        end
+      end
+      error("the key list shows no " .. kind)
     end
     local function count()
       return test.panel(counter).state.count
@@ -28,7 +37,7 @@ return {
     end
     -- the row's key and buttons are at its right side, so their places are measured from the panel's right edge, whatever its width
     local right = list.x + list.width
-    local key, reset, alone = list.x + list.width * 0.75, right - 57, right - 76
+    local key, alone = list.x + list.width * 0.75, right - 76
     local row = list.y + 168
 
     test.match(press("Ctrl+J"), 1, "the preset's key counts")
@@ -41,10 +50,10 @@ return {
 
     -- Reset takes the user's binding away; the old key stays removed, which its own row shows, and its Reset brings it back
     search("ctrl+l")
-    test.click(reset, row)
+    test.click(at("reset:"))
     test.match(press("Ctrl+L"), 0, "Reset takes the new key away")
     search("ctrl+j")
-    test.click(reset, row)
+    test.click(at("reset:"))
     test.match(press("Ctrl+J"), 1, "Reset brings the preset's key back")
 
     -- Remove takes the preset's key away with false in the user's settings

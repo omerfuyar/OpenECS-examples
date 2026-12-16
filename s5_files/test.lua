@@ -157,6 +157,12 @@ return {
     top()
     test.wait(0.5)
 
+    -- over the divider, the pointer shows two arrows across, as over a divider between panels, and the default shape again off it
+    test.move(panel.x + 173, panel.y + 300)
+    test.match(state(), { cursor = "resizeX" }, "the pointer over the divider")
+    test.move(panel.x + 300, panel.y + 300)
+    test.match(state(), { cursor = "default" }, "the pointer off the divider")
+
     -- the divider between the tree and the grid changes the tree's width at a drag, and the panel's saved state keeps it
     test.drag(panel.x + 173, panel.y + 300, panel.x + 253, panel.y + 300)
     test.match(state(), { treeWidth = 240 }, "the drag widens the tree")

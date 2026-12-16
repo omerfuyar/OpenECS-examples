@@ -124,6 +124,19 @@ return {
     test.match(test.panel(filesPanel).test.marks, {}, "a commit takes the marks away")
     local main = state().branch
 
+    -- a remote's URL that holds a user and a password: Add remote sets it, and its notice shows the URL without them (OpenECS-std DESIGN 35)
+    git(work, "remote", "remove", "origin")
+    test.call("git.refresh")
+    idle()
+    tab(2)
+    typeInto("url", "https://me:secret@example.invalid/game.git")
+    click("setUrl")
+    idle()
+    test.match(state().notice, "The remote origin is https://example.invalid/game.git.", "Add remote's notice leaves out the URL's password")
+    git(work, "remote", "set-url", "origin", remote)
+    test.call("git.refresh")
+    idle()
+
     -- the first push makes the remote branch, which pulls come from
     tab(2)
     click("push")
