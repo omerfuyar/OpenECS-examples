@@ -25,9 +25,17 @@ return {
     test.match(window(test).state, { selected = "shapes.color", inView = true }, "back at shapes.color")
     test.key("Up")
     test.match(window(test).state.selected ~= "shapes.color", true, "Up from shapes.color")
-    -- a name that no plugin declared is a misuse
+    -- folder settings show in the settings window, and hidden settings do not
+    test.call("settings.show", "shapes.folder")
+    test.wait()
+    test.match(window(test).state, { selected = "shapes.folder", inView = true }, "the window opened at folder setting")
+    test.key("Down")
+    test.match(window(test).state.selected ~= "shapes.secret", true, "hidden setting is skipped by navigation")
+    -- a name that no plugin declared or a hidden setting is a misuse
     local shown, problem = pcall(test.call, "settings.show", "shapes.nothing")
     test.match({ shown, tostring(problem):find("the name of a declared setting", 1, true) ~= nil }, { false, true }, tostring(problem))
+    local hshown, hproblem = pcall(test.call, "settings.show", "shapes.secret")
+    test.match({ hshown, tostring(hproblem):find("the name of a declared setting", 1, true) ~= nil }, { false, true }, tostring(hproblem))
     test.misuses()
 
     -- the settings window binds itself to Alt+W, then ","

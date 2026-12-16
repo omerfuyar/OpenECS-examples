@@ -2,7 +2,7 @@
 return {
   name = "rival",
   version = "0.1.0",
-  api = 7,
+  api = 8,
   description = "A counter whose keys for the whole tool clash with the stepper's",
   type = "lua",
 }

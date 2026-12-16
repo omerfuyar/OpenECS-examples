@@ -2,7 +2,7 @@
 return {
   name = "sketch_lua",
   version = "0.1.0",
-  api = 7,
+  api = 8,
   description = "Canvases and a clock, written in Lua; sketch_c is the same in C",
   type = "lua",
 }

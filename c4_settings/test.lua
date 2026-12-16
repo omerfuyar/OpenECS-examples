@@ -20,5 +20,13 @@ return {
     test.match(test.panel(1), { title = "Hello, you (32)" }, "the user's name")
     test.setSetting("greeter.name", nil)
     test.match(test.panel(1), { title = "Hello, OpenECS (32)" }, "the preset's name again")
+
+    -- folder and hidden settings preserve their metadata and runtime values
+    test.match(test.session().workspaces[1].windows[1].panels[1].state,
+      { folderType = "folder", folderHidden = false, secretHidden = true }, "folder and hidden metadata")
+    test.match(test.setting("greeter.folder"), "/tmp/greetings", "the folder setting's default")
+    test.setSetting("greeter.folder", "/tmp/other")
+    test.match(test.setting("greeter.folder"), "/tmp/other", "the folder setting changes")
+    test.setSetting("greeter.folder", nil)
   end,
 }

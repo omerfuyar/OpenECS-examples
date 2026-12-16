@@ -18,6 +18,8 @@ ecs.setting.declare({
     end
   end,
 })
+ecs.setting.declare({ name = "folder", type = "folder", description = "Folder for shapes", default = "/tmp/shapes" })
+ecs.setting.declare({ name = "secret", type = "bool", description = "Internal state", default = false, hidden = true })
 
 -- registers a panel type that draws one shape; the panel list shows its title and name, and the menu Panel lists it under its
 -- category, or under Other without one
