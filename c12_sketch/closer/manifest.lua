@@ -2,7 +2,7 @@
 return {
   name = "closer",
   version = "0.1.0",
-  api = 7,
+  api = 8,
   description = "A panel that breaks a rule: it closes itself while it draws, which the core refuses",
   type = "lua",
 }
