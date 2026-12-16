@@ -1,4 +1,5 @@
--- the title bar's menu Panel lists every panel type, in a submenu for each plugin of several, by mouse and by keys
+-- the title bar's menu Panel lists every panel type, in a submenu for each folder of plugins, the tool's by its preset's name and
+-- OpenECS's own as std, and in each a submenu for each category, Other last, by mouse and by keys
 
 -- the types of the panels of the main window
 local function types(test)
@@ -24,34 +25,62 @@ local function labels(test)
   return found
 end
 
+-- the labels of a submenu of Panel, opened from the title bar's first menu by keys, then by choosing each label of the path
+local function at(test, ...)
+  test.call("ecs.app.menu")
+  test.key("Right")
+  for _, label in ipairs({ ... }) do
+    test.choose(label)
+  end
+  local found = labels(test)
+  for _ = 1, 6 do
+    if test.menu() == nil then
+      break
+    end
+    test.key("Escape")
+  end
+  return found
+end
+
 return {
   preset = "preset.lua",
   run = function(test)
     test.match(types(test), { "shapes.square" }, "the square alone")
 
-    -- the core's settings file gives the menus File, Panel and Window. A click on Panel opens it: the tool's own panel types (from
-    -- pluginsDir) at the top by title, then other plugins' types (a submenu for each plugin of several, and a lone type at the top
-    -- level), each open type in the current workspace marked with a bullet
+    -- the core's settings file gives the menus File, Panel and Window. A click on Panel opens it: a submenu for the tool's folder,
+    -- named as its preset is, and one for OpenECS's own plugins, std
     local panel
     for _, part in ipairs(test.titleBar()) do
       panel = part.label == "Panel" and part.rect or panel
     end
     test.click(panel.x + panel.width / 2, panel.y + panel.height / 2)
-    test.match(
-      labels(test),
-      { Frame = true, Square = "\u{2022}", Settings = true, panels = true, Launcher = true },
-      "the tool's panels at the top and the others in the menu Panel"
-    )
+    test.match(labels(test), { ["first party"] = true, std = true }, "a submenu for each folder of plugins in the menu Panel")
+
+    -- in each, a submenu for each category that its types name, then Other; each type open in the current workspace marked with a bullet
+    test.choose("first party")
+    test.match(labels(test), { Shapes = true, Other = true }, "the tool's categories, Other last")
+    test.match(test.menu()[#test.menu()].label, "Other", "Other is the last")
+    test.choose("Shapes")
+    test.match(labels(test), { Square = "\u{2022}" }, "the square, open, in its category")
+    for _ = 1, 3 do
+      test.key("Escape")
+    end
+    test.match(test.menu(), nil, "Escape closes each submenu, then the menu")
+    test.match(at(test, "first party", "Other"), { Frame = true }, "the frame, of no category, under Other")
+    test.match(at(test, "std"), { Layout = true, Tool = true }, "std's categories")
+    test.match(at(test, "std", "Tool"), { Settings = true, Panels = true, Launcher = true }, "the first-party panels by their category")
 
     -- typing searches the submenus: Settings opens the settings window, as no panel of its type is open
+    test.call("ecs.app.menu")
+    test.key("Right")
     test.text("Settings")
     test.choose("Settings")
     test.match(types(test), { "shapes.square", "settings.window" }, "the settings window opened from the menu Panel")
 
     -- a type whose panel is open gets the focus, and no second panel opens; its entry is marked
+    test.match(at(test, "std", "Tool"), { Settings = "\u{2022}", Panels = true, Launcher = true }, "the open panels are marked")
     test.call("ecs.app.menu")
     test.key("Right")
-    test.match(labels(test), { Frame = true, Square = "\u{2022}", Settings = "\u{2022}", panels = true, Launcher = true }, "the open panels are marked")
     test.text("Square")
     test.choose("Square")
     test.match(types(test), { "shapes.square", "settings.window" }, "the square's panel is focused, not opened again")
@@ -61,15 +90,19 @@ return {
     test.match(types(test), { "settings.window" }, "the square closed")
     test.call("ecs.app.menu")
     test.key("Right")
+    test.choose("first party")
+    test.choose("Shapes")
     test.choose("Square")
     test.match(types(test), { "settings.window", "shapes.square" }, "reopened from the menu Panel")
 
     -- in another workspace, openOrFocus and the menu Panel open a new panel there rather than jumping back to workspace 1
     test.call("ecs.workspace.switch2")
     test.match(test.session().currentWorkspace, 2, "in workspace 2")
+    test.match(at(test, "first party", "Shapes"), { Square = true }, "workspace 2 shows no open marks")
     test.call("ecs.app.menu")
     test.key("Right")
-    test.match(labels(test), { Frame = true, Square = true, Settings = true, panels = true, Launcher = true }, "workspace 2 shows no open marks")
+    test.choose("first party")
+    test.choose("Shapes")
     test.choose("Square")
     test.match(test.session().currentWorkspace, 2, "stayed in workspace 2")
     test.match(types(test), { "settings.window", "shapes.square", "shapes.square" }, "opened a square in workspace 2")
