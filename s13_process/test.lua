@@ -8,14 +8,8 @@ return {
       return test.session().workspaces[1].windows[1].panels[1].state
     end
 
-    -- waits until the program exited, at most a few seconds
-    for _ = 1, 100 do
-      if state().code and state().sortCode and state().killed then
-        break
-      end
-
-      test.wait(0.05)
-    end
+    -- waits until the programs exited
+    test.waitUntil(function() return state().code and state().sortCode and state().killed end, 5, "the programs")
 
     test.match(state(), { sorted = { "a", "b" }, greeting = { "hello" }, counted = 200000, lines = { "one", "two" }, errors = { "three" }, code = 0 }, "what the programs wrote")
 

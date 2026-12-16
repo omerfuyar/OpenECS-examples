@@ -1310,9 +1310,35 @@ static void SketchHighlight(void)
 
 static void SketchNextWorkspace(void)
 {
-    usz next = ECSWorkspace_GetCurrent() % ECSWorkspace_GetCount() + 1;
-    ECSWorkspace_Switch(next);
-    ECS_LogInfo(SKETCH.plugin, "Workspace %zu, '%s'.", next, ECSWorkspace_GetName(next));
+    // the workspaces' numbers may have gaps, so the list gives the ones they have, in order
+    ECSValue *list = nullptr;
+
+    if (ECSValue_Create(&list) || ECSWorkspace_List(list))
+    {
+        ECS_LogWarn(SKETCH.plugin, "Cannot list the workspaces.");
+        ECSValue_Destroy(&list);
+        return;
+    }
+
+    // the first workspace after the current one, or the first of all after the last
+    usz current = ECSWorkspace_GetCurrent();
+    const ECSValue *next = ECSValue_GetListItem(list, 0);
+
+    for (usz i = 0; i < ECSValue_GetListCount(list); i++)
+    {
+        const ECSValue *entry = ECSValue_GetListItem(list, i);
+
+        if ((usz)ECSValue_GetInteger(ECSValue_GetTableField(entry, "number"), 0) > current)
+        {
+            next = entry;
+            break;
+        }
+    }
+
+    usz number = (usz)ECSValue_GetInteger(ECSValue_GetTableField(next, "number"), 0);
+    ECSWorkspace_Switch(number);
+    ECS_LogInfo(SKETCH.plugin, "Workspace %zu, '%s'.", number, ECSValue_GetString(ECSValue_GetTableField(next, "name"), ""));
+    ECSValue_Destroy(&list);
 }
 
 /// @brief Calls a function with every open canvas and its number of strokes. The function is valid only during the call.

@@ -19,6 +19,13 @@ return {
     test.match(test.panel(logId).state.show, "info", "the preset's console.show starts the console at Info")
     local mark = state().folder .. "main.lua.3"
     os.remove(mark)
+    local function exists(path)
+      local file = io.open(path, "rb")
+      if file then
+        file:close()
+      end
+      return file ~= nil
+    end
 
     -- a run clears the console, as the runner chooses, and adds two entries, the second added twice, which stacks; the core's lines
     -- that came in before differ on each machine
@@ -34,17 +41,7 @@ return {
     -- console's folder; touch is a program of Linux, so the click is checked there. The program may take seconds to start on a slow machine
     if package.config:sub(1, 1) == "/" then
       test.click(log.x + 166, log.y + 151)
-      local found = false
-      for _ = 1, 400 do
-        local file = io.open(mark, "rb")
-        if file then
-          file:close()
-          found = true
-          break
-        end
-        test.wait(0.05)
-      end
-      assert(found, "the click ran the command of console.editor")
+      test.waitUntil(function() return exists(mark) end, 20, "the click ran the command of console.editor")
       os.remove(mark)
     end
 
@@ -67,17 +64,7 @@ return {
     if package.config:sub(1, 1) == "/" then
       test.click(log.x + 400, log.y + 169)
       test.click(log.x + 400, log.y + 169)
-      local found = false
-      for _ = 1, 100 do
-        local file = io.open(mark, "rb")
-        if file then
-          file:close()
-          found = true
-          break
-        end
-        test.wait(0.05)
-      end
-      assert(found, "a double click on the error ran the command of console.editor")
+      test.waitUntil(function() return exists(mark) end, 5, "a double click on the error ran the command of console.editor")
       os.remove(mark)
       test.wait(0.5)
     end

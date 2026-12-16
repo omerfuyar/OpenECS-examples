@@ -41,6 +41,14 @@ return {
     test.call("ecs.workspace.switch5")
     test.match(numbers(test), { { 1, 3, 5 }, 5 }, "the emptied workspace 2 went, and the others kept their numbers")
 
+    -- each sketch's nextWorkspace goes to the next of the numbers that ecs.workspace.list gives, over the gaps, and from the last to the first
+    test.call("sketch_c.nextWorkspace")
+    test.match(numbers(test), { { 1, 3, 5 }, 1 }, "the C sketch goes from the last workspace to the first")
+    test.call("sketch_lua.nextWorkspace")
+    test.match(numbers(test), { { 1, 3, 5 }, 3 }, "the Lua sketch goes over the gap at 2")
+    test.call("sketch_c.nextWorkspace")
+    test.match(numbers(test), { { 1, 3, 5 }, 5 }, "the C sketch goes over the gap at 4")
+
     -- a new workspace takes the lowest free number
     test.call("ecs.layout.moveToNewWorkspace")
     test.match(numbers(test), { { 1, 2, 3, 5 }, 5 }, "a new workspace at the gap, 2")
