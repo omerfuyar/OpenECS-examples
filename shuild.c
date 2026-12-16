@@ -25,7 +25,7 @@ static const SHUFlagChoice BUILD_TYPES[] = {{"Debug", NULL}, {"Release", NULL}, 
 /// @brief What the flags choose.
 static struct
 {
-    int type; // a BuildType
+    int type;             // a BuildType
     const char *output;   // OpenECS's build folder, such as ../build/Debug/
     const char *compiler; // OpenECS's compiler, such as gcc, or x86_64-w64-mingw32-clang for Windows
     bool windows;         // the compiler compiles for Windows
@@ -52,6 +52,8 @@ static void RemoveOldExample(const char *path, const char *name);
 
 #pragma endregion Declarations
 
+#pragma region Main
+
 int main(int argc, char **argv)
 {
     // the help stops the build here
@@ -67,6 +69,10 @@ int main(int argc, char **argv)
     ForEachFolder(SHU_UtilFormat("%sbin/examples/", CONFIG.output), false, RemoveOldExample);
     return 0;
 }
+
+#pragma endregion Main
+
+#pragma region Arguments
 
 /// @brief Reads every flag into CONFIG. Returns false when the flags ask for the help, which it prints.
 static bool ReadArguments(int argc, char **argv)
@@ -140,6 +146,10 @@ static void SetBuildFlags(void)
     }
 }
 
+#pragma endregion Arguments
+
+#pragma region Folders
+
 /// @brief A folder that ForEachFolder lists, and what it calls for each folder in it.
 typedef struct FolderVisit
 {
@@ -175,6 +185,10 @@ static void FindCode(const char *path, SHUFileType type, void *data)
 {
     *(bool *)data = *(bool *)data || (type == SHUFileType_Regular && SHU_UtilMatch(path, "*.c"));
 }
+
+#pragma endregion Folders
+
+#pragma region Building
 
 /// @brief Compiles the C files of a plugin folder of an example into its native library, in the folder's copy in bin/examples/. Does nothing if the folder has no C file.
 static void BuildPlugin(const char *path, const char *name)
@@ -227,3 +241,5 @@ static void RemoveOldExample(const char *path, const char *name)
         SHU_UtilDeleteFile(SHU_UtilFormat("%s%s/", path, name));
     }
 }
+
+#pragma endregion Building
