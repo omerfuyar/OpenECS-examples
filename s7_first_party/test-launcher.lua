@@ -14,9 +14,20 @@ return {
     test.key("Down")
     test.match(chosen(test), { name = "squares" }, "after Down")
 
-    -- a click chooses the entry under it and opens it; a test cannot open one, so the launcher stays
+    -- a row inside a section shows card at rest, hover under the pointer, and selected while pressed
     local panel = test.rect(1)
-    test.click(panel.x + 100, panel.y + 89)
+    local rowX, rowY = panel.x + panel.width - 40, panel.y + 89
+    test.move(panel.x + 5, panel.y + 5)
+    test.wait()
+    test.match(test.pixel(rowX, rowY), test.setting("ecs.colorCard"), "unchosen row sits on card")
+    test.move(rowX, rowY)
+    test.wait()
+    test.match(test.pixel(rowX, rowY), test.setting("ecs.colorHover"), "hovered row shows hover")
+    test.press(rowX, rowY)
+    test.wait()
+    test.match(test.pixel(rowX, rowY), test.setting("ecs.colorAccent"), "pressed row shows press feedback")
+    test.release(rowX, rowY)
+    test.wait()
     test.match(chosen(test), { name = "drawing" }, "after a click on the first entry")
 
     -- Ctrl+F gives the keys to the search above the list, which shows only the entries that hold each word typed;

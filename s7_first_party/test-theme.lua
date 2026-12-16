@@ -19,6 +19,10 @@ return {
   run = function(test)
     test.match(test.setting("ecs.theme"), "system", "the theme at start")
     test.match({ test.setting("ecs.colorError"), test.setting("ecs.colorWarning") }, { DARK_ERROR, DARK_WARNING }, "the dark theme's error and warning")
+    test.match({
+      test.setting("ecs.colorCard") ~= test.setting("ecs.colorPanel"),
+      test.setting("ecs.colorCard") ~= test.setting("ecs.colorHover"),
+    }, { true, true }, "dark card differs from panel and hover")
 
     test.key("Alt+W")
     test.key(",")
@@ -48,9 +52,16 @@ return {
     stepTo("light")
     test.match(test.setting("ecs.colorBackground"), LIGHT_BACKGROUND, "the light theme's background")
     test.match({ test.setting("ecs.colorError"), test.setting("ecs.colorWarning") }, { LIGHT_ERROR, LIGHT_WARNING }, "the light theme's error and warning")
+    test.match({
+      test.setting("ecs.colorCard") ~= test.setting("ecs.colorPanel"),
+      test.setting("ecs.colorCard") ~= test.setting("ecs.colorHover"),
+    }, { true, true }, "light card differs from panel and hover")
     -- the core ships other themes too, each a choice of its own, such as high contrast for dark
     stepTo("highContrastDark")
     test.match({ test.setting("ecs.colorBackground"), test.setting("ecs.colorText"), test.setting("ecs.colorAccent") }, { "#000000", "#FFFFFF", "#FFE14D" },
       "the dark theme of high contrast")
+    -- a preset may also declare themes of its own in themes
+    stepTo("studio")
+    test.match(test.setting("ecs.colorAccent"), "#EC5AA4", "the preset's own theme")
   end,
 }
