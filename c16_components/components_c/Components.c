@@ -186,13 +186,13 @@ static SHUResult SaveRect(const Components *components, ECSValue *rects, const c
 }
 
 // the rectangles, as the Lua plugin saves them, the counters' numbers, the dropped file and the keys that came before ui, for the test
-static SHUResult ComponentsSaveState(void *data, ECSValue *retSavedState)
+static SHUResult ComponentsTestState(void *data, ECSValue *retTestState)
 {
     static const char *const IDS[] = {"second", "locked", "first.card:heading", "first.add", "first.count", "second.card:heading", "second.add", "file", "shown", "plain"};
     Components *components = data;
     ECSValue *rects = nullptr, *counts = nullptr, *file = nullptr;
-    ECSValue_SetTable(retSavedState);
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "rects", &rects));
+    ECSValue_SetTable(retTestState);
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "rects", &rects));
     ECSValue_SetTable(rects);
 
     for (usz i = 0; i < COUNT(IDS); i++)
@@ -200,13 +200,13 @@ static SHUResult ComponentsSaveState(void *data, ECSValue *retSavedState)
         SHU_ReturnResult(SaveRect(components, rects, IDS[i]));
     }
 
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "counts", &counts));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "counts", &counts));
     ECSValue_SetTable(counts);
     SHU_ReturnResult(SetNumber(counts, "first", components->counts[0]));
     SHU_ReturnResult(SetNumber(counts, "second", components->counts[1]));
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "file", &file));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "file", &file));
     SHU_ReturnResult(ECSValue_SetString(file, components->file));
-    return SetNumber(retSavedState, "before", components->before);
+    return SetNumber(retTestState, "before", components->before);
 }
 
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
@@ -220,7 +220,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
                 .title = "Components in C",
                 .Create = ComponentsCreate,
                 .Destroy = ComponentsDestroy,
-                .SaveState = ComponentsSaveState,
+                .TestState = ComponentsTestState,
             },
         .View = ComponentsView,
         .BeforeEvent = ComponentsBeforeEvent,

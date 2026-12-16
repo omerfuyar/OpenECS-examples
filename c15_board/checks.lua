@@ -5,7 +5,7 @@
 -- number is the panel's workspace's number
 return function(test, number)
   local function state()
-    return test.session().workspaces[number].windows[1].panels[1].state
+    return test.panel(number).test
   end
 
   local panel = test.rect(number)

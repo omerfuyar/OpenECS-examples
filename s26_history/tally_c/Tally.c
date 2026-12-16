@@ -167,22 +167,22 @@ static void TallyView(void *data, ECSSurface *surface)
 }
 
 // not read back; the test reads the panel's values, its history, and where its elements are, in layout units, here
-static SHUResult TallySaveState(void *data, ECSValue *retSavedState)
+static SHUResult TallyTestState(void *data, ECSValue *retTestState)
 {
     static const char *const NAMES[] = {"x", "y", "width", "height"};
     Tally *state = data;
     ECSValue *field = nullptr;
-    ECSValue_SetTable(retSavedState);
+    ECSValue_SetTable(retTestState);
 
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "count", &field));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "count", &field));
     ECSValue_SetInteger(field, state->count);
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "level", &field));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "level", &field));
     ECSValue_SetNumber(field, state->level);
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "history", &field));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "history", &field));
     SHU_ReturnResult(ECSValue_Copy(field, HISTORY.state(TALLY_HISTORY)));
 
     ECSValue *rects = nullptr;
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "rects", &rects));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "rects", &rects));
     ECSValue_SetTable(rects);
 
     for (usz i = 0; i < COUNT(IDS); i++)
@@ -230,7 +230,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
                 .redrawOn = REDRAW_ON,
                 .redrawOnCount = COUNT(REDRAW_ON),
                 .Create = TallyCreate,
-                .SaveState = TallySaveState,
+                .TestState = TallyTestState,
             },
         .View = TallyView,
     };

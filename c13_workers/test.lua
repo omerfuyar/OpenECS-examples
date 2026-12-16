@@ -6,7 +6,7 @@ return {
     local panel = test.rect(1)
 
     local function state()
-      return test.session().workspaces[1].windows[1].panels[1].state
+      return test.panel(1).test
     end
 
     local function at(id, across)

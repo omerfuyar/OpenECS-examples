@@ -154,7 +154,7 @@ local function rects(panel, scale)
 end
 
 -- the counts and the clock are saved, so the test can read them
-function Primes:saveState()
+function Primes:testState()
   return { limit = LIMITS[self.limit], running = self.running, primes = self.primes, chunks = self.chunks, seconds = self.seconds, done = self.done, rects = rects(self.panel, self.scale), refused = self.refused }
 end
 
@@ -168,5 +168,5 @@ ecs.panel.registerType(ui.panelType({
 
   destroy = Primes.destroy,
 
-  saveState = Primes.saveState,
+  testState = Primes.testState,
 }))

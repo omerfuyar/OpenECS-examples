@@ -13,7 +13,7 @@ return {
       end
     end
     local function console()
-      return test.panel(logId).state
+      return test.panel(logId).test
     end
     test.match(test.setting("console.sort"), "Newest first", "console.sort is Newest first by default")
     test.match(console().sort, "newest", "a new console shows the newest first")

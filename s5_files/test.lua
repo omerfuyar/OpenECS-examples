@@ -52,7 +52,7 @@ return {
     local files = idOf("files.tree")
     local panel = test.rect(files)
     local function state()
-      return test.panel(files).state
+      return test.panel(files).test
     end
     -- the tree's rows, below the top row of the switch, the lock and the search: the folder itself, then its folders by name
     local function row(i)

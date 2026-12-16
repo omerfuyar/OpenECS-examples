@@ -6,12 +6,12 @@ return {
   preset = "preset.lua",
   run = function(test)
     -- the setting ui.gpu, on by default, puts ui's panels on the GPU; test_pixels.lua runs the same checks on pixels
-    test.match(test.session().workspaces[1].windows[1].panels[1].state.surface, "gpu", "the panel draws on the GPU")
+    test.match(test.panel(1).test.surface, "gpu", "the panel draws on the GPU")
     checks(test, 1, "Controls")
 
     -- a tooltip stays while the pointer rests on its element, however long, so a long text can be read; once here, as the C plugin's
     -- tooltips are ui's too
-    local button, corner = test.session().workspaces[1].windows[1].panels[1].state.rects.button, test.rect(1)
+    local button, corner = test.panel(1).test.rects.button, test.rect(1)
     test.move(corner.x + button.x + button.width / 2, corner.y + button.y + button.height / 2)
     test.wait(6)
     test.match(test.tooltip() ~= nil, true, "the tooltip stays while the pointer rests")
@@ -36,13 +36,13 @@ return {
     test.match(#test.misuses(), 6, "the misuses, each once")
 
     -- the note beside a label breaks at nearly the column's width, so it takes about as many lines as the note alone, not twice as many
-    local rects = test.session().workspaces[1].windows[1].panels[1].state.rects
+    local rects = test.panel(1).test.rects
     test.match(rects.beside.height < rects.note.height * 1.5, true, "wrapped text in a growing column of a row")
 
     -- in Lua, the tree chooses many nodes: Ctrl adds a node to the chosen ones or takes it out, and Shift chooses the shown nodes from the first
     -- chosen one to the pressed one
     local function state()
-      return test.session().workspaces[1].windows[1].panels[1].state
+      return test.panel(1).test
     end
 
     local box = test.rect(1)
@@ -176,6 +176,9 @@ return {
     local scrolls = state().rects
     test.match({ scrolls.fitsColumn.width == scrolls.fits.width, scrolls.overflowsColumn.width < scrolls.overflows.width },
       { true, true }, "a scroll's bar takes its room only when its children overflow")
+    -- a scroll of a fixed width, in a row, measures what it holds again beside its bar, so a text wraps at the narrower width there, in more
+    -- lines than in a scroll of the same width whose content fits
+    test.match(scrolls.overflowsText.height > scrolls.fitsText.height, true, "a text wraps beside a fixed-width scroll's bar")
     local graph = state().rects.graph
     local bar = graph.width / 3
     local function pixel(index, fromBottom)
@@ -187,12 +190,12 @@ return {
 
     -- ui's inspector outlines every element, and names the one under the pointer: the innermost element there, with its id
     local panel = test.rect(1)
-    local state = test.session().workspaces[1].windows[1].panels[1].state
+    local state = test.panel(1).test
     local rect = state.rects.button
     test.call("ui.inspect")
     test.move(panel.x + rect.x + rect.width / 2, panel.y + rect.y + rect.height / 2)
     test.wait(0.2)
-    state = test.session().workspaces[1].windows[1].panels[1].state
+    state = test.panel(1).test
     test.match(state.inspected, { type = "button", id = "button" }, "the inspected element")
     test.call("ui.inspect")
 
@@ -202,7 +205,7 @@ return {
     test.click(panel.x + tab.x + tab.width * 0.02, panel.y + tab.y + tab.height / 2)
     test.key("Left")
     test.key("Left")
-    local list = test.session().workspaces[1].windows[1].panels[1].state.rects.list
+    local list = test.panel(1).test.rects.list
     local folder = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
     local function picture(name)
       local path = folder .. name

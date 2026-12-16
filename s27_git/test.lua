@@ -15,7 +15,7 @@ return {
     end
     local gitPanel, filesPanel = idOf("git.view"), idOf("files.tree")
     local function state()
-      return test.panel(gitPanel).state
+      return test.panel(gitPanel).test
     end
     -- git runs beside the tool, and the panel reads what it wrote from a timer, so the test waits until no command runs or waits
     local function idle()
@@ -108,7 +108,7 @@ return {
     identify(work)
 
     -- the files panel marks each new file with its letter, and a folder that holds one with a dot
-    test.match(test.panel(filesPanel).state.marks, { ["notes.txt"] = "?", src = "•" }, "the files panel's marks")
+    test.match(test.panel(filesPanel).test.marks, { ["notes.txt"] = "?", src = "•" }, "the files panel's marks")
 
     -- a commit of the ticked files: src/main.lua unticked stays a change
     click("tick:src/main.lua")
@@ -121,7 +121,7 @@ return {
     click("commit")
     idle()
     test.match({ state().history, #state().changes }, { { "Main", "First" }, 0 }, "and the rest after it")
-    test.match(test.panel(filesPanel).state.marks, {}, "a commit takes the marks away")
+    test.match(test.panel(filesPanel).test.marks, {}, "a commit takes the marks away")
     local main = state().branch
 
     -- the first push makes the remote branch, which pulls come from
@@ -155,7 +155,7 @@ return {
     write(work .. "new.txt", "new\n")
     refresh()
     test.match(letters(), { ["new.txt"] = "?", ["notes.txt"] = "M" }, "the changes")
-    test.match(test.panel(filesPanel).state.marks, { ["new.txt"] = "?", ["notes.txt"] = "M" }, "and their marks")
+    test.match(test.panel(filesPanel).test.marks, { ["new.txt"] = "?", ["notes.txt"] = "M" }, "and their marks")
     clickAndAnswer("discard:notes.txt", { buttons = { "Discard", "Cancel" } })
     test.match(test.call("fs.read", work .. "notes.txt"), "one\ntwo\nthree\n", "Discard takes the change back")
     local box, tick = test.rect(gitPanel), state().rects["tick:new.txt"]
@@ -181,7 +181,7 @@ return {
     click("pull")
     idle()
     test.match(state(), { conflicts = { "notes.txt" }, merging = true }, "the pull stops on a conflict")
-    test.match(test.panel(filesPanel).state.marks, { ["notes.txt"] = "U" }, "the conflict's mark")
+    test.match(test.panel(filesPanel).test.marks, { ["notes.txt"] = "U" }, "the conflict's mark")
     click("mine:notes.txt")
     idle()
     test.match({ state().conflicts, test.call("fs.read", work .. "notes.txt") }, { {}, "mine\n" }, "Keep mine keeps the branch's side")

@@ -15,7 +15,7 @@ return {
     local files = idOf("files.tree")
     local panel = test.rect(files)
     local function state()
-      return test.panel(files).state
+      return test.panel(files).test
     end
 
     -- Own temporary folder beside notes' folder so tests running in parallel never collide.

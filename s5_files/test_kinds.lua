@@ -17,7 +17,7 @@ return {
     end
     local files = idOf("files.tree")
     local function state()
-      return test.panel(files).state
+      return test.panel(files).test
     end
     local folder = test.panel(idOf("notes.opened")).state.folder
 

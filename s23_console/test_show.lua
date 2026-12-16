@@ -7,7 +7,7 @@ return {
     local levels = {}
     for _, panel in ipairs(test.panels()) do
       if panel.type == "console.log" then
-        levels[#levels + 1] = test.panel(panel.id).state.show
+        levels[#levels + 1] = test.panel(panel.id).test.show
       end
     end
     test.match(levels, { "warn", "error" }, "a new console shows Warning, and a restored one its own level")
@@ -17,7 +17,7 @@ return {
     for _, panel in ipairs(test.panels()) do
       if panel.type == "console.log" then
         local has = false
-        for _, level in ipairs(test.panel(panel.id).state.offered or {}) do
+        for _, level in ipairs(test.panel(panel.id).test.offered or {}) do
           has = has or level == "error"
         end
         offered[#offered + 1] = has

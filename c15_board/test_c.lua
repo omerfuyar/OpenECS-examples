@@ -9,8 +9,7 @@ return {
     test.wait(0.2)
 
     -- the same elements have the same places in both panels, before anything is pressed
-    local workspaces = test.session().workspaces
-    test.match(workspaces[2].windows[1].panels[1].state.rects, workspaces[1].windows[1].panels[1].state.rects, "the elements' places in C and in Lua")
+    test.match(test.panel(2).test.rects, test.panel(1).test.rects, "the elements' places in C and in Lua")
     checks(test, 2)
   end,
 }

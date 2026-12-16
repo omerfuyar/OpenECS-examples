@@ -301,7 +301,7 @@ function Board:event(event)
 end
 
 -- the rectangles of the blocks and the pins, in the panel's pixels, and what the checks read
-function Board:saveState()
+function Board:testState()
   local rects = {}
 
   for _, block in ipairs(self.blocks) do
@@ -378,7 +378,7 @@ ecs.panel.registerType(ui.panelType({
   end,
   view = Board.view,
   event = Board.event,
-  saveState = Board.saveState,
+  testState = Board.testState,
 }))
 
 -- a function that other plugins, keys and tests run by name, as board.fill

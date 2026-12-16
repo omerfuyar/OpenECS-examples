@@ -7,7 +7,7 @@ return {
     local panel = test.rect(1)
 
     local function state()
-      return test.panel(1).state
+      return test.panel(1).test
     end
 
     local function at(id, across)

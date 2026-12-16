@@ -982,28 +982,30 @@ static SHUResult SaveRects(const Controls *controls, ECSValue *retRects)
 }
 
 // the values and the rectangles are saved, so the test can read them
-static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
+/// @brief What a test reads of the panel; the panel reads nothing back when it opens again, so it saves nothing, and the session keeps none of
+/// this (OpenECS DESIGN 4.1).
+static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
 {
     Controls *state = data;
-    ECSValue_SetTable(retSavedState);
-    SHU_ReturnResult(SetString(retSavedState, "surface", state->gpu ? "gpu" : "pixels"));
+    ECSValue_SetTable(retTestState);
+    SHU_ReturnResult(SetString(retTestState, "surface", state->gpu ? "gpu" : "pixels"));
 
     // the pointer's shape that ui gave the panel, two arrows across over the number (OpenECS DESIGN 4)
-    SHU_ReturnResult(SetString(retSavedState, "cursor", ECSPanel_GetCursor(state->panel) == ECSCursor_ResizeX ? "resizeX" : "other"));
-    SHU_ReturnResult(SetNumber(retSavedState, "clicks", state->clicks));
-    SHU_ReturnResult(SetNumber(retSavedState, "doubled", state->doubled));
-    SHU_ReturnResult(SetNumber(retSavedState, "untaken", state->untaken));
-    SHU_ReturnResult(SetBool(retSavedState, "sound", state->sound));
-    SHU_ReturnResult(SetNumber(retSavedState, "volume", state->volume));
-    SHU_ReturnResult(SetNumber(retSavedState, "kept", state->kept));
-    SHU_ReturnResult(SetBool(retSavedState, "volumeDragging", state->volumeDragging));
-    SHU_ReturnResult(SetBool(retSavedState, "countDragging", state->countDragging));
-    SHU_ReturnResult(SetString(retSavedState, "size", SIZES[state->size - 1]));
-    SHU_ReturnResult(SetString(retSavedState, "fruit", FRUITS[state->fruit - 1]));
-    SHU_ReturnResult(SetNumber(retSavedState, "fruitChanges", state->fruitChanges));
-    SHU_ReturnResult(SetNumber(retSavedState, "listChanges", state->listChanges));
-    SHU_ReturnResult(SetString(retSavedState, "submitted", state->submitted[0] != '\0' ? state->submitted : nullptr));
-    SHU_ReturnResult(SetString(retSavedState, "finding", state->finder != nullptr ? state->query : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "cursor", ECSPanel_GetCursor(state->panel) == ECSCursor_ResizeX ? "resizeX" : "other"));
+    SHU_ReturnResult(SetNumber(retTestState, "clicks", state->clicks));
+    SHU_ReturnResult(SetNumber(retTestState, "doubled", state->doubled));
+    SHU_ReturnResult(SetNumber(retTestState, "untaken", state->untaken));
+    SHU_ReturnResult(SetBool(retTestState, "sound", state->sound));
+    SHU_ReturnResult(SetNumber(retTestState, "volume", state->volume));
+    SHU_ReturnResult(SetNumber(retTestState, "kept", state->kept));
+    SHU_ReturnResult(SetBool(retTestState, "volumeDragging", state->volumeDragging));
+    SHU_ReturnResult(SetBool(retTestState, "countDragging", state->countDragging));
+    SHU_ReturnResult(SetString(retTestState, "size", SIZES[state->size - 1]));
+    SHU_ReturnResult(SetString(retTestState, "fruit", FRUITS[state->fruit - 1]));
+    SHU_ReturnResult(SetNumber(retTestState, "fruitChanges", state->fruitChanges));
+    SHU_ReturnResult(SetNumber(retTestState, "listChanges", state->listChanges));
+    SHU_ReturnResult(SetString(retTestState, "submitted", state->submitted[0] != '\0' ? state->submitted : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "finding", state->finder != nullptr ? state->query : nullptr));
 
     // the second row of the finder, in its popup's pixels
     const ECSValue *second = state->finder != nullptr ? UI_PLUGIN.functions.popupRect(state->finder, "match:2") : nullptr;
@@ -1012,7 +1014,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     {
         static const char *const NAMES[] = {"x", "y", "width", "height"};
         ECSValue *saved = nullptr;
-        SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "secondMatch", &saved));
+        SHU_ReturnResult(ECSValue_SetTableField(retTestState, "secondMatch", &saved));
         ECSValue_SetTable(saved);
 
         for (usz j = 0; j < COUNT(NAMES); j++)
@@ -1020,15 +1022,15 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
             SHU_ReturnResult(SetNumber(saved, NAMES[j], ECSValue_GetNumber(ECSValue_GetTableField(second, NAMES[j]), 0.0) * state->scale));
         }
     }
-    SHU_ReturnResult(SetString(retSavedState, "item", ITEMS[state->item - 1]));
-    SHU_ReturnResult(SetString(retSavedState, "snack", SNACKS[state->snack - 1]));
-    SHU_ReturnResult(SetNumber(retSavedState, "count", state->count));
-    SHU_ReturnResult(SetNumber(retSavedState, "ratio", state->ratio));
-    SHU_ReturnResult(SetBool(retSavedState, "fadeDragging", state->fadeDragging));
+    SHU_ReturnResult(SetString(retTestState, "item", ITEMS[state->item - 1]));
+    SHU_ReturnResult(SetString(retTestState, "snack", SNACKS[state->snack - 1]));
+    SHU_ReturnResult(SetNumber(retTestState, "count", state->count));
+    SHU_ReturnResult(SetNumber(retTestState, "ratio", state->ratio));
+    SHU_ReturnResult(SetBool(retTestState, "fadeDragging", state->fadeDragging));
 
     // the curve's points, as the Lua plugin saves them: a list of { x = , y = , blend = , slope = }
     ECSValue *fade = nullptr;
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "fade", &fade));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "fade", &fade));
     ECSValue_SetTable(fade);
 
     for (i32 i = 0; i < state->fadeCount; i++)
@@ -1048,7 +1050,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
 
     // the gradient's stops, as the Lua plugin saves them: a list of { position = , color = }
     ECSValue *ramp = nullptr;
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "ramp", &ramp));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "ramp", &ramp));
     ECSValue_SetTable(ramp);
 
     for (i32 i = 0; i < state->rampCount; i++)
@@ -1060,38 +1062,38 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
         SHU_ReturnResult(SetString(stop, "color", state->ramp[i].color));
     }
 
-    SHU_ReturnResult(SetNumber(retSavedState, "rampChosen", state->rampChosen));
-    SHU_ReturnResult(SetString(retSavedState, "tab", TABS[state->tab - 1]));
-    SHU_ReturnResult(SetString(retSavedState, "tool", TOOLS[state->tool - 1]));
-    SHU_ReturnResult(SetString(retSavedState, "tip", ECSValue_GetString(UI_PLUGIN.functions.tooltip(state->panel), nullptr)));
-    SHU_ReturnResult(SetNumber(retSavedState, "selected", state->selected));
-    SHU_ReturnResult(SetString(retSavedState, "name", state->name));
-    SHU_ReturnResult(SetString(retSavedState, "password", state->password));
-    SHU_ReturnResult(SetString(retSavedState, "code", state->code));
-    SHU_ReturnResult(SetString(retSavedState, "file", state->file));
-    SHU_ReturnResult(SetString(retSavedState, "link", state->link[0] != '\0' ? state->link : nullptr));
-    SHU_ReturnResult(SetString(retSavedState, "tint", state->tint));
-    SHU_ReturnResult(SetBool(retSavedState, "colors", state->colors));
-    SHU_ReturnResult(SetBool(retSavedState, "cleared", state->cleared));
-    SHU_ReturnResult(SetBool(retSavedState, "fixed", state->fixed));
-    SHU_ReturnResult(SetString(retSavedState, "node", state->node));
-    SHU_ReturnResult(SetString(retSavedState, "opened", state->opened));
+    SHU_ReturnResult(SetNumber(retTestState, "rampChosen", state->rampChosen));
+    SHU_ReturnResult(SetString(retTestState, "tab", TABS[state->tab - 1]));
+    SHU_ReturnResult(SetString(retTestState, "tool", TOOLS[state->tool - 1]));
+    SHU_ReturnResult(SetString(retTestState, "tip", ECSValue_GetString(UI_PLUGIN.functions.tooltip(state->panel), nullptr)));
+    SHU_ReturnResult(SetNumber(retTestState, "selected", state->selected));
+    SHU_ReturnResult(SetString(retTestState, "name", state->name));
+    SHU_ReturnResult(SetString(retTestState, "password", state->password));
+    SHU_ReturnResult(SetString(retTestState, "code", state->code));
+    SHU_ReturnResult(SetString(retTestState, "file", state->file));
+    SHU_ReturnResult(SetString(retTestState, "link", state->link[0] != '\0' ? state->link : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "tint", state->tint));
+    SHU_ReturnResult(SetBool(retTestState, "colors", state->colors));
+    SHU_ReturnResult(SetBool(retTestState, "cleared", state->cleared));
+    SHU_ReturnResult(SetBool(retTestState, "fixed", state->fixed));
+    SHU_ReturnResult(SetString(retTestState, "node", state->node));
+    SHU_ReturnResult(SetString(retTestState, "opened", state->opened));
     // anchored names the list's item that it keeps in place while it is scrolled away from its start, and anchorMoved, before range,
     // would give its number when items came
-    SHU_ReturnResult(SetString(retSavedState, "anchored", ECSValue_GetString(UI_PLUGIN.functions.anchored(state->panel, "list"), nullptr)));
-    SHU_ReturnResult(SetBool(retSavedState, "starred", state->starred));
-    SHU_ReturnResult(SetBool(retSavedState, "locked", state->locked));
-    SHU_ReturnResult(SetString(retSavedState, "sort", state->sort));
-    SHU_ReturnResult(SetBool(retSavedState, "ascending", state->ascending));
+    SHU_ReturnResult(SetString(retTestState, "anchored", ECSValue_GetString(UI_PLUGIN.functions.anchored(state->panel, "list"), nullptr)));
+    SHU_ReturnResult(SetBool(retTestState, "starred", state->starred));
+    SHU_ReturnResult(SetBool(retTestState, "locked", state->locked));
+    SHU_ReturnResult(SetString(retTestState, "sort", state->sort));
+    SHU_ReturnResult(SetBool(retTestState, "ascending", state->ascending));
 
-    SHU_ReturnResult(SetString(retSavedState, "menuNode", state->menuNode[0] != '\0' ? state->menuNode : nullptr));
-    SHU_ReturnResult(SetString(retSavedState, "renamed", state->renamed[0] != '\0' ? state->renamed : nullptr));
-    SHU_ReturnResult(SetString(retSavedState, "marked", state->marked[0] != '\0' ? state->marked : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "menuNode", state->menuNode[0] != '\0' ? state->menuNode : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "renamed", state->renamed[0] != '\0' ? state->renamed : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "marked", state->marked[0] != '\0' ? state->marked : nullptr));
 
     if (state->dropped.node[0] != '\0')
     {
         ECSValue *dropped = nullptr;
-        SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "dropped", &dropped));
+        SHU_ReturnResult(ECSValue_SetTableField(retTestState, "dropped", &dropped));
         ECSValue_SetTable(dropped);
         SHU_ReturnResult(SetString(dropped, "node", state->dropped.node));
         SHU_ReturnResult(SetString(dropped, "where", state->dropped.where));
@@ -1099,7 +1101,7 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
     }
 
     ECSValue *open = nullptr;
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "open", &open));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "open", &open));
     ECSValue_SetTable(open);
 
     if (state->srcOpen)
@@ -1114,18 +1116,18 @@ static SHUResult ControlsSaveState(void *data, ECSValue *retSavedState)
 
     if (state->row > 0)
     {
-        SHU_ReturnResult(SetNumber(retSavedState, "row", state->row));
+        SHU_ReturnResult(SetNumber(retTestState, "row", state->row));
     }
 
     if (strcmp(TABS[state->tab - 1], "Table") == 0)
     {
         FruitRow rows[COUNT(FRUIT_ROWS)];
         SortRows(state, rows);
-        SHU_ReturnResult(SetString(retSavedState, "first", rows[0].name));
+        SHU_ReturnResult(SetString(retTestState, "first", rows[0].name));
     }
 
     ECSValue *rects = nullptr;
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "rects", &rects));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "rects", &rects));
     return SaveRects(state, rects);
 }
 
@@ -1151,7 +1153,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
                 .Create = ControlsCreate,
                 .Destroy = ControlsDestroy,
                 .Event = ControlsEvent,
-                .SaveState = ControlsSaveState,
+                .TestState = ControlsTestState,
             },
         .View = ControlsView,
     };
