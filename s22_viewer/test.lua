@@ -124,9 +124,9 @@ return {
       test.click(rect.x + rect.width / 2, rect.y + rect.height / 2)
     end
 
-    -- a click on a button runs its function: from the text to the image, and back
+    -- a click on a button runs its function: from the text to the palette, and back
     click("\u{25B6}")
-    test.match(viewer(), { title = "halves.png" }, "after Next")
+    test.match(viewer(), { title = "colors.palette" }, "after Next")
     click("\u{25C0}")
     test.match(viewer(), { title = "init.lua" }, "after Previous")
 
@@ -134,7 +134,7 @@ return {
     click("Slideshow")
     test.match(bar().Slideshow, { on = true }, "the slideshow plays")
     test.wait(1.2)
-    test.match(viewer(), { title = "halves.png" }, "the slideshow showed the next file")
+    test.match(viewer(), { title = "colors.palette" }, "the slideshow showed the next file")
     click("Slideshow")
     test.match(bar().Slideshow, { on = false }, "the slideshow stopped")
   end,
