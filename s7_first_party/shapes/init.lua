@@ -19,11 +19,13 @@ ecs.setting.declare({
   end,
 })
 
--- registers a panel type that draws one shape; the panel list shows its title and name
-local function shape(localName, title, drawShape)
+-- registers a panel type that draws one shape; the panel list shows its title and name, and the menu Panel lists it under its
+-- category, or under Other without one
+local function shape(localName, title, category, drawShape)
   ecs.panel.registerType({
     name = localName,
     title = title,
+    category = category,
     create = function(panel)
       -- the tab shows the colour, so the user sees the setting change
       shown[panel] = title
@@ -47,12 +49,12 @@ local function middle(surface)
   return (width - size) / 2, (height - size) / 2, size
 end
 
-shape("square", "Square", function(surface, color)
+shape("square", "Square", "Shapes", function(surface, color)
   local x, y, size = middle(surface)
   draw.fill(surface, x, y, size, size, color)
 end)
 
-shape("frame", "Frame", function(surface, color)
+shape("frame", "Frame", nil, function(surface, color)
   local x, y, size = middle(surface)
   draw.outline(surface, x, y, size, size, 4, color)
 end)

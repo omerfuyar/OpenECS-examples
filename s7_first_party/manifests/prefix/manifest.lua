@@ -3,6 +3,6 @@
 return {
   name = "prefix",
   version = "0.1.0",
-  api = 6,
+  api = 7,
   type = "lua",
 }
