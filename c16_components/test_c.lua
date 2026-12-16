@@ -8,10 +8,9 @@ return {
   run = function(test)
     test.call("ecs.workspace.switch2")
 
-    -- a panel's own state is beside ui's once ui has something of it to save
+    -- what a test reads of a panel, its testState
     local function own(number)
-      local all = test.session().workspaces[number].windows[1].panels[1].state
-      return all.ui and all.own or all
+      return test.panel(number).test
     end
 
     -- the same elements have the same places in both panels, before anything is clicked

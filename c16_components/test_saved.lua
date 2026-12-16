@@ -4,8 +4,7 @@ return {
   session = "saved/counted.lua",
   run = function(test)
     local function state(number)
-      local all = test.session().workspaces[number].windows[1].panels[1].state
-      return all.ui and all.own or all
+      return test.panel(number).test
     end
 
     local panel = test.rect(1)

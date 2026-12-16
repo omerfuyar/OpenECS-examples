@@ -14,7 +14,7 @@ return {
     local files = idOf("files.tree")
     local panel = test.rect(files)
     local function state()
-      return test.panel(files).state
+      return test.panel(files).test
     end
     -- a folder of this test's own, beside the notes' folder, as the example's other tests change that one while this one runs
     local folder = test.panel(idOf("notes.opened")).state.folder:gsub("folder/$", "history/")

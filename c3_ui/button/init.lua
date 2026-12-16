@@ -111,8 +111,11 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "noTint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "fits", "fitsColumn", "overflows", "overflowsColumn",
+  "tint", "noTint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fits", "fitsColumn", "overflows", "overflowsColumn",
   "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix" }
+
+-- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
+local WRAPPED = "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z"
 
 -- the rows of the Table tab, in the order the panel sorts them
 function Controls:sorted()
@@ -414,9 +417,12 @@ function Controls:view(surface)
       }),
       -- a scroll element's bar takes its room only when its children do not fit: the first's column has the whole width, the second's less
       ui.row({ gap = 8 }, {
-        ui.scroll({ id = "fits", width = 120, height = 60 }, { ui.column({ id = "fitsColumn" }, { ui.text("One") }) }),
+        ui.scroll({ id = "fits", width = 120, height = 200 }, {
+          ui.column({ id = "fitsColumn" }, { ui.text("One"), ui.text(WRAPPED, { id = "fitsText", wrap = true }) }),
+        }),
         ui.scroll({ id = "overflows", width = 120, height = 60 }, {
-          ui.column({ id = "overflowsColumn" }, { ui.text("One"), ui.text("Two"), ui.text("Three"), ui.text("Four"), ui.text("Five") }),
+          ui.column({ id = "overflowsColumn" }, { ui.text("One"), ui.text("Two"), ui.text("Three"), ui.text("Four"), ui.text("Five"),
+            ui.text(WRAPPED, { id = "overflowsText", wrap = true }) }),
         }),
       }),
     }) or
@@ -639,7 +645,9 @@ local function rects(panel, scale)
 end
 
 -- the values and the rectangles are saved, so the test can read them
-function Controls:saveState()
+-- what a test reads of the panel; the panel reads nothing back when it opens again, so it saves nothing, and the session keeps none
+-- of this (OpenECS DESIGN 4.1)
+function Controls:testState()
   -- the second row of the finder, in its popup's pixels; ui's functions take a popup of ui.popup in place of a panel
   local second = self.finder and ui.rect(self.finder --[[@as ecs.Panel]], "match:2")
   return {
@@ -739,5 +747,5 @@ ecs.panel.registerType(ui.panelType({
 
   event = Controls.event,
 
-  saveState = Controls.saveState,
+  testState = Controls.testState,
 }))

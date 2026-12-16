@@ -95,7 +95,7 @@ function Components:beforeEvent(event)
   end
 end
 
-function Components:saveState()
+function Components:testState()
   return { rects = self.rects, built = built, unmounted = unmounted, file = self.file, before = self.before }
 end
 
@@ -106,5 +106,5 @@ ecs.panel.registerType(ui.panelType({
   view = Components.view,
   afterShow = Components.afterShow,
   beforeEvent = Components.beforeEvent,
-  saveState = Components.saveState,
+  testState = Components.testState,
 }))

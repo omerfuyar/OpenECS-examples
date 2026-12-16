@@ -4,7 +4,7 @@
 local function window(test)
   for _, panel in ipairs(test.session().workspaces[1].windows[1].panels or {}) do
     if panel.type == "settings.window" then
-      return panel
+      return test.panel(panel.id)
     end
   end
 end
@@ -17,20 +17,20 @@ return {
     -- settings.show opens the window at a setting: it is chosen, and the list scrolls to it, far below the core's settings
     test.call("settings.show", "shapes.color")
     test.wait()
-    test.match(window(test).state, { selected = "shapes.color", inView = true }, "the window opened at shapes.color")
+    test.match(window(test).test, { selected = "shapes.color", inView = true }, "the window opened at shapes.color")
     -- in the open window too, and the list has the keys, so Up chooses the setting above
     test.call("settings.show", "ecs.focus")
-    test.match(window(test).state, { selected = "ecs.focus", inView = true }, "the open window at ecs.focus")
+    test.match(window(test).test, { selected = "ecs.focus", inView = true }, "the open window at ecs.focus")
     test.call("settings.show", "shapes.color")
-    test.match(window(test).state, { selected = "shapes.color", inView = true }, "back at shapes.color")
+    test.match(window(test).test, { selected = "shapes.color", inView = true }, "back at shapes.color")
     test.key("Up")
-    test.match(window(test).state.selected ~= "shapes.color", true, "Up from shapes.color")
+    test.match(window(test).test.selected ~= "shapes.color", true, "Up from shapes.color")
     -- folder settings show in the settings window, and hidden settings do not
     test.call("settings.show", "shapes.folder")
     test.wait()
-    test.match(window(test).state, { selected = "shapes.folder", inView = true }, "the window opened at folder setting")
+    test.match(window(test).test, { selected = "shapes.folder", inView = true }, "the window opened at folder setting")
     test.key("Down")
-    test.match(window(test).state.selected ~= "shapes.secret", true, "hidden setting is skipped by navigation")
+    test.match(window(test).test.selected ~= "shapes.secret", true, "hidden setting is skipped by navigation")
     -- a name that no plugin declared or a hidden setting is a misuse
     local shown, problem = pcall(test.call, "settings.show", "shapes.nothing")
     test.match({ shown, tostring(problem):find("the name of a declared setting", 1, true) ~= nil }, { false, true }, tostring(problem))
@@ -45,7 +45,7 @@ return {
 
     -- settings are listed by name; the window's keys choose one
     for _ = 1, 100 do
-      local selected = window(test).state.selected
+      local selected = window(test).test.selected
 
       if selected == "shapes.color" then
         break

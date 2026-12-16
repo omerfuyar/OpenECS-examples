@@ -6,7 +6,7 @@ return {
   run = function(test)
     for number = 1, 2 do
       local panel = test.rect(number)
-      local button = test.panel(number).state.rects.button
+      local button = test.panel(number).test.rects.button
       test.move(panel.x + button.x + button.width / 2, panel.y + button.y + button.height / 2)
       test.wait(0.8)
       local tip = test.popup(1)

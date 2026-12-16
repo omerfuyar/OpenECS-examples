@@ -593,15 +593,15 @@ static int CompareTexts(const void *first, const void *second)
 }
 
 // the rectangles, the places, the chosen blocks and the wires are saved, sorted as the Lua plugin saves them, so the test can read them
-static SHUResult BoardSaveState(void *data, ECSValue *retSavedState)
+static SHUResult BoardTestState(void *data, ECSValue *retTestState)
 {
     Board *board = data;
-    ECSValue_SetTable(retSavedState);
+    ECSValue_SetTable(retTestState);
     ECSValue *rects = nullptr, *places = nullptr, *chosen = nullptr, *wires = nullptr;
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "rects", &rects));
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "places", &places));
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "chosen", &chosen));
-    SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "wires", &wires));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "rects", &rects));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "places", &places));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "chosen", &chosen));
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "wires", &wires));
     ECSValue_SetTable(rects);
     ECSValue_SetTable(places);
     ECSValue_SetTable(chosen);
@@ -656,18 +656,18 @@ static SHUResult BoardSaveState(void *data, ECSValue *retSavedState)
         SHU_ReturnResult(AddString(wires, wireIds[i]));
     }
 
-    SHU_ReturnResult(SetNumber(retSavedState, "moves", board->moves));
+    SHU_ReturnResult(SetNumber(retTestState, "moves", board->moves));
     f64 shown = 0.0;
 
     if (Input(board, "show.value", &shown, 0))
     {
-        SHU_ReturnResult(SetNumber(retSavedState, "shown", shown));
+        SHU_ReturnResult(SetNumber(retTestState, "shown", shown));
     }
 
     if (board->opened[0] != '\0')
     {
         ECSValue *opened = nullptr;
-        SHU_ReturnResult(ECSValue_SetTableField(retSavedState, "opened", &opened));
+        SHU_ReturnResult(ECSValue_SetTableField(retTestState, "opened", &opened));
         SHU_ReturnResult(ECSValue_SetString(opened, board->opened));
     }
 
@@ -689,7 +689,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
                 .Create = BoardCreate,
                 .Destroy = BoardDestroy,
                 .Event = BoardEvent,
-                .SaveState = BoardSaveState,
+                .TestState = BoardTestState,
             },
         .View = BoardView,
     };

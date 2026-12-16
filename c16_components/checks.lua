@@ -4,14 +4,9 @@
 return function(test, number, count)
   local panel = test.rect(number)
 
-  -- the panel's own saved state, beside ui's part once there is one
-  local function saved()
-    return test.session().workspaces[number].windows[1].panels[1].state
-  end
-
+  -- what a test reads of the panel, its testState, as the panel saves nothing of its own
   local function state()
-    local all = saved()
-    return all.ui and all.own or all
+    return test.panel(number).test
   end
 
   local function at(id, across, down)

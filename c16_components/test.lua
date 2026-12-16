@@ -9,13 +9,13 @@ return {
   run = function(test)
     local panel = test.rect(1)
 
+    -- what the session keeps of the panel, ui's part alone, as the panel saves nothing of its own, and what a test reads of it
     local function saved()
-      return test.session().workspaces[1].windows[1].panels[1].state
+      return test.session().workspaces[1].windows[1].panels[1].state or {}
     end
 
     local function state()
-      local all = saved()
-      return all.ui and all.own or all
+      return test.panel(1).test
     end
 
     local function at(id)

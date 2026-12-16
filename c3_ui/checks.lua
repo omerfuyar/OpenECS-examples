@@ -4,16 +4,17 @@
 return function(test, number, title)
   local panel = test.rect(number)
 
-  -- the state of the panel, and the middle of an element in the window
-  -- once a section that ui keeps is closed, the saved state holds ui's part beside the panel's own
+  -- what the session keeps of the panel: once a section that ui keeps is closed, ui's part, as the panel saves nothing of its own; and what a
+  -- test reads of it, its testState, and the middle of an element in the window
   local function saved()
-    return test.session().workspaces[number].windows[1].panels[1].state
+    return test.session().workspaces[number].windows[1].panels[1].state or {}
   end
 
   local function state()
-    local all = saved()
-    return all.ui and all.own or all
+    return test.panel(number).test
   end
+
+  test.match({ saved().rects, saved().own }, { nil, nil }, "the session keeps nothing of what a test reads")
 
   local function at(id, across, down)
     local rect = state().rects[id]
