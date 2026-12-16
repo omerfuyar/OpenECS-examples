@@ -246,18 +246,18 @@ return {
 
     -- the search field in the top row shows in the grid only the files whose name holds its text, whatever its case, in every folder below
     -- the shown one
-    test.click(panel.x + panel.width - 80, panel.y + 20)
+    test.click(panel.x + panel.width - 140, panel.y + 20)
     test.text("PLUM")
     test.wait()
     test.click(tile(1))
     test.match(notes(), { chosen = "plumber.txt" }, "the search shows only plumber.txt")
-    test.click(panel.x + panel.width - 80, panel.y + 20)
+    test.click(panel.x + panel.width - 140, panel.y + 20)
     test.key("Ctrl+A")
     test.text("kiwi")
     test.wait()
     test.click(tile(1))
     test.match(notes(), { chosen = "fruit/kiwi.txt" }, "the search finds kiwi.txt in fruit")
-    test.click(panel.x + panel.width - 80, panel.y + 20)
+    test.click(panel.x + panel.width - 140, panel.y + 20)
     test.key("Ctrl+A")
     test.key("Backspace")
     test.wait()

@@ -1,0 +1,178 @@
+-- Batch 4 features of the files panel: grid multi-selection (Ctrl+Click, Shift+Click, Ctrl+A, marquee drag, click collapse,
+-- multi-drag move, atomic multi-delete undo), external drop target highlights, and folder navigation history (toolbar buttons, Alt+Left/Right,
+-- MouseBack/MouseForward).
+return {
+  preset = "preset.lua",
+  run = function(test)
+    local function idOf(type)
+      for _, panel in ipairs(test.panels()) do
+        if panel.type == type then
+          return panel.id
+        end
+      end
+    end
+
+    local files = idOf("files.tree")
+    local panel = test.rect(files)
+    local function state()
+      return test.panel(files).state
+    end
+
+    -- Own temporary folder beside notes' folder so tests running in parallel never collide.
+    local folder = test.panel(idOf("notes.opened")).state.folder:gsub("folder/$", "batch4/")
+    test.call("fs.remove", folder)
+    assert(test.call("fs.write", folder .. "alpha.txt", "A.\n"))
+    assert(test.call("fs.write", folder .. "beta.txt", "B.\n"))
+    assert(test.call("fs.write", folder .. "gamma.txt", "G.\n"))
+    assert(test.call("fs.write", folder .. "box/in_box.txt", "In box.\n"))
+    assert(test.call("fs.write", folder .. "sub/inside.txt", "Inside.\n"))
+    assert(test.call("fs.write", folder .. "sub/deep/bottom.txt", "Bottom.\n"))
+    assert(test.call("fs.write", folder .. "sub/other/side.txt", "Side.\n"))
+    test.call("files.setFolder", folder)
+    test.wait(0.2)
+
+    local function exists(path)
+      return test.call("fs.info", folder .. path) ~= nil
+    end
+
+    local function row(i)
+      return panel.x + 60, panel.y + 49 + 22 * (i - 1)
+    end
+    local function tile(i)
+      return panel.x + 216 + 88 * (i - 1), panel.y + 96
+    end
+    local beside = { panel.x + 220, panel.y + panel.height - 24 }
+    local topCrumb = { panel.x + 210, panel.y + 50 }
+    local searchBox = { panel.x + panel.width - 140, panel.y + 20 }
+
+    local function clickTile(i, button, mod)
+      local x, y = tile(i)
+      test.click(x, y, button or 1, mod)
+    end
+    local function openTile(i)
+      clickTile(i)
+      clickTile(i)
+    end
+
+    -- Tiles sorted: folders first (box, sub), then files (alpha.txt, beta.txt, gamma.txt).
+    -- 1. Ctrl+Click toggles selection, Shift+Click selects a range, clicking empty space clears it, Ctrl+A selects all.
+    clickTile(3) -- alpha.txt
+    test.match(state().chosen, { "alpha.txt" }, "plain click chooses alpha.txt alone")
+    clickTile(5, 1, "Ctrl") -- gamma.txt
+    test.match(state().chosen, { "alpha.txt", "gamma.txt" }, "Ctrl+Click adds gamma.txt")
+    clickTile(3, 1, "Ctrl") -- toggle alpha.txt off
+    test.match(state().chosen, { "gamma.txt" }, "Ctrl+Click toggles alpha.txt off")
+    clickTile(3) -- set anchor = alpha.txt
+    clickTile(5, 1, "Shift") -- gamma.txt
+    test.match(state().chosen, { "alpha.txt", "beta.txt", "gamma.txt" }, "Shift+Click chooses contiguous range")
+
+    -- Plain click on an already-selected tile collapses to that tile on release without dragging.
+    clickTile(4) -- beta.txt
+    test.match(state().chosen, { "beta.txt" }, "plain click on selected tile collapses selection on release")
+
+    -- Plain click on empty grid space clears selection.
+    test.click(beside[1], beside[2])
+    test.match(state().chosen, {}, "clicking empty grid clears selection")
+
+    -- Ctrl+A in the grid selects all tiles; Ctrl+A while focused in search keeps editing search instead of grid.
+    test.key("Ctrl+A")
+    test.match(state().chosen, { "box", "sub", "alpha.txt", "beta.txt", "gamma.txt" }, "Ctrl+A selects every tile in grid")
+    test.click(searchBox[1], searchBox[2])
+    test.text("alp")
+    test.wait()
+    test.key("Ctrl+A")
+    test.key("Backspace")
+    test.wait()
+    test.click(beside[1], beside[2])
+
+    -- 2. Marquee drag on empty grid space: plain replace, Shift add, Ctrl toggle.
+    local x3, y3 = tile(3)
+    local x4 = tile(4)
+    test.drag(x3 - 10, y3 + 48, x4 + 10, y3 - 10)
+    test.match(state().chosen, { "alpha.txt", "beta.txt" }, "marquee replaces selection with intersected tiles")
+    local x5, y5 = tile(5)
+    test.drag(x5 + 20, y5 + 48, x5 - 10, y5 - 10, "Shift")
+    test.match(state().chosen, { "alpha.txt", "beta.txt", "gamma.txt" }, "Shift marquee adds intersected tile")
+    test.drag(x4 - 10, y3 + 48, x5 + 10, y3 - 10, "Ctrl")
+    test.match(state().chosen, { "alpha.txt" }, "Ctrl marquee toggles intersected tiles")
+
+    -- 3. Multi-drag moves all chosen items into a folder tile, and Ctrl+Z undoes atomically.
+    clickTile(3)
+    clickTile(4, 1, "Shift") -- alpha.txt, beta.txt
+    local x1, y1 = tile(1) -- box folder tile
+    test.drag(x3, y3, x1, y1)
+    test.wait(0.2)
+    test.match({ exists("box/alpha.txt"), exists("box/beta.txt"), exists("alpha.txt"), exists("beta.txt") },
+      { true, true, false, false }, "dragging selected tile moves all selected items into folder")
+    test.key("Ctrl+Z")
+    test.wait(0.2)
+    test.match({ exists("alpha.txt"), exists("beta.txt"), exists("box/alpha.txt"), exists("box/beta.txt") },
+      { true, true, false, false }, "Ctrl+Z undoes multi-item move together")
+
+    -- 4. Atomic multi-file Delete + single Ctrl+Z undo.
+    clickTile(4)
+    clickTile(5, 1, "Shift") -- beta.txt, gamma.txt
+    test.key("Delete")
+    test.match(test.dialog(), { title = "Delete 2 items" }, "Delete asks once for 2 items")
+    test.key("Return")
+    test.wait(0.2)
+    test.match({ exists("beta.txt"), exists("gamma.txt") }, { false, false }, "both files deleted together")
+    test.key("Ctrl+Z")
+    test.wait(0.2)
+    test.match({ exists("beta.txt"), exists("gamma.txt") }, { true, true }, "Ctrl+Z restores both deleted files together")
+
+    -- 5. External DragOver / DragLeave target feedback across folder tile, file tile, empty grid, tree row, and breadcrumb.
+    test.dropOver(tile(2)) -- sub folder tile
+    test.match(state().dropTarget, "tile:sub", "dropOver folder tile highlights tile:sub")
+    test.dropOver(tile(3)) -- alpha.txt file tile -> falls through to grid
+    test.match(state().dropTarget, "grid", "dropOver file tile highlights grid")
+    test.dropOver(beside[1], beside[2])
+    test.match(state().dropTarget, "grid", "dropOver empty grid highlights grid")
+    test.dropOver(row(3)) -- sub in tree (1=top, 2=box, 3=sub)
+    test.match(state().dropTarget, "tree:sub", "dropOver tree folder highlights tree:sub")
+    test.dropOver(topCrumb[1], topCrumb[2])
+    test.match(state().dropTarget, "crumb:", "dropOver root crumb highlights crumb:")
+    test.dropLeave()
+    test.match(state().dropTarget, nil, "dropLeave clears dropTarget")
+
+    -- 6. Navigation history: double click into sub -> deep, then Back/Forward via mouse buttons, Alt keys, and toolbar buttons.
+    openTile(2) -- sub/
+    test.match(state(), { dir = "sub/", canBack = true, canForward = false }, "entered sub/")
+    openTile(1) -- sub/deep/ (folders sorted: deep, other)
+    test.match(state(), { dir = "sub/deep/", canBack = true, canForward = false }, "entered sub/deep/")
+
+    -- MouseBack (button 4) and MouseForward (button 5) go back/forward, including when search field has focus.
+    test.click(searchBox[1], searchBox[2])
+    test.click(beside[1], beside[2], 4)
+    test.match(state(), { dir = "sub/", canBack = true, canForward = true }, "button 4 navigates back while search had focus")
+    test.click(beside[1], beside[2], 5)
+    test.match(state(), { dir = "sub/deep/", canBack = true, canForward = false }, "button 5 navigates forward")
+
+    -- Alt+Left / Alt+Right and MouseBack / MouseForward key helper.
+    test.key("Alt+Left")
+    test.match(state(), { dir = "sub/", canForward = true }, "Alt+Left steps back")
+    test.key("MouseForward")
+    test.match(state(), { dir = "sub/deep/", canForward = false }, "MouseForward steps forward")
+
+    -- Toolbar Back / Forward buttons + branching history truncation.
+    test.call("files.back")
+    test.match(state().dir, "sub/", "files.back steps back to sub/")
+    -- Enter other/ to truncate forward history (sub/deep/).
+    openTile(2) -- other/
+    test.match(state(), { dir = "sub/other/", canBack = true, canForward = false }, "entering other/ drops stale forward history")
+
+    -- Toolbar Back button click (second from right, beside Forward at right padding 8).
+    test.click(panel.x + panel.width - 42, panel.y + 20)
+    test.match(state(), { dir = "sub/", canBack = true, canForward = true }, "toolbar Back button navigates to sub/")
+    test.click(panel.x + panel.width - 18, panel.y + 20)
+    test.match(state(), { dir = "sub/other/", canBack = true, canForward = false }, "toolbar Forward button navigates to sub/other/")
+
+    -- Back to root.
+    test.key("MouseBack")
+    test.key("MouseBack")
+    test.match(state(), { dir = "", canBack = false, canForward = true }, "back to root folder")
+
+    -- Clean up temporary folder.
+    test.call("fs.remove", folder)
+  end,
+}
