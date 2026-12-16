@@ -26,6 +26,8 @@ ecs.setting.declare({ name = "name", type = "string", description = "Who to gree
 ecs.setting.declare({ name = "color", type = "choice", description = "Colour of the greeting", default = "green", choices = { "blue", "green", "red" }, changed = changed })
 ecs.setting.declare({ name = "size", type = "integer", description = "Size of the greeting; the wheel changes it", default = 32, changed = changed })
 ecs.setting.declare({ name = "background", type = "color", description = "Colour behind the greeting", default = "#2E3440", changed = changed })
+ecs.setting.declare({ name = "folder", type = "folder", description = "Folder of greetings", default = "/tmp/greetings" })
+ecs.setting.declare({ name = "secret", type = "bool", description = "Hidden setting", default = false, hidden = true })
 
 -- the core tells every plugin when any setting changes, its own or another's, such as the core's font, which the greeting is drawn in
 local heard = {} -- how many times each setting changed, by its full name
@@ -65,7 +67,15 @@ end
 
 -- the settings that changed, and the warnings about values ignored, are part of the panel's state, so the test can see them
 function Greeter:saveState()
-  return { heard = heard, ignored = ignored > 0 and ignored or nil }
+  local folderInfo = ecs.setting.explain("greeter.folder")
+  local secretInfo = ecs.setting.explain("greeter.secret")
+  return {
+    heard = heard,
+    ignored = ignored > 0 and ignored or nil,
+    folderType = folderInfo and folderInfo.type,
+    folderHidden = folderInfo and folderInfo.hidden,
+    secretHidden = secretInfo and secretInfo.hidden,
+  }
 end
 
 -- get gives the value in effect
