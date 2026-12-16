@@ -688,9 +688,21 @@ function services.highlight()
 end
 
 function services.nextWorkspace()
-  local next = ecs.workspace.getCurrent() % ecs.workspace.getCount() + 1
-  ecs.workspace.switch(next)
-  ecs.log.info(("Workspace %d, '%s'."):format(next, ecs.workspace.getName(next)))
+  -- the workspaces' numbers may have gaps, so the list gives the ones they have, in order
+  local workspaces = ecs.workspace.list()
+  local current = ecs.workspace.getCurrent()
+  -- the first workspace after the current one, or the first of all after the last
+  local next = workspaces[1]
+
+  for _, workspace in ipairs(workspaces) do
+    if workspace.number > current then
+      next = workspace
+      break
+    end
+  end
+
+  ecs.workspace.switch(next.number)
+  ecs.log.info(("Workspace %d, '%s'."):format(next.number, next.name))
 end
 
 -- calls a function with every open canvas and its number of strokes; the function is valid only during the call
