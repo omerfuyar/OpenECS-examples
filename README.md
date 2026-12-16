@@ -38,7 +38,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s19_markdown`: a Markdown file as a help panel, and its headings.
 - `s20_syntax`: C, Lua, JSON and GLSL with their syntax highlighted.
 - `s21_video`: a video with its sound.
-- `s22_viewer`: an image, a sound and a text in the viewer, each shown as its kind of file says, and the plugin's buttons in the title bar.
+- `s22_viewer`: an image, a sound and a text in the viewer, each shown as its kind of file says; views of their own, a palette registered from Lua and a dump from C, with `UI_DESCRIBE`, which go when their plugin stops; and the plugin's buttons in the title bar.
 - `s23_console`: the console, with a program's output and a command that opens files.
 - `s24_profiler`: the profiler, which measures each plugin, panel and step of the frames.
 - `s25_keys`: the key list, by the plugin that each key belongs to, which changes, removes and adds keys, and resolves two plugins' clash with Use this one.
