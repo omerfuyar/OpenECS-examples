@@ -36,6 +36,25 @@ return {
     title.checkMargin(test, 1, "with C")
     title.checkButtons(test, "with C")
 
+    -- the pointer resting on a part of the title bar shows what it does, with its keys; the tooltip goes when the pointer leaves the part or
+    -- presses it
+    local menu = parts(test).workspace.rect
+    local function tooltip() return test.tooltip() end
+    test.move(centre(menu))
+    test.match(test.waitUntil(tooltip, 2, "the workspaces' menu's tooltip"), { text = "Workspaces" }, "the workspaces' menu's tooltip")
+    assert(test.tooltip().keys, "the tooltip shows the keys of ecs.workspace.menu")
+    test.move(300, 300)
+    test.match(test.tooltip(), nil, "the tooltip goes when the pointer leaves")
+    test.move(centre(menu))
+    test.waitUntil(tooltip, 2, "the tooltip, again")
+    test.press(centre(menu))
+    test.match(test.tooltip(), nil, "the tooltip goes at a press")
+    test.release(centre(menu))
+    if test.menu() then
+      test.key("Escape")
+    end
+    test.move(300, 300)
+
     -- the list opens with the current workspace chosen, so Down chooses the next one
     test.click(centre(parts(test).workspace.rect))
     test.match(test.menu()[1], { label = "1: C", chosen = true }, "the list opens at the first workspace")
