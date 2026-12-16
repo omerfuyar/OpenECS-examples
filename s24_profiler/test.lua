@@ -22,12 +22,7 @@ return {
     test.wait(1.7)
 
     -- LuaJIT samples every millisecond, so a slow machine may need another second before a sample falls in wave
-    for _ = 1, 8 do
-      if test.panel(busy).state.wave then
-        break
-      end
-      test.wait(0.5)
-    end
+    test.waitUntil(function() return test.panel(busy).state.wave end, 4, "a sample in wave")
 
     test.match(test.panel(busy).state, { measured = true, busy = true, draw = true, wave = true }, "busy and draw each have their own time, and wave is busy's")
 

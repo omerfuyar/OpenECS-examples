@@ -17,20 +17,11 @@ return {
     local function state()
       return test.panel(gitPanel).state
     end
-    local function waitFor(condition, what)
-      for _ = 1, 400 do
-        if condition() then
-          return
-        end
-        test.wait(0.05)
-      end
-      error("Waited too long for " .. what)
-    end
     -- git runs beside the tool, and the panel reads what it wrote from a timer, so the test waits until no command runs or waits
     local function idle()
-      waitFor(function()
+      test.waitUntil(function()
         return state().idle
-      end, "the git panel's commands")
+      end, 20, "the git panel's commands")
     end
     local function click(id, count)
       local box, rect = test.rect(gitPanel), state().rects[id]
@@ -42,9 +33,9 @@ return {
     -- a button that asks first: the dialog waits for the test, which presses its first button
     local function clickAndAnswer(id, expected)
       click(id)
-      waitFor(function()
+      test.waitUntil(function()
         return test.dialog() ~= nil
-      end, "the question of " .. id)
+      end, 20, "the question of " .. id)
       if expected then
         test.match(test.dialog(), expected, "the question of " .. id)
       end
