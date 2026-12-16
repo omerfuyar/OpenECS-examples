@@ -13,7 +13,8 @@ local function propsAgree(folder)
     local file = assert(io.open(folder .. path, "rb"), "ui's " .. path)
     local text = file:read("a")
     file:close()
-    return text
+    -- a checkout on Windows may end its lines with \r\n
+    return (text:gsub("\r\n", "\n"))
   end
   local base, types, header = read("parts/base.lua"), read("types.lua"), read("header.h")
   local INTERNAL = { up = true }
