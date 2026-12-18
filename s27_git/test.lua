@@ -112,6 +112,16 @@ return {
 
     -- a commit of the ticked files: src/main.lua unticked stays a change
     click("tick:src/main.lua")
+    -- Commit waits for a message: a click before one commits nothing, and its tooltip says why (OpenECS-std DESIGN 35)
+    click("commit")
+    idle()
+    test.match(state().history, {}, "Commit is dimmed without a message")
+    local box, rect = test.rect(gitPanel), state().rects.commit
+    test.move(box.x + rect.x + rect.width / 2, box.y + rect.y + rect.height / 2)
+    test.waitUntil(function()
+      return test.tooltip() ~= nil
+    end, 4, "Commit's tooltip")
+    test.match(test.tooltip().text, "Write what changed in the message first", "Commit's tooltip says why it is dimmed")
     typeInto("message", "First")
     click("commit")
     idle()
@@ -124,7 +134,8 @@ return {
     test.match(test.panel(filesPanel).test.marks, {}, "a commit takes the marks away")
     local main = state().branch
 
-    -- a remote's URL that holds a user and a password: Add remote sets it, and its notice shows the URL without them (OpenECS-std DESIGN 35)
+    -- a remote's URL that holds a user and a password: Add remote sets it, and the line it gives the console shows the URL without them
+    -- (OpenECS-std DESIGN 35)
     git(work, "remote", "remove", "origin")
     test.call("git.refresh")
     idle()
@@ -132,7 +143,7 @@ return {
     typeInto("url", "https://me:secret@example.invalid/game.git")
     click("setUrl")
     idle()
-    test.match(state().notice, "The remote origin is https://example.invalid/game.git.", "Add remote's notice leaves out the URL's password")
+    test.match(state().notice, "The remote origin is https://example.invalid/game.git.", "Add remote's line leaves out the URL's password")
     git(work, "remote", "set-url", "origin", remote)
     test.call("git.refresh")
     idle()

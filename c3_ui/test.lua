@@ -164,6 +164,24 @@ return {
     test.match({ test.menu().search, test.menu()[1].label }, { "hundred ", "Add a hundred clicks" }, "Ctrl+Backspace takes a word")
     test.key("Return")
     test.match(state().clicks, 210, "the search finds the deepest entry")
+    -- the closest matches come first: the label that holds the search, then those that hold its words in any order; a word may be in a
+    -- submenu's name, or in the tooltip; and the search's letters in their order find a label too (DESIGN 6.8)
+    local function found(text)
+      open()
+      test.text(text)
+      local labels = {}
+      for i, entry in ipairs(test.menu() or {}) do
+        labels[i] = entry.label
+      end
+      test.key("Escape")
+      test.key("Escape")
+      return labels
+    end
+    test.match(found("a click"), { "Add a click", "Add ten clicks", "Add a hundred clicks" }, "the label that holds the search comes first")
+    test.match(found("clicks hundred"), { "Add a hundred clicks" }, "the words in any order")
+    test.match(found("ten more"), { "Add ten clicks" }, "a word in a submenu's name")
+    test.match(found("once"), { "Add ten clicks" }, "a word in the tooltip")
+    test.match(found("rtc"), { "Reset the clicks" }, "the letters in their order")
 
     -- a graph's bars fill its width in the given order, each as high as its share of the highest; the checks left the rows sorted by price,
     -- so the stock is 25, 40 and 12, and the line marks 20 across it

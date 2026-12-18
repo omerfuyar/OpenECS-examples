@@ -235,4 +235,21 @@ return function(test, number)
   test.click(at("show:eye"))
   test.wait()
   test.match(state().rects["show:picture"] ~= nil, true, "the eye shows the picture again")
+
+  -- a right click beside the blocks opens the board's menu; typing names what its named entry makes, which the search's list shows after
+  -- what the search found, with the name after its label, so Return takes the closest entry, and the named one when the search found
+  -- nothing else (OpenECS DESIGN 6.8)
+  local mx, my = at("board", 0.5, 0.97)
+  test.click(mx, my, 3)
+  test.text("number")
+  local entries = test.menu()
+  test.match(entries[1].chosen and entries[1].label ~= "Add a number named", true, "what the search found comes first")
+  test.match(entries[#entries], { label = "Add a number named", place = "\u{201C}number\u{201D}" }, "the named entry comes after it")
+  -- Escape clears the search, and keeps the menu
+  test.key("Escape")
+  test.text("speed")
+  test.match(test.menu()[1], { label = "Add a number named", place = "\u{201C}speed\u{201D}", chosen = true },
+    "the named entry is chosen when the search finds nothing else")
+  test.key("Return")
+  test.match(state().places.speed ~= nil, true, "the named entry makes a block of the typed name")
 end

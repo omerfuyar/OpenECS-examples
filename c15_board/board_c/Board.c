@@ -364,6 +364,18 @@ static void AddFromMenu(void *data)
     ECSPanel_Redraw(board->panel);
 }
 
+// a named entry makes a block named by what was typed into the menu's search, while it runs (OpenECS DESIGN 6.8)
+static void AddNamedFromMenu(void *data)
+{
+    Adding *adding = data;
+    Board *board = adding->board;
+    const char *search = ECSMenu_GetSearch();
+    char id[16];
+    snprintf(id, sizeof(id), "%s%d", adding->kind->name, ++board->made);
+    AddBlock(board, search != nullptr ? search : id, adding->kind, board->menuX, board->menuY, 0);
+    ECSPanel_Redraw(board->panel);
+}
+
 // a right click beside the blocks adds a block where it was; ui's boardPoint gives the place on the board
 static void BoardMenu(void *user, const ECSValue *item, f64 x, f64 y)
 {
@@ -379,6 +391,7 @@ static void BoardMenu(void *user, const ECSValue *item, f64 x, f64 y)
         {.label = "Add a number", .Click = AddFromMenu, .data = &board->adding[0]},
         {.label = "Add an add", .Click = AddFromMenu, .data = &board->adding[1]},
         {.label = "Add a show", .Click = AddFromMenu, .data = &board->adding[2]},
+        {.label = "Add a number named", .Click = AddNamedFromMenu, .data = &board->adding[0], .named = true},
     };
     // the menu does not open when the panel is not shown, which a right click on it cannot be
     if (ECSPanel_OpenMenu(board->panel, entries, COUNT(entries)) != SHUResult_Ok)
