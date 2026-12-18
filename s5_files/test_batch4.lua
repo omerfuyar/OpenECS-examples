@@ -17,6 +17,11 @@ return {
     local function state()
       return test.panel(files).test
     end
+    -- the middle of an element of the top row, by its name in the panel's bar
+    local function barAt(name)
+      local rect = state().bar[name]
+      return panel.x + rect.x + rect.width / 2, panel.y + rect.y + rect.height / 2
+    end
 
     -- Own temporary folder beside notes' folder so tests running in parallel never collide.
     local folder = test.panel(idOf("notes.opened")).state.folder:gsub("folder/$", "batch4/")
@@ -43,7 +48,6 @@ return {
     end
     local beside = { panel.x + 220, panel.y + panel.height - 24 }
     local topCrumb = { panel.x + 210, panel.y + 50 }
-    local searchBox = { panel.x + panel.width - 140, panel.y + 20 }
 
     local function clickTile(i, button, mod)
       local x, y = tile(i)
@@ -77,7 +81,7 @@ return {
     -- Ctrl+A in the grid selects all tiles; Ctrl+A while focused in search keeps editing search instead of grid.
     test.key("Ctrl+A")
     test.match(state().chosen, { "box", "sub", "alpha.txt", "beta.txt", "gamma.txt" }, "Ctrl+A selects every tile in grid")
-    test.click(searchBox[1], searchBox[2])
+    test.click(barAt("search"))
     test.text("alp")
     test.wait()
     test.key("Ctrl+A")
@@ -142,7 +146,7 @@ return {
     test.match(state(), { dir = "sub/deep/", canBack = true, canForward = false }, "entered sub/deep/")
 
     -- MouseBack (button 4) and MouseForward (button 5) go back/forward, including when search field has focus.
-    test.click(searchBox[1], searchBox[2])
+    test.click(barAt("search"))
     test.click(beside[1], beside[2], 4)
     test.match(state(), { dir = "sub/", canBack = true, canForward = true }, "button 4 navigates back while search had focus")
     test.click(beside[1], beside[2], 5)
@@ -161,10 +165,10 @@ return {
     openTile(2) -- other/
     test.match(state(), { dir = "sub/other/", canBack = true, canForward = false }, "entering other/ drops stale forward history")
 
-    -- Toolbar Back button click (second from right, beside Forward at right padding 8).
-    test.click(panel.x + panel.width - 42, panel.y + 20)
+    -- Toolbar Back button click.
+    test.click(barAt("back"))
     test.match(state(), { dir = "sub/", canBack = true, canForward = true }, "toolbar Back button navigates to sub/")
-    test.click(panel.x + panel.width - 18, panel.y + 20)
+    test.click(barAt("forward"))
     test.match(state(), { dir = "sub/other/", canBack = true, canForward = false }, "toolbar Forward button navigates to sub/other/")
 
     -- Back to root.

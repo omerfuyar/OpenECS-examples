@@ -364,8 +364,8 @@ function Canvas:event(event)
     self.drawing = false
     self:canvasChanged()
     self:emitStroke()
-  elseif event.type == "wheel" then
-    -- the wheel changes the setting, so every canvas and the settings window see the new size
+  elseif event.type == "wheel" and event.scrollY ~= 0 then
+    -- the wheel changes the setting, so every canvas and the settings window see the new size; a wheel across, as Shift gives, does not
     local ok = ecs.setting.set(name("brushSize"),
       clamp(settingSize() + (event.scrollY > 0 and 1 or -1), MIN_SIZE, MAX_SIZE))
 

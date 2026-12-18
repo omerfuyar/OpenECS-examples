@@ -1,5 +1,5 @@
 -- the checks of the board, which the Lua plugin and the C plugin pass alike: blocks at their places, choosing with a click, Ctrl and a
--- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving and fitting the view, a field in a zoomed block, Tab between the chosen blocks' fields, which submits as a press elsewhere does, the
+-- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving, sliding with Shift and the wheel and fitting the view, a field in a zoomed block, Tab between the chosen blocks' fields, which submits as a press elsewhere does, the
 -- show's picture, made in memory, whose pixels change with what it gets, as wide as its block, a zoomed text that stays inside its width, a
 -- dropdown whose choices open at the board's zoom and close when the board zooms, and an eye in a block's title that hides the picture.
 -- number is the panel's workspace's number
@@ -102,6 +102,13 @@ return function(test, number)
   test.match(math.abs(state().rects.add.width - width * 1.2) < 1, true, "the wheel zooms in")
   local afterX, afterY = at("add", 0.5, 0.5)
   test.match(math.abs(afterX - x) < 1 and math.abs(afterY - y) < 1, true, "the point under the pointer stays")
+
+  -- with Shift, the wheel moves the view sideways, by ui.wheelStep: a turn towards the user shows what is to the right, at the same zoom
+  test.wheel(x, y, -1, "Shift")
+  local slidX, slidY = at("add", 0.5, 0.5)
+  test.match({ math.abs(slidX - (x - 48)) < 1, math.abs(slidY - y) < 1, math.abs(state().rects.add.width - width * 1.2) < 1 }, { true, true, true },
+    "Shift and the wheel move the view sideways")
+  test.wheel(x, y, 1, "Shift")
 
   -- a dropdown on the zoomed board opens its choices as wide as it shows, and they close when the board moves under them
   test.click(at("add:how"))

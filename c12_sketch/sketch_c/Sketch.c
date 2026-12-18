@@ -767,8 +767,11 @@ static void SketchCanvasEvent(void *data, const ECSPanelEvent *event)
         break;
 
     case ECSPanelEventType_Wheel:
-        // the wheel changes the setting, so every canvas and the settings window see the new size
-        SketchStepBrushSize(event->wheel.scrollY > 0.0f ? 1 : -1);
+        // the wheel changes the setting, so every canvas and the settings window see the new size; a wheel across, as Shift gives, does not
+        if (event->wheel.scrollY != 0.0f)
+        {
+            SketchStepBrushSize(event->wheel.scrollY > 0.0f ? 1 : -1);
+        }
         break;
 
     case ECSPanelEventType_Focused:

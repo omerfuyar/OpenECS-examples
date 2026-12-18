@@ -1,6 +1,7 @@
--- run waits for sort and gives its output, and gives a program a variable; start runs the shell beside the tool, and a timer takes its output and its errors apart;
--- a started sort takes its input, a started program is killed, and a missing one cannot start; the system's programs do not open a missing
--- path
+-- run waits for sort and gives its output, and gives a program a variable; start runs the shell beside the tool, and a timer takes its
+-- output and its errors apart; both give a program's exit code; a started sort takes its input, a started program is killed, and a missing
+-- one cannot start; the system's programs do not open a missing path
+
 return {
   preset = "preset.lua",
   run = function(test)
@@ -11,7 +12,8 @@ return {
     -- waits until the programs exited
     test.waitUntil(function() return state().code and state().sortCode and state().killed end, 5, "the programs")
 
-    test.match(state(), { sorted = { "a", "b" }, greeting = { "hello" }, counted = 200000, lines = { "one", "two" }, errors = { "three" }, code = 0 }, "what the programs wrote")
+    test.match(state(), { sorted = { "a", "b" }, greeting = { "hello" }, counted = 200000, lines = { "one", "two" }, errors = { "three" }, code = 3,
+      runCode = 5 }, "what the programs wrote, and their exit codes")
 
     -- a started program's input, written and closed; a killed program; and one that cannot start
     test.match(state(), { sortedLater = { "c", "d" }, sortCode = 0, killed = true, missing = true }, "input, kill and a missing program")

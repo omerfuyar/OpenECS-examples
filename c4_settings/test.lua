@@ -1,4 +1,4 @@
--- the preset's value is in effect, the wheel changes the size, and a right click resets it
+-- the preset's value is in effect, the wheel changes the size, but not across, with Shift, and a right click resets it
 return {
   preset = "preset.lua",
   run = function(test)
@@ -9,6 +9,9 @@ return {
     local panel = test.rect(1)
     test.wheel(panel.x + 50, panel.y + 50, 1)
     test.match(test.panel(1), { title = "Hello, OpenECS (34)" }, "after the wheel")
+    -- with Shift, the wheel turns across, which the greeter takes for nothing
+    test.wheel(panel.x + 50, panel.y + 50, 1, "Shift")
+    test.match(test.panel(1), { title = "Hello, OpenECS (34)" }, "Shift and the wheel turn it across")
     test.match(test.session().workspaces[1].windows[1].panels[1].state, { heard = { ["greeter.size"] = 1 } }, "ecs.settingChanged")
 
     -- a right click takes the user's size away, so the default applies again

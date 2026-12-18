@@ -111,7 +111,7 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "noTint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fits", "fitsColumn", "overflows", "overflowsColumn",
+  "tint", "noTint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fits", "fitsColumn", "overflows", "overflowsColumn", "fills", "fillsBar",
   "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
@@ -424,6 +424,8 @@ function Controls:view(surface)
           ui.column({ id = "overflowsColumn" }, { ui.text("One"), ui.text("Two"), ui.text("Three"), ui.text("Four"), ui.text("Five"),
             ui.text(WRAPPED, { id = "overflowsText", wrap = true }) }),
         }),
+        -- a child that grows shares the room that the scroll's view has beyond its children, so a bar in a scroll fills it
+        ui.scroll({ id = "fills", width = 120, height = 60 }, { ui.row({ id = "fillsBar", style = STYLES.bar, grow = 1 }, { ui.text("Bar") }) }),
       }),
     }) or
     -- a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one

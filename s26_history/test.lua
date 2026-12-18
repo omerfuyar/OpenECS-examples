@@ -1,5 +1,5 @@
--- the tally in Lua: its changes are records of the history plugin; the History panel lists them, a click on one goes to it, and an undo that
--- fails clears the history
+-- the tally in Lua: its changes are records of the history plugin; the History panel lists them, a click on one goes to it, its Clear
+-- removes them, and an undo that fails clears the history
 
 local checks = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "checks.lua")
 
@@ -17,6 +17,11 @@ return {
     test.click(box.x + list.before.x + 20, box.y + list.before.y + list.before.height / 2)
     local tally = test.panel(1).test
     test.match({ tally.level, tally.history.position }, { 0.5, 0 }, "a click on the last row undoes every record")
+
+    -- Clear in the History panel's bar removes every record of the history it shows
+    list = test.panel(2).test
+    test.click(box.x + list.clear.x + list.clear.width / 2, box.y + list.clear.y + list.clear.height / 2)
+    test.match({ #test.panel(1).test.history.records, test.panel(2).test.rows }, { 0, { "Before every change" } }, "Clear removes every record")
 
     -- a change whose undo fails is reported, and the history is cleared, as its records may no longer match the panel's values
     local rect = tally.rects["break"]

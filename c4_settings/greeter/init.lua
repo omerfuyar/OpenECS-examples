@@ -85,8 +85,8 @@ function Greeter:draw(surface)
 end
 
 function Greeter:event(event)
-  if event.type == "wheel" then
-    -- set writes the value into the user's settings file, the highest layer; changed runs afterwards, not during this call
+  if event.type == "wheel" and event.scrollY ~= 0 then
+    -- a wheel across, as Shift gives, changes nothing; set writes the value into the user's settings file, the highest layer; changed runs afterwards, not during this call
     local size = ecs.setting.get("greeter.size") + (event.scrollY > 0 and 2 or -2)
     ecs.setting.set("greeter.size", math.max(8, math.min(96, size)))
   elseif event.type == "pointerDown" and event.button == 3 then
