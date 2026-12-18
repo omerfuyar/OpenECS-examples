@@ -3,6 +3,6 @@
 return {
   name = "with.dot",
   version = "0.1.0",
-  api = 9,
+  api = 10,
   type = "lua",
 }
