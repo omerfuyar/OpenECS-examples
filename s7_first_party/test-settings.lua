@@ -54,13 +54,11 @@ return {
       test.key(selected < "shapes.color" and "Down" or "Up")
     end
 
-    -- Return edits the value, which is typed as an input method gives text, and Return again sets it
+    -- Return edits the value: a colour's opens its picker, as in every panel, whose field Tab reaches; the colour is typed there as an input
+    -- method gives text, and Return sets it
     test.key("Return")
-
-    for _ = 1, #"#A3BE8C" do
-      test.key("Backspace")
-    end
-
+    test.key("Tab")
+    test.key("Ctrl+A")
     test.text("#BF616A")
     test.key("Return")
     test.match(test.panel(1), { title = "Square, #BF616A" }, "the square after the setting changed")

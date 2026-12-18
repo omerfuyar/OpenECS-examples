@@ -179,6 +179,7 @@ return {
     -- a scroll of a fixed width, in a row, measures what it holds again beside its bar, so a text wraps at the narrower width there, in more
     -- lines than in a scroll of the same width whose content fits
     test.match(scrolls.overflowsText.height > scrolls.fitsText.height, true, "a text wraps beside a fixed-width scroll's bar")
+    test.match(scrolls.fillsBar.height, scrolls.fills.height, "a growing child fills a scroll's view")
     local graph = state().rects.graph
     local bar = graph.width / 3
     local function pixel(index, fromBottom)

@@ -71,9 +71,12 @@ function Runner.create(panel)
   -- a large input goes while the output is read, as the program's input pipe takes only part of it at a time
   state.counted = #lines(process.run(shell("sort"), "", {}, ("line\n"):rep(200000)), {})
 
-  -- start gives a handle of the program; its methods read, write, kill it and tell whether it exited
+  -- run gives the program's exit code after its output
+  state.runCode = select(2, process.run(shell("exit 5"), "", {}, ""))
+
+  -- start gives a handle of the program; its methods read, write, kill it and tell whether it exited, with its exit code
   -- it gets a variable too, which the shell writes as the second line
-  local program, problem = process.start(shell(WINDOWS and "echo one && echo %SECOND% && echo three 1>&2" or "echo one && echo \"$SECOND\" && echo three 1>&2"), "",
+  local program, problem = process.start(shell(WINDOWS and "echo one && echo %SECOND% && echo three 1>&2 && exit 3" or "echo one && echo \"$SECOND\" && echo three 1>&2 && exit 3"), "",
     { "SECOND=two" })
   state.program = assert(program, problem)
 
@@ -129,7 +132,7 @@ end
 -- what the test reads
 function Runner:saveState()
   return { sorted = self.sorted, greeting = self.greeting, counted = self.counted, lines = self.lines, errors = self.errors, code = self.code, sortedLater = self.sortedLater,
-    sortCode = self.sortCode, killed = self.killed, missing = self.missing }
+    sortCode = self.sortCode, killed = self.killed, missing = self.missing, runCode = self.runCode }
 end
 
 ecs.panel.registerType({
