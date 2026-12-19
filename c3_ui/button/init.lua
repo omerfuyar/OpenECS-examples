@@ -111,7 +111,7 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "noTint", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fits", "fitsColumn", "overflows", "overflowsColumn", "fills", "fillsBar",
+  "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fits", "fitsColumn", "overflows", "overflowsColumn", "fills", "fillsBar",
   "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
@@ -592,7 +592,8 @@ function Controls:view(surface)
         { ui.text("Ramp"), ui.gradient(self.ramp, { id = "ramp", grow = 1, selected = self.rampChosen, onSelect = set("rampChosen"), onSubmit = set("ramp") }) }),
       -- a section's heading shows and hides what is below it, at a click, which gives onChange the new state, as a toggle does; the panel
       -- keeps whether it is open
-      -- a colour element is a swatch, which a click opens in a picker; onChange gets the colour a press in the picker ends on
+      -- a colour element is a swatch, which a click opens in a picker, and a field of its code; onChange gets the colour a press in the
+      -- picker ends on, or a typed code
       ui.section("Colour", { id = "colors", open = self.colors, onChange = set("colors") }, {
         ui.row({ style = LABELED }, { ui.text("Tint"), ui.color(self.tint, { id = "tint", onChange = set("tint") }) }),
         -- an empty text is an empty swatch, as values that differ show
