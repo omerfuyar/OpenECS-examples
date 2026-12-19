@@ -1,6 +1,7 @@
 -- A panel that runs programs with the process standard plugin, and shows what they wrote.
 -- process.run waits for a program and gives its output, so it suits short programs. process.start does not wait: the program runs beside
--- the tool, and the plugin takes its output and errors when it wants, here from a timer, so the tool never waits for it.
+-- the tool, and the plugin takes its output and errors when it wants, here from a timer, so the tool never waits for it. process.launch
+-- starts a program that the tool lets go of at once.
 
 local ecs = require("ecs")
 local draw = require("draw")
@@ -12,6 +13,9 @@ local WINDOWS = package.config:sub(1, 1) == "\\"
 local function shell(line)
   return WINDOWS and { "cmd", "/c", line } or { "sh", "-c", line }
 end
+
+-- the file that a launched program writes, in the tool's folder
+local LAUNCHED = "s13_launched.txt"
 
 -- the lines of a text, without the spaces and line breaks around them
 local function lines(text, into)
@@ -91,6 +95,12 @@ function Runner.create(panel)
   state.sleeper = assert(process.start(WINDOWS and { "ping", "-n", "30", "127.0.0.1" } or { "sleep", "30" }, "", {}))
   state.sleeper:kill(true)
 
+  -- launch starts a program that runs on its own, such as a code editor: it gives no handle, so nothing stops it when the plugin lets go of
+  -- it, as a garbage collection would a handle of start; this one waits a moment, then writes a file that the test finds
+  os.remove(LAUNCHED)
+  state.launched = process.launch(shell(WINDOWS and ("ping -n 2 127.0.0.1 >nul && echo done> " .. LAUNCHED) or ("sleep 0.5 && echo done > " .. LAUNCHED)), "", {})
+  collectgarbage("collect")
+
   -- a program that cannot start gives nothing and why
   local missing, why = process.start({ "openecs-no-such-program" }, "", {})
   state.missing = missing == nil and type(why) == "string" and why ~= ""
@@ -132,7 +142,7 @@ end
 -- what the test reads
 function Runner:saveState()
   return { sorted = self.sorted, greeting = self.greeting, counted = self.counted, lines = self.lines, errors = self.errors, code = self.code, sortedLater = self.sortedLater,
-    sortCode = self.sortCode, killed = self.killed, missing = self.missing, runCode = self.runCode }
+    sortCode = self.sortCode, killed = self.killed, missing = self.missing, runCode = self.runCode, launched = self.launched, launchedFile = LAUNCHED }
 end
 
 ecs.panel.registerType({

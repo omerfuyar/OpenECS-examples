@@ -443,6 +443,8 @@ return function(test, number, title)
   local code, empty = state().rects["tint:code"], state().rects["noTint:code"]
   test.match({ code.x >= state().rects.tint.x + state().rects.tint.width, code.width == empty.width, code.width < state().rects.name.width },
     { true, true, true }, "the code's field at the swatch's right, as wide as a code")
+  -- in a property, a colour without grow fills the controls' part, as a field does: its swatch takes the room, and its code keeps its width
+  test.match(state().rects.noTint.width > state().rects.tint.width * 2, true, "a colour in a property fills the controls' part")
   test.click(at("tint:code"))
   test.key("Ctrl+A")
   test.text("not a colour")

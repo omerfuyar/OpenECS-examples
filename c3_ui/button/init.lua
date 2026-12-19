@@ -596,8 +596,8 @@ function Controls:view(surface)
       -- picker ends on, or a typed code
       ui.section("Colour", { id = "colors", open = self.colors, onChange = set("colors") }, {
         ui.row({ style = LABELED }, { ui.text("Tint"), ui.color(self.tint, { id = "tint", onChange = set("tint") }) }),
-        -- an empty text is an empty swatch, as values that differ show
-        ui.row({ style = LABELED }, { ui.text("None"), ui.color("", { id = "noTint", tooltip = "No colour" }) }),
+        -- an empty text is an empty swatch, as values that differ show; in a property, the swatch fills the controls' part, as a field does
+        ui.property("None", {}, { ui.color("", { id = "noTint", tooltip = "No colour" }) }),
       }),
     }),
     ui.list(
