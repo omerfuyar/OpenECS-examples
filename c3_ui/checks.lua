@@ -437,6 +437,22 @@ return function(test, number, title)
   test.match(state().tint, "#FF8800", "a typed colour")
   test.click(panel.x + 5, panel.y + 5)
   swatch("a new swatch for the typed colour")
+
+  -- at the swatch's right, a field of the colour's code, as wide as the longest code, which a row's room does not change; a code typed
+  -- there and Return set the colour, and another text keeps the field typing
+  local code, empty = state().rects["tint:code"], state().rects["noTint:code"]
+  test.match({ code.x >= state().rects.tint.x + state().rects.tint.width, code.width == empty.width, code.width < state().rects.name.width },
+    { true, true, true }, "the code's field at the swatch's right, as wide as a code")
+  test.click(at("tint:code"))
+  test.key("Ctrl+A")
+  test.text("not a colour")
+  test.key("Return")
+  test.match(state().tint, "#FF8800", "a text that is not a colour changes nothing")
+  test.key("Ctrl+A")
+  test.text("#0080ff")
+  test.key("Return")
+  test.match(state().tint:upper(), "#0080FF", "a code typed beside the swatch")
+  swatch("a new swatch for the code typed beside it")
   -- the swatch is a control in the core's grip zone at the panel's top edge: a press on it clicks it, as the core's grip shows only beside it
   test.wait(0.6)
   test.click(at("swatchReset", 0.5, 0.1))
