@@ -770,11 +770,10 @@ static void DescribeOptions(Controls *controls)
                 }
             }
 
-            // an empty text is an empty swatch, as values that differ show
-            UI_ROW(.style = &LABELED)
+            // an empty text is an empty swatch, as values that differ show; in a property, the swatch fills the controls' part, as a field does
+            UI_PROPERTY("None")
             {
                 char none[10] = "";
-                UI_TEXT("None");
                 UI_COLOR(none, sizeof(none), .id = "noTint", .tooltip = "No colour");
             }
         }
