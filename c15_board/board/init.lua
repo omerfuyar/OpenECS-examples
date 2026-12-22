@@ -128,8 +128,14 @@ function Board:pinRow(block, name, side)
     onDrag = side == "out" and function()
       return PIN, id
     end or nil,
+    -- an input takes a pin's wire from another block; one from its own says why by the pointer
     onDragOver = side == "in" and function(dataType, value)
-      return dataType == PIN and value:match("^(.*)%.") ~= block.id
+      if dataType ~= PIN then
+        return false
+      elseif value:match("^(.*)%.") == block.id then
+        return false, "A block cannot wire into itself"
+      end
+      return true
     end or nil,
     onDrop = side == "in" and function(_, value)
       self:connect(value, id)
@@ -384,7 +390,8 @@ function Board:testState()
   end
 
   table.sort(wires)
-  return { rects = rects, places = places, chosen = chosen, wires = wires, moves = self.moves, opened = self.opened, shown = self:input("show.value") }
+  return { rects = rects, places = places, chosen = chosen, wires = wires, moves = self.moves, opened = self.opened, shown = self:input("show.value"),
+    note = ui.dropNote(self.panel) }
 end
 
 -- many blocks in a grid, wired in a chain, to measure the board with
