@@ -1,7 +1,8 @@
--- the Git panel on a repository that the test makes in a temporary folder, as a user does: Make a repository with a remote's URL, a commit
--- of the ticked files, a push, a pull of another clone's commit, a pull that stops on a conflict and its resolution, a new branch, and a
--- switch whose changes clash, aborted and then resolved; the files panel marks each change; editor_c, in C, gives the handlers that save
--- its files before a commit and open a file at a double click
+-- the Git panel on a repository that the test makes in a temporary folder, as a user does: Make a repository with a remote's URL, the
+-- changes as a tree of folders, a commit of the ticked files, a push, a pull of another clone's commit, a pull that stops on a conflict and
+-- its resolution, a new branch, and a switch whose changes clash, aborted and then resolved; .gitignore from a change's menu; and Settings:
+-- the identity, the remotes, the upstream, the options, every setting, and submodules; the files panel marks each change; editor_c, in C,
+-- gives the handlers that save its files before a commit and open a file at a double click
 
 return {
   preset = "preset.lua",
@@ -28,6 +29,16 @@ return {
       assert(rect, "The Git panel shows no " .. id)
       for _ = 1, count or 1 do
         test.click(box.x + rect.x + rect.width / 2, box.y + rect.y + rect.height / 2)
+      end
+    end
+    -- a right click on a row of the Changes tree opens its menu, where the test chooses entries by their labels
+    local function menu(id, ...)
+      local box, rect = test.rect(gitPanel), state().rects["changes:" .. id]
+      assert(rect, "The Changes tree shows no " .. id)
+      test.click(box.x + rect.x + 60, box.y + rect.y + rect.height / 2, 3)
+      assert(test.menu(), "a right click on " .. id .. " opens a menu")
+      for _, label in ipairs({ ... }) do
+        test.choose(label)
       end
     end
     -- a button that asks first: the dialog waits for the test, which presses its first button
@@ -110,8 +121,14 @@ return {
     -- the files panel marks each new file with its letter, and a folder that holds one with a dot
     test.match(test.panel(filesPanel).test.marks, { ["notes.txt"] = "?", src = "•" }, "the files panel's marks")
 
+    -- the changes are a tree of folders, folders first: a folder's tick unticks every file in it
+    test.match(state().tree, { "/ src", "  ? main.lua", "? .gitignore", "? notes.txt" }, "the Changes tree")
+    click("changes:src/:arrow")
+    test.match(state().tree, { "/ src", "? .gitignore", "? notes.txt" }, "a folder's arrow closes it")
+    click("changes:src/:arrow")
+
     -- a commit of the ticked files: src/main.lua unticked stays a change
-    click("tick:src/main.lua")
+    click("changes:src/:tick")
     -- Commit waits for a message: a click before one commits nothing, and its tooltip says why (OpenECS-std DESIGN 35)
     click("commit")
     idle()
@@ -180,13 +197,13 @@ return {
     refresh()
     test.match(letters(), { ["new.txt"] = "?", ["notes.txt"] = "M" }, "the changes")
     test.match(test.panel(filesPanel).test.marks, { ["new.txt"] = "?", ["notes.txt"] = "M" }, "and their marks")
-    clickAndAnswer("discard:notes.txt", { buttons = { "Discard", "Cancel" } })
+    clickAndAnswer("changes:notes.txt:discard", { buttons = { "Discard", "Cancel" } })
     test.match(test.call("fs.read", work .. "notes.txt"), "one\ntwo\nthree\n", "Discard takes the change back")
-    local box, tick = test.rect(gitPanel), state().rects["tick:new.txt"]
-    test.click(box.x + tick.x + tick.width + 60, box.y + tick.y + tick.height / 2)
-    test.click(box.x + tick.x + tick.width + 60, box.y + tick.y + tick.height / 2)
+    local box, row = test.rect(gitPanel), state().rects["changes:new.txt"]
+    test.click(box.x + row.x + 60, box.y + row.y + row.height / 2)
+    test.click(box.x + row.x + 60, box.y + row.y + row.height / 2)
     test.match(test.call("editor_c.seen").opened, "new.txt", "a double click opens the file")
-    clickAndAnswer("discard:new.txt")
+    clickAndAnswer("changes:new.txt:discard")
     test.match(test.call("fs.info", work .. "new.txt"), nil, "a new file goes to the trash")
 
     -- a pull that stops on a conflict: Keep mine resolves the file, and Commit commits the merge
@@ -252,6 +269,168 @@ return {
     test.click(test.rect(gitPanel).x + list.x + 40, test.rect(gitPanel).y + list.y + 12)
     idle()
     test.match({ state().history[1], state().files }, { "Feature", { { letter = "M", path = "notes.txt" } } }, "History lists a commit's files")
+
+    -- deeper folders: each a row of its own; a folder ticked in part ticks every file in it at a click
+    tab(1)
+    assert(test.call("fs.makeFolder", work .. "src/lib/deep"))
+    write(work .. "src/lib/deep/a.lua", "a\n")
+    write(work .. "src/b.lua", "b\n")
+    refresh()
+    test.match(state().tree, { "/ src", "  / lib", "    / deep", "      ? a.lua", "  ? b.lua" }, "a folder in a folder is a row of its own")
+    click("changes:src/lib/deep/a.lua:tick")
+    test.match(letters(), { ["src/b.lua"] = "?", ["src/lib/deep/a.lua"] = "?" }, "the changes")
+    test.match(state().changes, { { path = "src/b.lua", ticked = true }, { path = "src/lib/deep/a.lua", ticked = false } }, "a file's tick")
+    click("changes:src/:tick")
+    test.match(state().changes, { { ticked = true }, { ticked = true } }, "a folder ticked in part ticks every file in it")
+    click("changes:src/:tick")
+    test.match(state().changes, { { ticked = false }, { ticked = false } }, "and a folder ticked whole unticks them")
+    clickAndAnswer("changes:src/lib/:discard", { title = "Discard src/lib/deep/a.lua" })
+    test.match(letters(), { ["src/b.lua"] = "?" }, "a folder's Discard discards every change in it")
+
+    -- .gitignore from a change's menu: a file's ending, a folder, and a file that the repository holds, which leaves it after a question
+    assert(test.call("fs.makeFolder", work .. "cache"))
+    write(work .. "debug.log", "log\n")
+    write(work .. "cache/x.bin", "x\n")
+    refresh()
+    menu("debug.log", "Add to .gitignore", "All .log files")
+    idle()
+    menu("cache/", "Add to .gitignore", "This folder")
+    idle()
+    test.match({ test.call("fs.read", work .. ".gitignore"), letters() }, { "*.tmp\n*.log\n/cache/\n", { ["src/b.lua"] = "?" } },
+      "Add to .gitignore adds a line, and the files go from the changes")
+    write(work .. "notes.txt", "ignored\n")
+    refresh()
+    menu("notes.txt", "Add to .gitignore")
+    test.choose("This file")
+    test.waitUntil(function()
+      return test.dialog() ~= nil
+    end, 20, "the question of a tracked file")
+    test.match(test.dialog(), { buttons = { "Ignore", "Cancel" } }, "a file of the repository asks first")
+    test.key("Return")
+    idle()
+    test.match({ test.call("fs.read", work .. ".gitignore"), letters(), test.call("fs.read", work .. "notes.txt") },
+      { "*.tmp\n*.log\n/cache/\n/notes.txt\n", { [".gitignore"] = "M", ["notes.txt"] = "D", ["src/b.lua"] = "?" }, "ignored\n" },
+      "it leaves the repository at the next commit, and stays on the disk")
+
+    -- .gitignore opens in the code editor, made first when it is not there
+    assert(test.call("fs.remove", work .. ".gitignore"))
+    click("gitignore")
+    test.match({ test.call("editor_c.seen").opened, test.call("fs.read", work .. ".gitignore") }, { ".gitignore", "" }, ".gitignore opens, made empty")
+    git(work, "checkout", "-q", "--", ".gitignore")
+    git(work, "reset", "-q", "--", "notes.txt")
+    refresh()
+
+    -- Settings shows in place of the tabs, and Back goes back
+    click("settings")
+    test.match(state().settings, true, "Settings shows the repository's settings")
+    local box = test.rect(gitPanel)
+    local heading = state().rects.settings
+    test.match(heading, nil, "Settings has no Settings button")
+
+    -- the identity: a name of this repository's own, which an empty field takes away again
+    typeInto("user.name", "Someone")
+    test.key("Return")
+    idle()
+    test.match(state().config["user.name"], "Someone", "the name of this repository's commits")
+    typeInto("user.name", "")
+    test.key("Return")
+    idle()
+    test.match(state().config["user.name"], nil, "an empty name takes it away")
+    git(work, "config", "user.name", "Tester")
+    refresh()
+
+    -- the remotes: Add remote, whose line leaves out the URL's password, a URL edited in place, and Remove, which asks first
+    typeInto("remoteName", "backup")
+    typeInto("remoteUrl", "https://me:secret@example.invalid/backup.git")
+    click("addRemote")
+    idle()
+    test.match({ state().remotes.backup, state().notice }, { "https://me:secret@example.invalid/backup.git", "Added the remote backup, at https://example.invalid/backup.git." },
+      "Add remote adds it, and its line leaves out the password")
+    typeInto("remoteUrl:backup", "https://example.invalid/other.git")
+    test.key("Return")
+    idle()
+    test.match(state().remotes.backup, "https://example.invalid/other.git", "a remote's URL changes in place")
+    clickAndAnswer("removeRemote:backup", { buttons = { "Remove", "Cancel" } })
+    test.match(state().remotes, { origin = remote }, "Remove forgets the remote")
+
+    -- the upstream: the remote branch that the branch follows, chosen from the remote's branches, or none
+    click("upstream")
+    test.choose("origin")
+    test.choose(main)
+    idle()
+    test.match(state().upstream, "origin/" .. main, "the branch follows the chosen remote branch")
+    click("upstream")
+    test.choose("None")
+    idle()
+    test.match(state().upstream, nil, "None follows none")
+
+    -- the options: each Git's default until it is chosen
+    click("option:fetch.prune")
+    test.choose("true")
+    idle()
+    test.match(state().config["fetch.prune"], "true", "an option sets its key")
+    click("option:fetch.prune")
+    -- the menu opens on the chosen entry, and the test chooses by going down, so it goes up to the first entry before
+    for _ = 1, #test.menu() do
+      test.key("Up")
+    end
+    test.choose("Git's default")
+    idle()
+    test.match(state().config["fetch.prune"], nil, "Git's default takes it away")
+
+    -- every setting: Add, a value edited in place, and Remove; the sections above fold, so its rows show in the panel
+    for _, section in ipairs({ "remotes", "identity", "branch", "options" }) do
+      click(section .. ":heading")
+    end
+    typeInto("configKey", "example.thing")
+    typeInto("configValue", "one")
+    click("addConfig")
+    idle()
+    test.match(state().config["example.thing"], "one", "Add sets a key")
+    typeInto("configValue:example.thing", "two")
+    test.key("Return")
+    idle()
+    test.match(state().config["example.thing"], "two", "a value changes in place")
+    click("removeConfig:example.thing")
+    idle()
+    test.match(state().config["example.thing"], nil, "Remove takes it away")
+
+    -- submodules: one that git added shows with its state; Update sets up one that is not; Remove takes it away with its folder and its
+    -- copy of the repository. git refuses to copy a local repository into a submodule unless it is told to, so the test adds it with its own git
+    local lib, libWork = root .. "lib.git", root .. "lib/"
+    git(root, "init", "-q", "--bare", lib)
+    git(root, "clone", "-q", lib, libWork)
+    identify(libWork)
+    write(libWork .. "lib.lua", "return {}\n")
+    git(libWork, "add", "lib.lua")
+    git(libWork, "commit", "-q", "-m", "Lib")
+    git(libWork, "push", "-q", "origin", "HEAD")
+    git(work, "-c", "protocol.file.allow=always", "submodule", "add", "-q", "--", lib, "deps/lib")
+    refresh()
+    test.match(state().submodules, { { name = "deps/lib", path = "deps/lib", url = lib, state = "Up to date" } }, "a submodule shows with its state")
+    git(work, "submodule", "deinit", "-q", "-f", "--", "deps/lib")
+    refresh()
+    test.match(state().submodules, { { state = "Not set up" } }, "a submodule that is not set up")
+    click("updateSubmodule:deps/lib")
+    idle()
+    test.match({ state().submodules, test.call("fs.read", work .. "deps/lib/lib.lua") }, { { { state = "Up to date" } }, "return {}\n" }, "Update sets it up")
+    clickAndAnswer("removeSubmodule:deps/lib", { buttons = { "Remove", "Cancel" } })
+    test.match({ state().submodules, test.call("fs.info", work .. "deps/lib"), test.call("fs.info", work .. ".git/modules/deps/lib") }, { {}, nil, nil },
+      "Remove takes it away, with its folder and its copy of the repository")
+
+    -- Add submodule runs git submodule add; git's answer, such as its refusal of a local repository, goes to the log
+    typeInto("submoduleUrl", lib)
+    typeInto("submodulePath", "deps/again")
+    click("addSubmodule")
+    idle()
+    if #state().submodules == 0 then
+      assert(state().notice:find("transport 'file' not allowed", 1, true), "git's refusal goes to the log")
+    else
+      test.match(state().submodules, { { path = "deps/again", url = lib } }, "Add submodule adds it")
+    end
+
+    click("back")
+    test.match(state().settings, false, "Back shows the tabs")
 
     test.call("git.setFolder", "")
     test.call("files.setFolder", "")
