@@ -328,12 +328,25 @@ static bool PinDrag(void *user, const ECSValue *item, const char **retType, ECSV
     return ECSValue_SetString(retValue, ECSValue_GetString(item, "")) == SHUResult_Ok;
 }
 
+// an input takes a pin's wire from another block; one from its own says why by the pointer
 static bool PinDragOver(void *user, UiDrop *drop)
 {
     (void)user;
     const char *from = ECSValue_GetString(drop->value, "");
     const char *target = ECSValue_GetString(drop->item, "");
-    return strcmp(drop->dataType, PIN) == 0 && !(BlockPart(from) == BlockPart(target) && strncmp(from, target, BlockPart(target)) == 0);
+
+    if (strcmp(drop->dataType, PIN) != 0)
+    {
+        return false;
+    }
+
+    if (BlockPart(from) == BlockPart(target) && strncmp(from, target, BlockPart(target)) == 0)
+    {
+        drop->why = "A block cannot wire into itself";
+        return false;
+    }
+
+    return true;
 }
 
 // an input takes one wire: a wire dropped on it takes the place of the one it had
@@ -707,6 +720,15 @@ static SHUResult BoardTestState(void *data, ECSValue *retTestState)
     if (Input(board, "show.value", &shown, 0))
     {
         SHU_ReturnResult(SetNumber(retTestState, "shown", shown));
+    }
+
+    const char *note = ECSValue_GetString(UI_PLUGIN.functions.dropNote(board->panel), "");
+
+    if (note[0] != '\0')
+    {
+        ECSValue *noted = nullptr;
+        SHU_ReturnResult(ECSValue_SetTableField(retTestState, "note", &noted));
+        SHU_ReturnResult(ECSValue_SetString(noted, note));
     }
 
     if (board->opened[0] != '\0')
