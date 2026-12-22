@@ -88,6 +88,20 @@ return {
     assert(panelOf(test, "shapes.square").fault, "the square is a placeholder")
     assert(panelOf(test, "badges.badge").fault, "the badge is a placeholder")
 
+    -- a placeholder whose type is missing cannot be restarted from the panel menu
+    local plugins = test.rect(find(test, "plugins.list").id)
+    test.click(plugins.x + 20, plugins.y - 12, 3)
+    local restart
+    for _, entry in ipairs(test.menu() or {}) do
+      if entry.label == "Restart" then
+        restart = entry
+      end
+    end
+    test.match(restart and restart.enabled, false, "Restart is disabled on a missing-type placeholder")
+    test.key("Escape")
+    test.key("Alt+W")
+    test.key(";")
+
     -- Return again enables shapes alone, and the square comes back
     press(test)
     test.match(test.session().disabled, { "badges" }, "badges stays disabled")

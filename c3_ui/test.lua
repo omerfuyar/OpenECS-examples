@@ -241,5 +241,28 @@ return {
     test.key("Right")
     test.key("Left")
     test.match(picture("whole.png") == moved, true, "a scrolled list's moved pixels")
+
+    -- dragging a list's scrollbar thumb far outside the panel clamps the scroll offset, so the list never scrolls past its end and goes blank
+    local function listHasPixels()
+      for y = panel.y + list.y + 6, panel.y + list.y + list.height - 6, 4 do
+        for x = panel.x + list.x + 8, panel.x + list.x + list.width - 20, 8 do
+          if test.pixel(x, y) ~= "#303030" then
+            return true
+          end
+        end
+      end
+      return false
+    end
+
+    local barX = panel.x + list.x + list.width - 4
+    test.press(barX, panel.y + list.y + 8)
+    test.move(barX, panel.y + list.y + list.height + 400)
+    test.release(barX, panel.y + list.y + list.height + 400)
+    test.match(listHasPixels(), true, "dragging the scrollbar thumb far below the panel keeps items visible")
+
+    test.press(barX, panel.y + list.y + list.height - 8)
+    test.move(barX, panel.y + list.y - 400)
+    test.release(barX, panel.y + list.y - 400)
+    test.match(listHasPixels(), true, "dragging the scrollbar thumb far above the panel keeps items visible")
   end,
 }

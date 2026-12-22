@@ -18,7 +18,7 @@ Marks.__index = Marks
 
 -- saved is the state saveState gave last time, or nil for a new panel
 function Marks.create(panel, saved, version)
-  local marks = setmetatable({ panel = panel, dots = {}, scale = 1 }, Marks)
+  local marks = setmetatable({ panel = panel, dots = {}, scale = 1, focusedCount = 0 }, Marks)
 
   if version == STATE_VERSION and saved then
     marks.dots = saved.dots
@@ -37,7 +37,9 @@ function Marks:draw(surface)
 end
 
 function Marks:event(event)
-  if event.type == "pointerDown" and event.button == 1 then
+  if event.type == "focused" then
+    self.focusedCount += 1
+  elseif event.type == "pointerDown" and event.button == 1 then
     table.insert(self.dots, event.x / self.scale) -- dots are kept in layout units, so they stay put at any scale
     table.insert(self.dots, event.y / self.scale)
     placed += 1
@@ -49,6 +51,10 @@ end
 -- gives what the session keeps: plain values only, such as numbers, strings and tables of them
 function Marks:saveState()
   return { dots = self.dots }
+end
+
+function Marks:testState()
+  return { focusedCount = self.focusedCount }
 end
 
 -- saves the panel's unsaved work, when the user asks or closes it; the dots are already in the session, so it only clears the mark
@@ -69,6 +75,8 @@ ecs.panel.registerType({
   event = Marks.event,
 
   saveState = Marks.saveState,
+
+  testState = Marks.testState,
 
   save = Marks.save,
 })

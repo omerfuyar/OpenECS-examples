@@ -125,6 +125,29 @@ return {
     test.choose("Count one more")
     test.match(count() - before, 1, "the counter's entry counts")
 
+    -- the core prefix comes before an open menu, closing it and running the key after the prefix
+    test.click(menu.x + menu.width / 2, menu.y + menu.height / 2)
+    test.match(test.menu() ~= nil, true, "the menu Counter opened")
+    before = count()
+    test.key("Alt+W")
+    test.match({ test.menu(), (pcall(test.popup, 1)) }, { nil, true }, "Alt+W closes the open menu and shows prefix keys")
+    -- on this single-workspace tool with ecs.reloadPlugins off, no workspace switch/move or reloadPlugin is offered
+    local offered = test.panel(counter).test.prefixFunctions
+    local unoffered = {}
+    for _, name in ipairs(offered) do
+      if name:match("^ecs%.workspace%.switch") or name:match("^ecs%.layout%.moveToWorkspace") or name == "ecs.panel.reloadPlugin" then
+        unoffered[#unoffered + 1] = name
+      end
+    end
+    test.match(unoffered, {}, "no nonexistent workspaces or disabled reloadPlugin offered after prefix")
+    test.key("C")
+    test.match(count() - before, 1, "C after prefix counts")
+
+    -- pressing a bound prefix key whose function is not offered ends the prefix and runs nothing, with no unknown-key notice
+    test.key("Alt+W")
+    test.key("Ctrl+R")
+    test.match(pcall(test.popup, 1), false, "unoffered Ctrl+R ends the prefix with no notice")
+
     -- Ctrl+F, which the counter and ui both bind for the whole tool, runs neither; the key list shows both, the counter's section first, and
     -- Use this one binds the key to the row's function in the user's settings
     test.match(press("Ctrl+F"), 0, "a key that two plugins bind runs neither")
