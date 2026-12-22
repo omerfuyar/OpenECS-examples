@@ -311,13 +311,17 @@ return {
     test.match({ test.call("fs.read", work .. ".gitignore"), letters(), test.call("fs.read", work .. "notes.txt") },
       { "*.tmp\n*.log\n/cache/\n/notes.txt\n", { [".gitignore"] = "M", ["notes.txt"] = "D", ["src/b.lua"] = "?" }, "ignored\n" },
       "it leaves the repository at the next commit, and stays on the disk")
+    typeInto("message", "Ignore notes")
+    click("commit")
+    idle()
+    test.match({ state().history[1], letters(), git(work, "ls-files", "--", "notes.txt"), test.call("fs.read", work .. "notes.txt") },
+      { "Ignore notes", { ["src/b.lua"] = "?" }, "", "ignored\n" }, "Commit takes the ignored file out, and leaves the unticked file a change")
 
     -- .gitignore opens in the code editor, made first when it is not there
     assert(test.call("fs.remove", work .. ".gitignore"))
     click("gitignore")
     test.match({ test.call("editor_c.seen").opened, test.call("fs.read", work .. ".gitignore") }, { ".gitignore", "" }, ".gitignore opens, made empty")
     git(work, "checkout", "-q", "--", ".gitignore")
-    git(work, "reset", "-q", "--", "notes.txt")
     refresh()
 
     -- Settings shows in place of the tabs, and Back goes back
@@ -401,7 +405,8 @@ return {
     git(root, "init", "-q", "--bare", lib)
     git(root, "clone", "-q", lib, libWork)
     identify(libWork)
-    write(libWork .. "lib.lua", "return {}\n")
+    -- no line end, which git for Windows would write as CRLF in the submodule's checkout
+    write(libWork .. "lib.lua", "return {}")
     git(libWork, "add", "lib.lua")
     git(libWork, "commit", "-q", "-m", "Lib")
     git(libWork, "push", "-q", "origin", "HEAD")
@@ -413,7 +418,7 @@ return {
     test.match(state().submodules, { { state = "Not set up" } }, "a submodule that is not set up")
     click("updateSubmodule:deps/lib")
     idle()
-    test.match({ state().submodules, test.call("fs.read", work .. "deps/lib/lib.lua") }, { { { state = "Up to date" } }, "return {}\n" }, "Update sets it up")
+    test.match({ state().submodules, test.call("fs.read", work .. "deps/lib/lib.lua") }, { { { state = "Up to date" } }, "return {}" }, "Update sets it up")
     clickAndAnswer("removeSubmodule:deps/lib", { buttons = { "Remove", "Cancel" } })
     test.match({ state().submodules, test.call("fs.info", work .. "deps/lib"), test.call("fs.info", work .. ".git/modules/deps/lib") }, { {}, nil, nil },
       "Remove takes it away, with its folder and its copy of the repository")
