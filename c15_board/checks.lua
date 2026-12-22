@@ -1,5 +1,5 @@
 -- the checks of the board, which the Lua plugin and the C plugin pass alike: blocks at their places, choosing with a click, Ctrl and a
--- rectangle, moving blocks with a drag and the arrows, wiring pins, zooming, moving, sliding with Shift and the wheel and fitting the view, a field in a zoomed block, Tab between the chosen blocks' fields, which submits as a press elsewhere does, the
+-- rectangle, moving blocks with a drag and the arrows, a frame that moves with the blocks inside it and that its corner sizes, wiring pins, zooming, moving, sliding with Shift and the wheel and fitting the view, a field in a zoomed block, Tab between the chosen blocks' fields, which submits as a press elsewhere does, the
 -- show's picture, made in memory, whose pixels change with what it gets, as wide as its block, a zoomed text that stays inside its width, a
 -- dropdown whose choices open at the board's zoom and close when the board zooms, and an eye in a block's title that hides the picture.
 -- number is the panel's workspace's number
@@ -72,6 +72,24 @@ return function(test, number)
   test.click(at("add", 0.5, 0.1))
   test.click(at("add", 0.5, 0.1))
   test.match(state().opened, "add", "a double click opens a block")
+
+  -- a frame is behind the blocks: a click on its title chooses it, a drag of its title moves it with the blocks wholly inside it, on the
+  -- grid, and a drag of its corner sizes it, each through onMove; a rectangle chooses the blocks, not the frame
+  test.match(state().places.adding, { x = 224, y = 32, width = 176, height = 208 }, "a frame at its place and of its size")
+  test.click(at("adding:title", 0.9, 0.5))
+  test.match(state().chosen, { "adding" }, "a click on a frame's title chooses it")
+  x, y = at("adding:title", 0.9, 0.5)
+  test.drag(x, y, x + 32, y + 16)
+  test.match({ state().places.adding.x, state().places.adding.y, state().places.add }, { 256, 48, { x = 272, y = 96 } },
+    "a frame's drag moves it with the blocks inside it")
+  local frame = state().rects.adding
+  x, y = panel.x + frame.x + frame.width - 4, panel.y + frame.y + frame.height - 4
+  test.drag(x, y, x + 48, y + 32)
+  test.match(state().places.adding, { x = 256, y = 48, width = 224, height = 240 }, "a drag of a frame's corner sizes it")
+  fromX, fromY = onBoard(250, 40)
+  toX, toY = onBoard(500, 300)
+  test.drag(fromX, fromY, toX, toY)
+  test.match(state().chosen, { "add", "show" }, "a rectangle chooses blocks, not the frame behind them")
 
   -- a drag from an output's pin to an input's wires them: the wire follows the pointer, which shows over the board
   local fromPinX, fromPinY = at("two.value")

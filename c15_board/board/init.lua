@@ -1,6 +1,7 @@
--- A board of blocks and wires built with ui's board: numbers that are added and shown. The plugin keeps the blocks' places, the wires and the
--- chosen blocks; ui draws them where the board's view puts them, and gives the plugin what the user did. Drag a block to move it, beside the
--- blocks to choose with a rectangle, from an output's pin to an input's to wire them; the wheel zooms, and the middle button moves the view.
+-- A board of blocks and wires built with ui's board: numbers that are added and shown, and a frame behind the add. The plugin keeps the
+-- blocks' and the frame's places, the wires and the chosen blocks; ui draws them where the board's view puts them, and gives the plugin what the
+-- user did. Drag a block to move it, a frame's title to move it with the blocks inside it and its corner to size it, beside the blocks to
+-- choose with a rectangle, from an output's pin to an input's to wire them; the wheel zooms, and the middle button moves the view.
 
 local ecs = require("ecs")
 local ffi = require("ffi")
@@ -34,6 +35,11 @@ local function startBlocks()
   }
 end
 
+-- the frames the board starts with: a titled box behind the add, which moves it with it
+local function startFrames()
+  return { { id = "adding", x = 224, y = 32, width = 176, height = 208, title = "Adding", color = "#4E6B3A" } }
+end
+
 local function startWires()
   return { { from = "one.value", to = "add.a" }, { from = "add.sum", to = "show.value" } }
 end
@@ -43,7 +49,7 @@ Board.__index = Board
 
 function Board.create(panel)
   panel:acceptDrops({ PIN })
-  return setmetatable({ panel = panel, blocks = startBlocks(), wires = startWires(), chosen = {}, moves = 0, opened = nil, made = 0, scale = 1 },
+  return setmetatable({ panel = panel, blocks = startBlocks(), frames = startFrames(), wires = startWires(), chosen = {}, moves = 0, opened = nil, made = 0, scale = 1 },
     Board)
 end
 
@@ -52,6 +58,15 @@ function Board:block(id)
   for i, block in ipairs(self.blocks) do
     if block.id == id then
       return block, i
+    end
+  end
+end
+
+-- the frame of an id
+function Board:frame(id)
+  for _, frame in ipairs(self.frames) do
+    if frame.id == id then
+      return frame
     end
   end
 end
@@ -229,8 +244,18 @@ function Board:view(surface)
   self.scale = surface.scale
   local blocks, selected = {}, {}
 
-  for i, block in ipairs(self.blocks) do
-    blocks[i] = self:blockOf(block)
+  -- the frames are drawn behind the blocks, wherever they are in the list
+  for _, frame in ipairs(self.frames) do
+    blocks[#blocks + 1] = ui.frame({ id = frame.id, x = frame.x, y = frame.y, width = frame.width, height = frame.height, title = frame.title,
+      color = frame.color })
+
+    if self.chosen[frame.id] then
+      selected[#selected + 1] = frame.id
+    end
+  end
+
+  for _, block in ipairs(self.blocks) do
+    blocks[#blocks + 1] = self:blockOf(block)
 
     if self.chosen[block.id] then
       selected[#selected + 1] = block.id
@@ -264,10 +289,12 @@ function Board:view(surface)
 
         self.panel:redraw()
       end,
+      -- a frame's move gives the blocks inside it too, and a drag of its corner its size
       onMove = function(places)
         for id, place in pairs(places) do
-          local block = self:block(id)
+          local block = self:block(id) or self:frame(id)
           block.x, block.y = place.x, place.y
+          block.width, block.height = place.width or block.width, place.height or block.height
         end
 
         self.moves = self.moves + 1
@@ -326,7 +353,7 @@ function Board:testState()
     end
   end
 
-  for _, id in ipairs({ "board", "fit" }) do
+  for _, id in ipairs({ "board", "fit", "adding", "adding:title" }) do
     local rect = ui.rect(self.panel, id)
     rects[id] = rect and { x = rect.x * self.scale, y = rect.y * self.scale, width = rect.width * self.scale, height = rect.height * self.scale }
   end
@@ -338,6 +365,14 @@ function Board:testState()
 
     if self.chosen[block.id] then
       chosen[#chosen + 1] = block.id
+    end
+  end
+
+  for _, frame in ipairs(self.frames) do
+    places[frame.id] = { x = frame.x, y = frame.y, width = frame.width, height = frame.height }
+
+    if self.chosen[frame.id] then
+      chosen[#chosen + 1] = frame.id
     end
   end
 

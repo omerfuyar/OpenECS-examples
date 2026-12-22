@@ -1,4 +1,4 @@
-// The board of the board plugin, in C: the same blocks, wires, ids and state as the Lua plugin in ../board, so both behave the same. UI_BOARD opens a
+// The board of the board plugin, in C: the same blocks, frame, wires, ids and state as the Lua plugin in ../board, so both behave the same. UI_BOARD opens a
 // board, and each UI_BLOCK a block at its place; ui writes a block's new place and whether it is chosen back into the plugin's variables at the next
 // draw, as UI_TREE writes a tree's choice. The pins drag and take wires with the props' C functions, which ui calls at once, as a drag needs.
 
@@ -86,11 +86,22 @@ typedef struct Adding
     const Kind *kind;
 } Adding;
 
-/// @brief A panel's state: its blocks and wires, and what the checks read.
+/// @brief A frame of the board: a titled box behind the blocks, at its place and of its size, which ui writes back as blocks' places.
+typedef struct Frame
+{
+    f64 x;
+    f64 y;
+    f64 width;
+    f64 height;
+    bool chosen;
+} Frame;
+
+/// @brief A panel's state: its blocks, its frame and its wires, and what the checks read.
 struct Board
 {
     ECSPanel panel;
     f32 scale;
+    Frame frame; // the frame behind the add, "adding"
     Block blocks[MOST_BLOCKS];
     usz blockCount;
     Wire wires[MOST_WIRES];
@@ -246,6 +257,7 @@ static SHUResult BoardCreate(ECSPanel panel, const ECSValue *savedState, u32 ver
     AddBlock(board, "one", &KINDS[0], 32, 32, 2);
     AddBlock(board, "two", &KINDS[0], 32, 160, 3);
     AddBlock(board, "add", &KINDS[1], 240, 80, 0);
+    board->frame = (Frame){.x = 224, .y = 32, .width = 176, .height = 208};
     AddBlock(board, "show", &KINDS[2], 432, 96, 0);
     AddWire(board, "one.value", "add.a");
     AddWire(board, "add.sum", "show.value");
@@ -497,6 +509,12 @@ static void BoardView(void *data, ECSSurface *surface)
         // UI_BLOCK writes a block's new place and whether it is chosen, which a drag, an arrow, a press or a rectangle on the board gave
         UI_BOARD(wires, .id = "board", .onOpen = true, .user = board, .onMenu = BoardMenu)
         {
+            // the frame, behind the blocks: a drag of its title writes its new place, as the blocks inside it write theirs, and its corner its size
+            Frame *frame = &board->frame;
+            f64 frameX = frame->x, frameY = frame->y, frameWidth = frame->width, frameHeight = frame->height;
+            UI_FRAME(&frame->x, &frame->y, &frame->width, &frame->height, &frame->chosen, .id = "adding", .title = "Adding", .color = "#4E6B3A");
+            moved = frameX != frame->x || frameY != frame->y || frameWidth != frame->width || frameHeight != frame->height;
+
             for (usz i = 0; i < board->blockCount; i++)
             {
                 Block *block = &board->blocks[i];
@@ -621,8 +639,22 @@ static SHUResult BoardTestState(void *data, ECSValue *retTestState)
     ECSValue_SetTable(wires);
     SHU_ReturnResult(SaveRect(board, rects, "board"));
     SHU_ReturnResult(SaveRect(board, rects, "fit"));
-    const char *chosenIds[MOST_BLOCKS];
+    SHU_ReturnResult(SaveRect(board, rects, "adding"));
+    SHU_ReturnResult(SaveRect(board, rects, "adding:title"));
+    const char *chosenIds[MOST_BLOCKS + 1];
     usz chosenCount = 0;
+    ECSValue *framePlace = nullptr;
+    SHU_ReturnResult(ECSValue_SetTableField(places, "adding", &framePlace));
+    ECSValue_SetTable(framePlace);
+    SHU_ReturnResult(SetNumber(framePlace, "x", board->frame.x));
+    SHU_ReturnResult(SetNumber(framePlace, "y", board->frame.y));
+    SHU_ReturnResult(SetNumber(framePlace, "width", board->frame.width));
+    SHU_ReturnResult(SetNumber(framePlace, "height", board->frame.height));
+
+    if (board->frame.chosen)
+    {
+        chosenIds[chosenCount++] = "adding";
+    }
 
     for (usz i = 0; i < board->blockCount; i++)
     {
