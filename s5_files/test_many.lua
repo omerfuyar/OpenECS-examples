@@ -72,6 +72,17 @@ return {
     test.key("Right")
     test.match(state().selected, "file150.txt", "the revealed file has the grid's keys")
 
+    -- names that end as ui's own ids of places could, such as those of old logs
+    for _, name in ipairs({ "log", "log.1", "log.2", "v1/log", "v1.1/log" }) do
+      assert(test.call("fs.write", folder .. "logs/" .. name, ""))
+    end
+    test.call("files.setFolder", folder .. "logs/")
+    test.waitUntil(function()
+      return state().count == 5
+    end, 5, "the panel lists the logs")
+    test.wait()
+    test.match(firstInView(), "v1", "the panel shows them")
+
     test.call("fs.remove", folder)
     test.match(#test.errors(), 0, "no errors")
   end,

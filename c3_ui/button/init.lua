@@ -17,11 +17,12 @@ local STYLES = ui.styles()
 local FRUITS = { "Apple", "Banana", "Cherry" }
 -- choices in folders, by "/": the dropdown opens the core's menu, with a submenu for each folder
 local SNACKS = { "Fruit/Apple", "Fruit/Cherry", "Nut/Almond" }
--- more choices than a window holds, so the dropdown's popup scrolls
+-- more choices than a window holds, so the dropdown's popup scrolls; the last shows the same as the first, as a choice's number tells it apart
 local ITEMS = {}
 for i = 1, 40 do
   ITEMS[i] = "Item " .. i
 end
+ITEMS[41] = "Item 1"
 local SIZES = { "S", "M", "L" }
 local TABS = { "Options", "About", "Table" }
 -- the tools of a scene's editor, which a selector of icons chooses between, as its bar does
@@ -688,6 +689,7 @@ function Controls:testState()
     finding = self.finder ~= nil and self.query or nil,
     secondMatch = second and { x = second.x * self.scale, y = second.y * self.scale, width = second.width * self.scale, height = second.height * self.scale },
     item = ITEMS[self.item],
+    itemNumber = self.item,
     snack = SNACKS[self.snack],
     count = self.count,
     ratio = self.ratio,

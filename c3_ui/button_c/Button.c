@@ -27,8 +27,8 @@ static const UiProps LABELED = {.gap = 8};
 static const char *const FRUITS[] = {"Apple", "Banana", "Cherry", nullptr};
 // choices in folders, by "/": the dropdown opens the core's menu, with a submenu for each folder
 static const char *const SNACKS[] = {"Fruit/Apple", "Fruit/Cherry", "Nut/Almond", nullptr};
-// more choices than a window holds, so the dropdown's popup scrolls
-static const char *const ITEMS[] = {"Item 1", "Item 2", "Item 3", "Item 4", "Item 5", "Item 6", "Item 7", "Item 8", "Item 9", "Item 10", "Item 11", "Item 12", "Item 13", "Item 14", "Item 15", "Item 16", "Item 17", "Item 18", "Item 19", "Item 20", "Item 21", "Item 22", "Item 23", "Item 24", "Item 25", "Item 26", "Item 27", "Item 28", "Item 29", "Item 30", "Item 31", "Item 32", "Item 33", "Item 34", "Item 35", "Item 36", "Item 37", "Item 38", "Item 39", "Item 40", nullptr};
+// more choices than a window holds, so the dropdown's popup scrolls; the last shows the same as the first, as a choice's number tells it apart
+static const char *const ITEMS[] = {"Item 1", "Item 2", "Item 3", "Item 4", "Item 5", "Item 6", "Item 7", "Item 8", "Item 9", "Item 10", "Item 11", "Item 12", "Item 13", "Item 14", "Item 15", "Item 16", "Item 17", "Item 18", "Item 19", "Item 20", "Item 21", "Item 22", "Item 23", "Item 24", "Item 25", "Item 26", "Item 27", "Item 28", "Item 29", "Item 30", "Item 31", "Item 32", "Item 33", "Item 34", "Item 35", "Item 36", "Item 37", "Item 38", "Item 39", "Item 40", "Item 1", nullptr};
 static const char *const SIZES[] = {"S", "M", "L", nullptr};
 static const char *const TABS[] = {"Options", "About", "Table", nullptr};
 // the tools of a scene's editor, which a selector of icons chooses between, as its bar does
@@ -1022,6 +1022,7 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
         }
     }
     SHU_ReturnResult(SetString(retTestState, "item", ITEMS[state->item - 1]));
+    SHU_ReturnResult(SetNumber(retTestState, "itemNumber", state->item));
     SHU_ReturnResult(SetString(retTestState, "snack", SNACKS[state->snack - 1]));
     SHU_ReturnResult(SetNumber(retTestState, "count", state->count));
     SHU_ReturnResult(SetNumber(retTestState, "ratio", state->ratio));
