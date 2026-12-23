@@ -69,11 +69,18 @@ function Components:view(surface)
       ui.row({ id = "shown", fills = true, border = "frame", padding = 4 }, { ui.text(self.file ~= "" and self.file or "Drop a file") }),
     }),
     ui.property("Plain", {}, { ui.row({ id = "plain", border = "frame", padding = 4 }, { ui.text("Kept") }) }),
+    -- a label too long for its part goes on to a second line, and no further: the last is cut there with an ellipsis
+    ui.column({ width = 240, gap = 4 }, {
+      ui.property("Speed", { id = "short" }, { ui.text("1") }),
+      ui.property("Radial acceleration", { id = "long" }, { ui.text("2") }),
+      ui.property("Radial acceleration of every particle at its birth", { id = "longer" }, { ui.text("3") }),
+    }),
   })
 end
 
 -- after each show the layout is known, so the panel keeps the rectangles that the test reads
-local IDS = { "second", "locked", "first.card:heading", "first.add", "first.count", "second.card:heading", "second.add", "file", "shown", "plain" }
+local IDS = { "second", "locked", "first.card:heading", "first.add", "first.count", "second.card:heading", "second.add", "file", "shown", "plain",
+  "short", "long", "longer" }
 
 function Components:afterShow()
   self.rects = {}

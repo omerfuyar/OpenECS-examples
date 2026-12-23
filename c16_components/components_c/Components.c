@@ -113,6 +113,25 @@ static void ComponentsView(void *data, ECSSurface *surface)
                 UI_TEXT("Kept");
             }
         }
+
+        // a label too long for its part goes on to a second line, and no further: the last is cut there with an ellipsis
+        UI_COLUMN(.width = 240, .gap = 4)
+        {
+            UI_PROPERTY("Speed", .id = "short")
+            {
+                UI_TEXT("1");
+            }
+
+            UI_PROPERTY("Radial acceleration", .id = "long")
+            {
+                UI_TEXT("2");
+            }
+
+            UI_PROPERTY("Radial acceleration of every particle at its birth", .id = "longer")
+            {
+                UI_TEXT("3");
+            }
+        }
     }
 }
 
@@ -188,7 +207,7 @@ static SHUResult SaveRect(const Components *components, ECSValue *rects, const c
 // the rectangles, as the Lua plugin saves them, the counters' numbers, the dropped file and the keys that came before ui, for the test
 static SHUResult ComponentsTestState(void *data, ECSValue *retTestState)
 {
-    static const char *const IDS[] = {"second", "locked", "first.card:heading", "first.add", "first.count", "second.card:heading", "second.add", "file", "shown", "plain"};
+    static const char *const IDS[] = {"second", "locked", "first.card:heading", "first.add", "first.count", "second.card:heading", "second.add", "file", "shown", "plain", "short", "long", "longer"};
     Components *components = data;
     ECSValue *rects = nullptr, *counts = nullptr, *file = nullptr;
     ECSValue_SetTable(retTestState);
