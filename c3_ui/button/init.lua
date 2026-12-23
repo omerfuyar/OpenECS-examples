@@ -355,6 +355,7 @@ function Controls:view(surface)
         -- submenus nest as deep as a plugin gives them
         { label = "Even more", entries = { { label = "Much more", entries = { { label = "Most", entries = { { label = "All", entries = {
           { label = "Add a hundred clicks", onClick = function() self.clicks = self.clicks + 100 end },
+          { label = "Déjà vu", tooltip = "Twice as many", onClick = function() self.clicks = self.clicks * 2 end },
         } } } } } } } },
       } },
     })

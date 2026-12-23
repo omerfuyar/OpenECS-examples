@@ -40,6 +40,10 @@ ecs.service.register({
   warn = { sig = "void()", doc = "Log a warning, which the console takes in with every line of the log", fn = function()
     ecs.log.warn("The runner warns.")
   end },
+  fail = { sig = "void()", doc = "Log an error in this file, which names it by the plugin's name, as the core's lines of a plugin's errors do", fn = function()
+    local _, message = pcall(function() error("The runner fails.") end)
+    ecs.log.error(tostring(message))
+  end },
   named = { sig = "void()", doc = "Add an entry that names a setting and a folder, which give it links of themselves", fn = function()
     -- a short text, as a wrapped entry is what OpenECS's TODO says the long console's check below fails on
     console.add("The setting console.editor opens files in ../runner/.", "info", nil, "program")

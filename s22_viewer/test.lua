@@ -137,5 +137,23 @@ return {
     test.match(viewer(), { title = "colors.palette" }, "the slideshow showed the next file")
     click("Slideshow")
     test.match(bar().Slideshow, { on = false }, "the slideshow stopped")
+
+    -- a file that is not there says so in place of the file before it, in the theme's error colour, below the header
+    local function errors()
+      local count = 0
+      for y = rect.y + 20, rect.y + 60 do
+        for x = rect.x + 4, rect.x + 100 do
+          local r, g, b = channels(test.pixel(x, y))
+          count += r > g + 60 and r > b + 60 and 1 or 0
+        end
+      end
+      return count
+    end
+    click("\u{25C0}")
+    test.match({ viewer().title, errors() }, { "init.lua", 0 }, "a text shows no error")
+    test.call("viewer.open", (viewer().state.path:gsub("[^/\\]+$", "gone.txt")))
+    test.wait()
+    test.match(viewer().title, "gone.txt", "a file that is not there")
+    assert(errors() > 0, "the viewer says that the file is not there")
   end,
 }
