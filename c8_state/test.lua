@@ -2,6 +2,7 @@
 return {
   preset = "preset.lua",
   run = function(test)
+    test.match(test.panel(1).test.focusedCount, 1, "the first focused panel is told at start")
     test.match(test.panel(1).unsaved, false, "a new panel")
 
     local left = test.rect(1)

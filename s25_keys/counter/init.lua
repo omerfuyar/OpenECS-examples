@@ -6,6 +6,18 @@ local ecs = require("ecs")
 local ui = require("ui")
 
 local count = 0
+local prefixFunctions = {}
+
+-- record the functions offered by the core while waiting for the key after the prefix, for the test
+ecs.event.subscribe("ecs.prefix", function(_, value)
+  if value and value.waiting then
+    prefixFunctions = {}
+
+    for _, item in ipairs(value.keys or {}) do
+      prefixFunctions[#prefixFunctions + 1] = item["function"]
+    end
+  end
+end)
 
 -- the plugin's own event: each panel of its type draws again when it comes
 ecs.event.declare("counted", "The count went up: the new count")
@@ -44,6 +56,10 @@ function Counter:saveState()
   return { count = count }
 end
 
+function Counter:testState()
+  return { prefixFunctions = prefixFunctions }
+end
+
 function Counter:view()
   return ui.text(("Counted %d times"):format(count), { size = 20 })
 end
@@ -54,5 +70,6 @@ ecs.panel.registerType(ui.panelType({
   redrawOn = { "counter.counted" },
   create = Counter.create,
   saveState = Counter.saveState,
+  testState = Counter.testState,
   view = Counter.view,
 }))

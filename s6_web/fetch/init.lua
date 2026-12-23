@@ -1,7 +1,7 @@
 -- Fetches each typed URL with the web standard plugin, and shows the answer's status, type and first line.
--- So the example works without the internet, the plugin also serves two pages on this computer with net, at http://127.0.0.1:47210/.
+-- So the example works without the internet, the plugin also serves two pages on this computer with net, on a free port of 127.0.0.1.
 -- A request runs in the background, and a function gets it once it is done, so the program never waits for the network.
--- A ws:// URL opens a WebSocket connection, here to the plugin's echo server at ws://127.0.0.1:47210/echo: then each typed line is a message, and bye closes it.
+-- A ws:// URL opens a WebSocket connection, here to the plugin's echo server at ws://127.0.0.1:<port>/echo: then each typed line is a message, and bye closes it.
 
 local ecs = require("ecs")
 local web = require("web")
@@ -9,14 +9,14 @@ local net = require("net")
 local draw = require("draw")
 local websocket = require("websocket") -- the server side of WebSocket, in websocket.lua of the plugin's folder
 
--- a port no other example uses, as the examples' tests run at once; s3_network's takes 47200 to 47202
-local PORT = 47210
 local SIZE = 16
 local PAGES = { ["/"] = "Hello from OpenECS", ["/plain"] = "A plain page" }
 
-local server = net.listen("", PORT) -- nil if the port is taken
-local clients = {}              -- the server's connections, until each closes
-local log = { server and "Serving http://127.0.0.1:" .. PORT .. "/" or "Cannot serve on port " .. PORT }
+-- port 0 asks the system for a free port, so parallel tests never clash
+local server = net.listen("127.0.0.1", 0)
+local PORT = server and server:port() or 0
+local clients = {} -- the server's connections, until each closes
+local log = { server and "Serving http://127.0.0.1:" .. PORT .. "/" or "Cannot serve on 127.0.0.1" }
 local socket                    -- the WebSocket connection that typed lines go to, and its state
 
 -- the plugin's own event: every panel draws again when it comes, as the panel type's redrawOn names it
