@@ -208,6 +208,11 @@ return {
     test.match(scrolls.fillsBar.height, scrolls.fills.height, "a growing child fills a scroll's view")
     -- a column with a height that grows takes the view of the scroll around it, and the list in it scrolls its five items there
     test.match(scrolls.inner.height, scrolls.outer.height, "a list scrolls in a column with a height, inside a scroll")
+    -- the list chooses nothing, so Down scrolls it, as a scroll element
+    test.click(box.x + scrolls.inner.x + 10, box.y + scrolls.inner.y + 10)
+    test.key("Down")
+    test.wait()
+    test.match(state().rects.innerFirst.y < scrolls.innerFirst.y, true, "Down scrolls a list that chooses nothing")
     local graph = state().rects.graph
     local bar = graph.width / 3
     local function pixel(index, fromBottom)
