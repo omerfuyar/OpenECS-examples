@@ -236,11 +236,11 @@ return function(test, number, title)
   test.choose("Cherry")
   test.match(state().snack, "Fruit/Cherry", "a snack chosen in a folder")
   test.click(at("item"))
-  for _ = 1, 39 do
+  for _ = 1, 40 do
     test.key("Down")
   end
   test.key("Return")
-  test.match(state().item, "Item 40", "Down scrolls to the last choice")
+  test.match({ state().item, state().itemNumber }, { "Item 1", 41 }, "Down scrolls to the last choice, which shows the same as the first")
 
   -- the number field keeps its number from 0 to 10; Up and Down change it by 1, a text that is not a number is not taken, and a sum is
   test.click(at("count"))
