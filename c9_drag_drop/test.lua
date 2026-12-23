@@ -35,6 +35,8 @@ return {
     test.move(sample.x + sample.width / 2 - 40, sample.y + 40)
     test.move(palette.x + palette.width / 2, palette.y + palette.height / 2)
     test.match(test.pixel(palette.x + palette.width / 2, palette.y + palette.height - 20) ~= centre, true, "the place where a dragged panel lands")
+    test.click(sample.x + sample.width / 2, sample.y + 2, 3)
+    test.match(test.menu(), nil, "a right click on the grip opens no menu while its panel is dragged")
     test.key("Escape")
     test.release(palette.x + palette.width / 2, palette.y + palette.height / 2)
     test.match(#test.session().workspaces[1].windows[1], 2, "Escape keeps the panels where they were")

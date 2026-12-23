@@ -131,15 +131,15 @@ return {
     before = count()
     test.key("Alt+W")
     test.match({ test.menu(), (pcall(test.popup, 1)) }, { nil, true }, "Alt+W closes the open menu and shows prefix keys")
-    -- on this single-workspace tool with ecs.reloadPlugins off, no workspace switch/move or reloadPlugin is offered
-    local offered = test.panel(counter).test.prefixFunctions
-    local unoffered = {}
-    for _, name in ipairs(offered) do
-      if name:match("^ecs%.workspace%.switch") or name:match("^ecs%.layout%.moveToWorkspace") or name == "ecs.panel.reloadPlugin" then
-        unoffered[#unoffered + 1] = name
-      end
+    -- the list leaves out what does nothing now: workspace 1, which is shown, and a reload of plugins, as ecs.reloadPlugins is off
+    local offered = {}
+    for _, name in ipairs(test.panel(counter).test.prefixFunctions) do
+      offered[name] = true
     end
-    test.match(unoffered, {}, "no nonexistent workspaces or disabled reloadPlugin offered after prefix")
+    test.match({
+      offered["ecs.workspace.switch1"] or false, offered["ecs.layout.moveToWorkspace1"] or false, offered["ecs.panel.reloadPlugin"] or false,
+      offered["ecs.workspace.switch2"], offered["ecs.workspace.switch10"], offered["ecs.layout.moveToWorkspace10"],
+    }, { false, false, false, true, true, true }, "every workspace's number but the shown one's after the prefix")
     test.key("C")
     test.match(count() - before, 1, "C after prefix counts")
 
@@ -154,5 +154,27 @@ return {
     search("ctrl+f")
     test.click(alone, row)
     test.match(press("Ctrl+F"), 1, "the key that the user chose counts")
+
+    -- a workspace's number after the prefix goes to that workspace and makes it when there is none: an empty one goes when another is shown,
+    -- and one with a panel moved to it stays
+    local function numbers()
+      local session, found = test.session(), {}
+      for _, workspace in ipairs(session.workspaces) do
+        found[#found + 1] = workspace.number
+      end
+      return { found, session.workspaces[session.currentWorkspace].number }
+    end
+    test.key("Alt+W")
+    test.key("5")
+    test.match(numbers(), { { 1, 5 }, 5 }, "Alt+W, then 5 makes workspace 5 and shows it")
+    test.key("Alt+W")
+    test.key("1")
+    test.match(numbers(), { { 1 }, 1 }, "the empty workspace 5 goes")
+    test.key("Alt+W")
+    test.key("Shift+5")
+    test.match(numbers(), { { 1, 5 }, 1 }, "Alt+W, then Shift+5 makes workspace 5 of the focused panel, and workspace 1 stays shown")
+    test.key("Alt+W")
+    test.key("1")
+    test.match({ numbers(), (pcall(test.popup, 1)) }, { { { 1, 5 }, 1 }, false }, "the shown workspace's own key does nothing")
   end,
 }
