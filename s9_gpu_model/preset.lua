@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --fresh --preset examples/s9_gpu_model/preset.lua
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "gpu_model",
   version = "0.1.0",
   app = { id = "openecs.example.gpu_model", name = "GPU model" },

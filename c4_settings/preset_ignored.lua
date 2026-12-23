@@ -2,7 +2,7 @@
 -- above greeter.size's max; and a plugin whose settings the core does not declare
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "settings-ignored",
   version = "0.1.0",
   app = { id = "openecs.example.settings-ignored", name = "Settings ignored" },

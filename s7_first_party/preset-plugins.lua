@@ -2,7 +2,7 @@
 -- and the standard plugins, which register every kind of thing a plugin can: handle types, struct types, methods, settings, events and timers.
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "plugins",
   version = "0.1.0",
   app = { id = "openecs.example.plugins", name = "Plugins" },

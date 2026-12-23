@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --fresh --preset examples/s27_git/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "git",
   version = "0.1.0",
   app = { id = "openecs.example.git", name = "Git" },

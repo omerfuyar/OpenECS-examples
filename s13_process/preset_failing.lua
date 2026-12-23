@@ -1,7 +1,7 @@
 -- An empty panel, for test_failing.lua and the test that it runs, failing.lua: process runs OpenECS, and fs gives the folder that it is in
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "failing",
   version = "0.1.0",
   app = { id = "openecs.example.failing", name = "Failing" },

@@ -407,7 +407,7 @@ static void DescribeTree(Controls *controls)
     UI_COLUMN(.gap = 8)
     {
         // a text of spans mixes styles; UI_SPANS gives the link of a span that was clicked
-        const UiSpan about[] = {{.text = "The controls of "}, {.text = "ui", .bold = true}, {.text = ", each changing the panel's state: "}, {.text = "ui's design", .link = "https://github.com/omerfuyar/OpenECS-std/blob/dev/DESIGN.md"}};
+        const UiSpan about[] = {{.text = "The controls of "}, {.text = "ui", .bold = true}, {.text = ", each changing the panel's state: "}, {.text = "ui's design", .link = "https://github.com/omerfuyar/OpenECS-std/blob/dev/docs/design/01-draw-and-ui.md#5-ui"}};
         const char *link = UI_SPANS(about, COUNT(about), .id = "about", .color = "textDim");
 
         if (link != nullptr)

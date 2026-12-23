@@ -2,7 +2,7 @@
 -- the tallies in Lua and in C, each with its own history, a note without one, and the History panel; tally_c makes its history the default
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "history_default",
   version = "0.1.0",
   app = { id = "openecs.example.history_default", name = "A default history" },

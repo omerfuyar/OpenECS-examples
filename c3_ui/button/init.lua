@@ -442,7 +442,7 @@ function Controls:view(surface)
     -- a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one
     TABS[self.tab] == "About" and ui.column({ gap = 8 }, {
       -- a text of spans mixes styles; a click on a span with a link gives the link to onLink
-      ui.text({ "The controls of ", { text = "ui", bold = true }, ", each changing the panel's self: ", { text = "ui's design", link = "https://github.com/omerfuyar/OpenECS-std/blob/dev/DESIGN.md" } },
+      ui.text({ "The controls of ", { text = "ui", bold = true }, ", each changing the panel's self: ", { text = "ui's design", link = "https://github.com/omerfuyar/OpenECS-std/blob/dev/docs/design/01-draw-and-ui.md#5-ui" } },
         { id = "about", color = "textDim", onLink = set("link") }),
       -- icons are small pictures drawn from shapes, a line of text high, in a colour
       ui.row({ gap = 8 }, {

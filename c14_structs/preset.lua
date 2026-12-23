@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/c14_structs/preset.lua
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "structs",
   version = "0.1.0",
   app = { id = "openecs.example.structs", name = "Structs" },

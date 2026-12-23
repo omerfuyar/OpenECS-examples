@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/c4_settings/preset.lua
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "settings",
   version = "0.1.0",
   app = { id = "openecs.example.settings", name = "Settings" },

@@ -1,7 +1,7 @@
 -- A canvas beside a panel that closes itself while it draws, for test-closer.lua.
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "closer",
   version = "0.1.0",
   app = { id = "openecs.sketch.closer", name = "Closer" },

@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/s15_hash/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "hash",
   version = "0.1.0",
   app = { id = "openecs.example.hash", name = "Hash" },

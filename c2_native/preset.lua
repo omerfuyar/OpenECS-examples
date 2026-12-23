@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/c2_native/preset.lua
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "native",
   version = "0.1.0",
   app = { id = "openecs.example.native", name = "Hello in C" },

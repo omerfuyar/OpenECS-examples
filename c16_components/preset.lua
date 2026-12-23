@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/c16_components/preset.lua
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "components",
   version = "0.1.0",
   app = { id = "openecs.example.components", name = "Components" },

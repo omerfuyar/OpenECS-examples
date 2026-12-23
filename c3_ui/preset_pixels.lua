@@ -2,7 +2,7 @@
 -- Run it with: OpenECS --preset examples/c3_ui/preset_pixels.lua
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "ui-pixels",
   version = "0.1.0",
   app = { id = "openecs.example.ui", name = "Controls" },

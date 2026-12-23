@@ -1,7 +1,7 @@
 -- The C canvas with the lender plugin, which frees a brush that the canvas uses while Lua holds its handle.
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "lender",
   version = "0.1.0",
   app = { id = "openecs.sketch.lender", name = "Lender" },

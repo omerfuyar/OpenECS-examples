@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/s14_gamepad/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "gamepad",
   version = "0.1.0",
   app = { id = "openecs.example.gamepad", name = "Gamepad" },

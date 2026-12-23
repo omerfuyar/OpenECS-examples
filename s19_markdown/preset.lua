@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/s19_markdown/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "markdown",
   version = "0.1.0",
   app = { id = "openecs.example.markdown", name = "Markdown" },

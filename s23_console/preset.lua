@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --fresh --preset examples/s23_console/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "console",
   version = "0.1.0",
   app = { id = "openecs.example.console", name = "Console" },

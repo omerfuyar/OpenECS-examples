@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --fresh --preset examples/s24_profiler/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "profiler",
   version = "0.1.0",
   app = { id = "openecs.example.profiler", name = "Profiler" },

@@ -2,7 +2,7 @@
 -- The test of the launcher names this folder in place of the user's.
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "drawing",
   version = "0.1.0",
   app = { id = "openecs.example.drawing", name = "Drawing" },

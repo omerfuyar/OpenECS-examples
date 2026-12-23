@@ -2,7 +2,7 @@
 -- can replace the library while the tool runs
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "native-reload",
   version = "0.1.0",
   app = { id = "openecs.example.native-reload", name = "Hello in C, reloading" },

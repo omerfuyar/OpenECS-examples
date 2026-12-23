@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/s16_sqlite/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "sqlite",
   version = "0.1.0",
   app = { id = "openecs.example.sqlite", name = "SQLite" },

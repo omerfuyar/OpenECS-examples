@@ -2,7 +2,7 @@
 -- Its plugins are in this folder, so pluginsDir names it.
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "sketch",
   version = "0.1.0",
   app = { id = "openecs.sketch", name = "Sketch", icon = "icon.png" },
