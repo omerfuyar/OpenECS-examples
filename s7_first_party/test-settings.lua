@@ -1,10 +1,10 @@
 -- the settings window lists every setting of the tool's plugins, and changes them in the user's settings file
 
--- the settings window's panel, if it is open
+-- the settings window's panel, if it is open, and its id
 local function window(test)
   for _, panel in ipairs(test.session().workspaces[1].windows[1].panels or {}) do
     if panel.type == "settings.window" then
-      return test.panel(panel.id)
+      return test.panel(panel.id), panel.id
     end
   end
 end
@@ -92,5 +92,51 @@ return {
     test.key("Return")
     test.match(test.setting("ecs.dragThreshold"), 6.5, "editing a fractional number setting with ui.number")
     test.setSetting("ecs.dragThreshold", nil)
+
+    -- a setting's limits hold for what is typed, and its control's tooltip names them
+    test.call("settings.show", "ecs.fontSize")
+    test.wait()
+    test.key("Return")
+    test.key("Ctrl+A")
+    test.text("-20")
+    test.key("Return")
+    test.match(test.setting("ecs.fontSize"), 6, "-20 is kept to the least font size")
+    test.setSetting("ecs.fontSize", nil)
+
+    -- Left and Right change a setting by its step, to a number as a user would type it, and stop at its limits
+    test.call("settings.show", "ecs.scale")
+    test.wait()
+
+    for _ = 1, 3 do
+      test.key("Right")
+    end
+
+    test.match(test.setting("ecs.scale"), 1.15, "three steps of 0.05 up")
+    test.setSetting("ecs.scale", 0.55)
+
+    for _ = 1, 3 do
+      test.key("Left")
+    end
+
+    test.match(test.setting("ecs.scale"), 0.5, "the least scale")
+    test.setSetting("ecs.scale", nil)
+    test.wait()
+
+    -- a drag of a few units changes the scale by a few steps, so a slip leaves the window usable, and the longest drag stops at the max
+    local function dragControl(distance)
+      test.call("settings.show", "ecs.scale")
+      test.wait()
+      local view, id = window(test)
+      local box, control, scale = test.rect(id), view.test.control, test.setting("ecs.scale")
+      local x, y = box.x + (control.x + control.width / 2) * scale, box.y + (control.y + control.height / 2) * scale
+      test.drag(x, y, x + distance, y)
+      return test.setting("ecs.scale")
+    end
+
+    test.match(dragControl(6), 1.3, "a drag of six units is six steps")
+    test.match(dragControl(400), 4, "a long drag stops at the greatest scale")
+    -- at that scale, the window still shows the setting's control, which takes the scale back
+    test.match(dragControl(-400), 0.5, "a drag back, at the greatest scale")
+    test.setSetting("ecs.scale", nil)
   end,
 }

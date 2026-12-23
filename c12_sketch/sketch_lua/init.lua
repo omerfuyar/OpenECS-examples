@@ -175,8 +175,9 @@ local function findCanvas(panel)
   return canvas
 end
 
+-- the brush's size, which the setting's limits keep from MIN_SIZE to MAX_SIZE
 local function settingSize()
-  return clamp(ecs.setting.get(name("brushSize")) or 6, MIN_SIZE, MAX_SIZE)
+  return ecs.setting.get(name("brushSize"))
 end
 
 local function settingColor()
@@ -242,6 +243,8 @@ ecs.setting.declare({
   description =
   "Size of the brush, in pixels; the wheel over a canvas changes it",
   default = 6,
+  min = MIN_SIZE,
+  max = MAX_SIZE,
   changed = brushChanged
 })
 ecs.setting.declare({
@@ -258,7 +261,8 @@ ecs.setting.declare({
   type = "number",
   description =
   "How often a canvas with unsaved strokes says so",
-  default = 30.0
+  default = 30.0,
+  min = 1 -- a side that is not given is open
 })
 
 function Canvas.create(panel, saved, version)
@@ -280,7 +284,7 @@ function Canvas.create(panel, saved, version)
   panel:setControls({ CHIP })
 
   -- the plugin owns the timer, so destroy stops it
-  canvas.reminder = ecs.timer.start(math.max(1, ecs.setting.get(name("reminderSeconds")) or 30), true, function()
+  canvas.reminder = ecs.timer.start(ecs.setting.get(name("reminderSeconds")), true, function()
     if canvas.unsaved then
       ecs.log.info(panel.title .. " has unsaved strokes.")
     end
