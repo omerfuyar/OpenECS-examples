@@ -591,6 +591,9 @@ return function(test, number, title)
   local lines = state().rects.lines
   test.match({ tags.cut.height, tags.cutLines.height, tags.cutSpans.height }, { lines.height, lines.height, lines.height }, "the texts cut to two lines")
   test.match({ tags.cutLines.width > lines.width, tags.cutSpans.width > lines.width }, { true, true }, "the ellipsis of the cut texts")
+  -- with maxHeight = 110, the tree is as tall as its rows, here src and readme, until they need more
+  local tree, first, second = state().rects.tree, state().rects["tree:src"], state().rects["tree:readme:star"]
+  test.match({ tree.height < 110, tree.y + tree.height >= second.y + second.height, tree.height < 3 * first.height }, { true, true, true }, "a tree as tall as its rows")
   -- a node's arrow lights under the pointer, as a clickable row does
   local ax, ay = at("tree:src:arrow", 0.5, 0.1)
   local unlit = test.pixel(ax, ay)
@@ -613,7 +616,8 @@ return function(test, number, title)
   test.key("Space")
   test.match(state().open, { src = true, lib = true }, "the node opened with Space on its arrow")
   -- lib holds a hundred files, so the tree builds only the rows in view and near it: End brings the last into view, and builds it then
-  test.match(state().rects["tree:f100"], nil, "a long tree builds the rows in view")
+  local height = state().rects.tree.height
+  test.match({ height > tree.height, height < 6 * first.height, state().rects["tree:f100"] == nil }, { true, true, true }, "a long tree is as tall as its maxHeight, and builds the rows in view")
   test.key("End")
   test.match(state().rects["tree:f100"] ~= nil, true, "a long tree builds the rows that come into view")
   test.key("Home")
@@ -884,6 +888,8 @@ return function(test, number, title)
   test.match(state().first, "Apple", "the first row by name")
   local header, row = state().rects["table:header"], state().rects["table:1"]
   test.match(header.x, row.x, "the header over the rows")
+  -- with maxHeight = 90, the table's part below its header is as tall as its three rows
+  test.match(math.abs(state().rects.table.height - 3 * (state().rects["table:2"].y - row.y)) < 1, true, "a table as tall as its rows")
   test.click(at("table:title:name"))
   test.match({ state().sort, state().ascending }, { "name", false }, "the order reversed")
   test.match(state().first, "Cherry", "the first row, names reversed")
