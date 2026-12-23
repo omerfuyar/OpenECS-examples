@@ -168,6 +168,15 @@ return function(test, number, title)
   test.key("Return")
   test.wait(0.05)
   test.match({ fruit = state().fruit, finding = state().finding or false, open = (pcall(test.popup, 1)) }, { fruit = "Cherry", finding = false, open = false }, "Return chooses the first fruit found")
+  -- the list of matches chooses nothing, so its rows are to the keys what a scroll element holds: Tab goes from the field to the first, then to
+  -- the second, and Return on a row does what a click on it does
+  test.click(at("find"))
+  test.wait(0.05)
+  test.key("Tab")
+  test.key("Tab")
+  test.key("Return")
+  test.wait(0.05)
+  test.match({ state().fruit, state().finding or false }, { "Banana", false }, "Tab reaches a row of a list that chooses nothing")
   test.click(at("find"))
   test.wait(0.05)
   test.text("a")
@@ -685,6 +694,12 @@ return function(test, number, title)
   test.match({ state().locked, state().starred, state().node }, { true, false, "main" }, "a click on the icon locks the file")
   test.click(at("tree:readme:lock"))
   test.match(state().locked, false, "and another opens it")
+  -- the press gave the mark the keys, so Tab goes on from its tree, and Shift+Tab comes back to the tree, where Up chooses the node above
+  test.key("Tab")
+  test.key("Shift+Tab")
+  test.key("Up")
+  test.match(state().node, "src", "Shift+Tab comes back to the tree of the pressed mark")
+  test.click(at("tree:main"))
   -- each icon is a square a line of text high
   local barIcons = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop", "grid", "window", "axes", "target", "sparkle",
     "motion" }

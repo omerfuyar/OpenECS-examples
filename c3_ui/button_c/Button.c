@@ -591,8 +591,7 @@ static void FinderView(void *user, ECSSurface *surface)
         // each row shows a tooltip, as an element of a panel does; the list's .onClick = true makes its rows clicked, which UI_CLICKED_ITEM
         // gives, and its onDrag drags a fruit out of the popup, onto the Fruit dropdown;
         // a list scrolls, so it grows into the popup's room
-        // the finder keeps no fruit chosen in the list: a click on a row chooses the fruit, and closes the popup
-        i32 none = 0;
+        // the list chooses nothing, so it gets nullptr for its chosen item: a click on a row chooses the fruit, and closes the popup
         i32 clicked = UI_CLICKED_ITEM("matches");
 
         if (clicked >= 1 && (usz)clicked <= count)
@@ -600,7 +599,7 @@ static void FinderView(void *user, ECSSurface *surface)
             chosen = found[clicked - 1];
         }
 
-        UI_LIST(&none, .id = "matches", .grow = 1, .onClick = true, .user = controls, .onDrag = FinderDrag)
+        UI_LIST(nullptr, .id = "matches", .grow = 1, .onClick = true, .user = controls, .onDrag = FinderDrag)
         {
             for (usz i = 0; i < count; i++)
             {

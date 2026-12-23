@@ -111,7 +111,7 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner",
+  "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner", "innerFirst",
   "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
@@ -191,9 +191,12 @@ function Controls:openFinder()
       local found = matching(self.query)
 
       -- each row shows a tooltip, as an element of a panel does; the list's onClick chooses the clicked row's fruit, and its onDrag drags a
-      -- fruit out of the popup, onto the Fruit dropdown; a list scrolls, so it grows into the popup's room
-      for i, index in ipairs(found) do
-        rows[i] = ui.row({ id = "match:" .. i, tooltip = "Drag it onto Fruit to choose it" }, { ui.text(FRUITS[index]) })
+      -- fruit out of the popup, onto the Fruit dropdown; a list scrolls, so it grows into the popup's room, and builds only the rows in view, as
+      -- a panel's long list does
+      local first, last = ui.range(popup --[[@as ecs.Panel]], "matches", #found)
+
+      for i = first, last do
+        rows[#rows + 1] = ui.row({ id = "match:" .. i, tooltip = "Drag it onto Fruit to choose it" }, { ui.text(FRUITS[found[i]]) })
       end
 
       -- ui gives the popup its background and frame, so its elements need only room around them
@@ -206,7 +209,8 @@ function Controls:openFinder()
               choose(found[1])
             end
           end }),
-        ui.list({ id = "matches", grow = 1, onClick = function(i) choose(found[i]) end, onDrag = function(i) return "example.fruit", found[i] end }, rows),
+        ui.list({ id = "matches", count = #found, first = first, grow = 1, onClick = function(i) choose(found[i]) end,
+          onDrag = function(i) return "example.fruit", found[i] end }, rows),
       })
     end,
     closed = function()
@@ -430,7 +434,7 @@ function Controls:view(surface)
         ui.scroll({ id = "fills", width = 120, height = 60 }, { ui.row({ id = "fillsBar", style = STYLES.bar, grow = 1 }, { ui.text("Bar") }) }),
         -- a list in a scroll shows all its items, which the scroll scrolls; in a column with a height, it scrolls them itself
         ui.scroll({ id = "outer", width = 120, height = 60 }, {
-          ui.column({ height = 40, grow = 1 }, { ui.list({ id = "inner", grow = 1 }, { ui.text("One"), ui.text("Two"), ui.text("Three"), ui.text("Four"), ui.text("Five") }) }),
+          ui.column({ height = 40, grow = 1 }, { ui.list({ id = "inner", grow = 1 }, { ui.text("One", { id = "innerFirst" }), ui.text("Two"), ui.text("Three"), ui.text("Four"), ui.text("Five") }) }),
         }),
       }),
     }) or

@@ -30,7 +30,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s10_cglm`: cglm's vectors, matrices and quaternions, in Lua and in C. Drag to turn the cube.
 - `s11_parse`: parse's JSON, TOML, INI, .env, CSV and XML, written and read back.
 - `s12_compress`: gzip, zlib, deflate, zstd and zip archives.
-- `s13_process`: running programs, with their input, output and errors; opening and showing a path that is not there.
+- `s13_process`: running programs, with their input, output and errors, and OpenECS itself, on a test that fails; opening and showing a path that is not there.
 - `s14_gamepad`: gamepads, and a virtual one that the keyboard drives.
 - `s15_hash`: hash's algorithms, on a text and on a file in parts.
 - `s16_sqlite`: a database in memory with sqlite.
