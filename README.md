@@ -22,7 +22,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s2_media`: the loaders image and audio, with draw and mixer.
 - `s3_network`: net, over TCP and UDP, and a connection watched so its answer is taken as it arrives.
 - `s4_model`: gltf, with draw's lines.
-- `s5_files`: the files panel, fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
+- `s5_files`: the files panel, and what a tool does with its files, from Lua and from C; fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
 - `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.
 - `s7_first_party`: the first-party plugins: the settings window, the panel list, the plugin list and the launcher, and the themes.
 - `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips, sharp and smooth textures, and styled text.
@@ -40,7 +40,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s20_syntax`: C, Lua, JSON and GLSL with their syntax highlighted.
 - `s21_video`: a video with its sound.
 - `s22_viewer`: an image, a sound and a text in the viewer, each shown as its kind of file says; views of their own, a palette registered from Lua and a dump from C, with `UI_DESCRIBE`, which go when their plugin stops; and the plugin's buttons in the title bar.
-- `s23_console`: the console, with a program's output and a command that opens files.
+- `s23_console`: the console, with a program's output, links that a plugin gives an entry, from Lua and from C, and a command that opens files.
 - `s24_profiler`: the profiler, which measures each plugin, panel and step of the frames.
 - `s25_keys`: the key list, by the plugin that each key belongs to, which changes, removes and adds keys, and resolves two plugins' clash with Use this one.
 - `s26_history`: history's undo and redo, and the History panel.

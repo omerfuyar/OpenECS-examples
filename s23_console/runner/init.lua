@@ -11,15 +11,17 @@ local ui = require("ui")
 -- a relative path in an entry starts at the console's folder
 console.setFolder(ecs.plugin.folder)
 
--- how many times the error's own link was clicked
-local shown = 0
+-- how many times the error's own link was clicked, and what the link held
+local shown, followed = 0, nil
 -- how many entries many added, so each has a text of its own
 local numbered = 0
 
--- a plugin may give an entry links of its own after its place, such as one to what raised the error
-local links = { { text = "Show", tooltip = "Show what raised the error", onClick = function()
-  shown += 1
-end } }
+-- a plugin may give an entry links of its own after its place, such as one to what raised the error; the function that comes with them gets a
+-- clicked one's link, any value that the plugin chooses
+local links = { { text = "Show", tooltip = "Show what raised the error", link = "robot" } }
+local function follow(link)
+  shown, followed = shown + 1, link
+end
 
 local function run()
   -- the runner clears the console when a run starts: whether a tool clears it is the tool's own choice, as the console knows
@@ -27,8 +29,8 @@ local function run()
   console.clear()
   -- an entry may hold many lines; one such as "main.lua:3" names a file and a line, and the same entry twice in a row stacks
   console.add("Running main.lua\nstarted", "info", nil, "program")
-  console.add("main.lua:3: attempt to call a nil value", "error", links, "program")
-  console.add("main.lua:3: attempt to call a nil value", "error", links, "program")
+  console.add("main.lua:3: attempt to call a nil value", "error", links, "program", follow)
+  console.add("main.lua:3: attempt to call a nil value", "error", links, "program", follow)
 end
 
 -- empties the clipboard, so the test sees what the console's menu copies; many fills the console with more entries than it shows,
@@ -75,7 +77,7 @@ function Runner:saveState()
   for _, link in ipairs(entries[#entries] and entries[#entries].links or {}) do
     linkTexts[#linkTexts + 1] = link.text
   end
-  return { links = linkTexts, entries = #entries, count = entries[#entries] and entries[#entries].count or 0, shown = shown, folder = ecs.plugin.folder,
+  return { links = linkTexts, entries = #entries, count = entries[#entries] and entries[#entries].count or 0, shown = shown, followed = followed, folder = ecs.plugin.folder,
     clipboard = ecs.clipboard.getText(), source = entries[#entries] and entries[#entries].source, text = entries[#entries] and entries[#entries].text }
 end
 

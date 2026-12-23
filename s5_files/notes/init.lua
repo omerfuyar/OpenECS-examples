@@ -50,20 +50,16 @@ fs.registerKind({ name = "notes.basket", label = "Basket", folders = true, folde
 -- a plugin gives another plugin's kind a field that it lacks, here kinds_c's lists, which its C plugin registers; the kind may come later
 fs.extendKind(ecs.plugin.name, "kinds_c", { view = "text" })
 
--- handlers are the tool's part: files calls them with a file's path in the folder, and does the rest itself
-files.setHandlers({
-  -- a click, or Up and Down, chooses a file
-  choose = function(path)
-    chosen = path
-    ecs.event.emit("notes.shown", path)
-  end,
-  -- text dropped from another application on a folder becomes a note in it; a panel's own drag type is taken the same way
-  drops = {
-    text = function(text, dir)
-      return fs.write(folder .. dir .. "dropped note.txt", tostring(text))
-    end,
-  },
-})
+-- the tool's part of what the panel does with its files: files calls each function with a file's path in the folder, and does the rest itself. Here
+-- a click, or Up and Down, chooses a file; shelf gives the others too
+files.setHandlers(function(path)
+  chosen = path
+  ecs.event.emit("notes.shown", path)
+end)
+-- text dropped from another application on a folder becomes a note in it; a panel's own drag type is taken the same way
+files.acceptDrops("text", function(text, dir)
+  return fs.write(folder .. dir .. "dropped note.txt", tostring(text))
+end)
 
 -- each panel's state is an object of Notes, whose functions are methods
 local Notes = {}

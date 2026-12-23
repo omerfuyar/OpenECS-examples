@@ -46,7 +46,7 @@ return {
     end
 
     test.click(log.x + 225, log.y + 151)
-    test.match(state(), { shown = 1, links = { "Show" } }, "a click on the error's own link calls its function; main.lua is no setting")
+    test.match(state(), { shown = 1, followed = "robot", links = { "Show" } }, "a click on the error's own link gives its link; main.lua is no setting")
 
     -- a click on an entry chooses it, and Ctrl+C copies its text, with how many times it stacked
     test.click(log.x + 400, log.y + 169)
@@ -148,6 +148,15 @@ return {
     -- an entry that names a setting that a plugin declared, and a folder, gets links to them of itself
     test.call("runner.named")
     test.match(state(), { links = { "Open the setting console.editor", "Open the folder" } }, "a setting and a folder that an entry names are links")
+    test.click(log.x + log.width - 34, log.y + 16)
+
+    -- a plugin in C gives an entry links as one in Lua does: a double click on the entry, which names no file, goes to the first, whose link
+    -- holds a robot's number, and the plugin's C function gets it
+    test.call("runner_c.add")
+    test.match(state(), { links = { "Robot 7", "Robot 9" } }, "the links that C gave")
+    test.click(log.x + 400, log.y + 102)
+    test.click(log.x + 400, log.y + 102)
+    test.match(test.call("runner_c.followed"), 7, "C gets what the first link holds")
     test.click(log.x + log.width - 34, log.y + 16)
 
     -- a long console builds only the entries in view, and follows the last; Up chooses the entries above, which were not built, and
