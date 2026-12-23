@@ -60,7 +60,7 @@ typedef struct FruitRow
 static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple", 1.2, 40, "1.2", "40"}, {"Banana", 0.8, 25, "0.8", "25"}};
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow",
+static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans",
                                   "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix"};
@@ -260,7 +260,7 @@ static void DescribeTable(Controls *controls)
         cells[i * 3 + 2] = rows[i].stockText;
     }
 
-    UI_TABLE(&controls->row, COLUMNS, cells, COUNT(FRUIT_ROWS), .id = "table", .height = 110, .grow = UI_FIXED, .stretch = true, .border = "frame",
+    UI_TABLE(&controls->row, COLUMNS, cells, COUNT(FRUIT_ROWS), .id = "table", .maxHeight = 90, .grow = UI_FIXED, .stretch = true, .border = "frame",
              .onSort = true, .sort = controls->sort, .ascending = controls->ascending ? UI_TRUE : UI_FALSE);
 
     // a section without a place for open is kept by ui, open at first, in the panel's saved state; an icon stands before its title, and
@@ -460,7 +460,7 @@ static void DescribeTree(Controls *controls)
 
         // C functions in the props give what ui asks at once, such as where a dragged node may land, and get what the user did, with the props'
         // user, the panel's state
-        UI_TREE(&controls->node, nodes, .id = "tree", .height = 110, .grow = UI_FIXED, .border = "frame", .user = controls, .onOpen = true,
+        UI_TREE(&controls->node, nodes, .id = "tree", .maxHeight = 110, .grow = UI_FIXED, .border = "frame", .user = controls, .onOpen = true,
                 .onDrag = TreeDrag, .onDragOver = TreeDragOver, .onDrop = TreeDrop, .onMenu = TreeMenu);
 
         // a double click on a node, or Return, opens it (OpenECS-std DESIGN 5)

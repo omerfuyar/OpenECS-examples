@@ -110,8 +110,8 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
 local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
-  "tree:lib", "tree:f100", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fits", "fitsColumn", "overflows", "overflowsColumn", "fills", "fillsBar",
+  "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
+  "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner",
   "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
@@ -387,12 +387,13 @@ function Controls:view(surface)
     ui.separator(),
     -- tabs choose what shows below them; the panel keeps the chosen one and describes only its elements
     ui.tabs(self.tab, TABS, { id = "tab", onChange = set("tab") }),
-    -- a table lines its cells up below its columns' titles; a click on a title sorts by that column, and a second one reverses the order
+    -- a table lines its cells up below its columns' titles; a click on a title sorts by that column, and a second one reverses the order;
+    -- with maxHeight, its few rows take no more room than they need, and more than it holds scroll
     TABS[self.tab] == "Table" and ui.column({ gap = 8 }, {
     ui.table(COLUMNS, self:sorted(),
       {
         id = "table",
-        height = 110,
+        maxHeight = 90,
         grow = 0,
         stretch = true,
         border = "frame",
@@ -426,6 +427,10 @@ function Controls:view(surface)
         }),
         -- a child that grows shares the room that the scroll's view has beyond its children, so a bar in a scroll fills it
         ui.scroll({ id = "fills", width = 120, height = 60 }, { ui.row({ id = "fillsBar", style = STYLES.bar, grow = 1 }, { ui.text("Bar") }) }),
+        -- a list in a scroll shows all its items, which the scroll scrolls; in a column with a height, it scrolls them itself
+        ui.scroll({ id = "outer", width = 120, height = 60 }, {
+          ui.column({ height = 40, grow = 1 }, { ui.list({ id = "inner", grow = 1 }, { ui.text("One"), ui.text("Two"), ui.text("Three"), ui.text("Four"), ui.text("Five") }) }),
+        }),
       }),
     }) or
     -- a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one
@@ -446,11 +451,11 @@ function Controls:view(surface)
       -- the icons of a tool's bar, and a selector of tools by their icons
       ui.row({ gap = 8 }, barIcons),
       ui.row({ gap = 4, wrap = true }, fileIcons),
-      -- a tree is given every node, and builds only the rows in view and near it
+      -- a tree is given every node, and builds only the rows in view and near it; it is as tall as its rows, up to maxHeight, and then scrolls
       ui.tree(self:nodesOf(),
         {
           id = "tree",
-          height = 110,
+          maxHeight = 110,
           grow = 0,
           border = "frame",
           open = self.open,

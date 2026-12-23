@@ -198,6 +198,8 @@ return {
     -- lines than in a scroll of the same width whose content fits
     test.match(scrolls.overflowsText.height > scrolls.fitsText.height, true, "a text wraps beside a fixed-width scroll's bar")
     test.match(scrolls.fillsBar.height, scrolls.fills.height, "a growing child fills a scroll's view")
+    -- a column with a height that grows takes the view of the scroll around it, and the list in it scrolls its five items there
+    test.match(scrolls.inner.height, scrolls.outer.height, "a list scrolls in a column with a height, inside a scroll")
     local graph = state().rects.graph
     local bar = graph.width / 3
     local function pixel(index, fromBottom)

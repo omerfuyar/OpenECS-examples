@@ -1,8 +1,8 @@
 -- the Git panel on a repository that the test makes in a temporary folder, as a user does: Make a repository with a remote's URL, the
 -- changes as a tree of folders, a commit of the ticked files, a push, a pull of another clone's commit, a pull that stops on a conflict and
--- its resolution, a new branch, and a switch whose changes clash, aborted and then resolved; .gitignore from a change's menu; and Settings:
--- the identity, the remotes, the upstream, the options, every setting, and submodules; the files panel marks each change; editor_c, in C,
--- gives the handlers that save its files before a commit and open a file at a double click
+-- its resolution, a new branch, and a switch whose changes clash, aborted and then resolved; where Push sends a branch; .gitignore from a
+-- change's menu; and Settings: the identity, the remotes, the upstream, the options, every setting, and submodules; the files panel marks
+-- each change; editor_c, in C, gives the handlers that save its files before a commit and open a file at a double click
 
 return {
   preset = "preset.lua",
@@ -41,14 +41,28 @@ return {
         test.choose(label)
       end
     end
-    -- a button that asks first: the dialog waits for the test, which presses its first button
-    local function clickAndAnswer(id, expected)
+    -- the tooltip of an element, which says why a dimmed one waits
+    local function tooltip(id)
+      local box, rect = test.rect(gitPanel), state().rects[id]
+      assert(rect, "The Git panel shows no " .. id)
+      test.move(box.x + 1, box.y + 1)
+      test.move(box.x + rect.x + rect.width / 2, box.y + rect.y + rect.height / 2)
+      test.waitUntil(function()
+        return test.tooltip() ~= nil
+      end, 4, "the tooltip of " .. id)
+      return test.tooltip().text
+    end
+    -- a button that asks first: the dialog waits for the test, which presses its first button, after what the test does before
+    local function clickAndAnswer(id, expected, before)
       click(id)
       test.waitUntil(function()
         return test.dialog() ~= nil
       end, 20, "the question of " .. id)
       if expected then
         test.match(test.dialog(), expected, "the question of " .. id)
+      end
+      if before then
+        before()
       end
       test.key("Return")
       idle()
@@ -87,6 +101,12 @@ return {
       test.call("git.refresh")
       idle()
     end
+    -- the files panel follows the folder by itself, so the test waits until it shows the marks
+    local function marks(expected, what)
+      test.waitUntil(function()
+        return (pcall(test.match, test.panel(filesPanel).test.marks, expected, what))
+      end, 5, what)
+    end
     local function letters()
       local list = {}
       for _, change in ipairs(state().changes) do
@@ -119,7 +139,7 @@ return {
     identify(work)
 
     -- the files panel marks each new file with its letter, and a folder that holds one with a dot
-    test.match(test.panel(filesPanel).test.marks, { ["notes.txt"] = "?", src = "•" }, "the files panel's marks")
+    marks({ ["notes.txt"] = "?", src = "•" }, "the files panel's marks")
 
     -- the changes are a tree of folders, folders first: a folder's tick unticks every file in it
     test.match(state().tree, { "/ src", "  ? main.lua", "? .gitignore", "? notes.txt" }, "the Changes tree")
@@ -133,13 +153,14 @@ return {
     click("commit")
     idle()
     test.match(state().history, {}, "Commit is dimmed without a message")
-    local box, rect = test.rect(gitPanel), state().rects.commit
-    test.move(box.x + rect.x + rect.width / 2, box.y + rect.y + rect.height / 2)
-    test.waitUntil(function()
-      return test.tooltip() ~= nil
-    end, 4, "Commit's tooltip")
-    test.match(test.tooltip().text, "Write what changed in the message first", "Commit's tooltip says why it is dimmed")
+    test.match(tooltip("commit"), "Write what changed in the message first", "Commit's tooltip says why it is dimmed")
+    -- and for a ticked file
     typeInto("message", "First")
+    click("all")
+    click("all")
+    test.match(tooltip("commit"), "Tick the files to commit first", "without a ticked file, it says so")
+    click("all")
+    click("changes:src/:tick")
     click("commit")
     idle()
     test.match({ state().history, state().changes }, { { "First" }, { { path = "src/main.lua", letter = "?", ticked = false } } }, "Commit commits the ticked files")
@@ -148,7 +169,7 @@ return {
     click("commit")
     idle()
     test.match({ state().history, #state().changes }, { { "Main", "First" }, 0 }, "and the rest after it")
-    test.match(test.panel(filesPanel).test.marks, {}, "a commit takes the marks away")
+    marks({}, "a commit takes the marks away")
     local main = state().branch
 
     -- a remote's URL that holds a user and a password: Add remote sets it, and the line it gives the console shows the URL without them
@@ -196,7 +217,7 @@ return {
     write(work .. "new.txt", "new\n")
     refresh()
     test.match(letters(), { ["new.txt"] = "?", ["notes.txt"] = "M" }, "the changes")
-    test.match(test.panel(filesPanel).test.marks, { ["new.txt"] = "?", ["notes.txt"] = "M" }, "and their marks")
+    marks({ ["new.txt"] = "?", ["notes.txt"] = "M" }, "and their marks")
     clickAndAnswer("changes:notes.txt:discard", { buttons = { "Discard", "Cancel" } })
     test.match(test.call("fs.read", work .. "notes.txt"), "one\ntwo\nthree\n", "Discard takes the change back")
     local box, row = test.rect(gitPanel), state().rects["changes:new.txt"]
@@ -208,8 +229,10 @@ return {
 
     -- a pull that stops on a conflict: Keep mine resolves the file, and Commit commits the merge
     write(other .. "notes.txt", "theirs\n")
+    write(other .. "src/theirs.lua", "theirs\n")
     git(other, "pull", "-q", "--no-rebase")
-    git(other, "commit", "-q", "-am", "Theirs")
+    git(other, "add", "-A")
+    git(other, "commit", "-q", "-m", "Theirs")
     git(other, "push", "-q")
     write(work .. "notes.txt", "mine\n")
     refresh()
@@ -222,14 +245,33 @@ return {
     click("pull")
     idle()
     test.match(state(), { conflicts = { "notes.txt" }, merging = true }, "the pull stops on a conflict")
-    test.match(test.panel(filesPanel).test.marks, { ["notes.txt"] = "U" }, "the conflict's mark")
+    marks({ ["notes.txt"] = "U", src = "•" }, "the conflict's mark")
+    test.match({ tooltip("mine:notes.txt"), tooltip("theirs:notes.txt") },
+      { "Keep your branch's version, and drop the pulled one", "Take the pulled version, and drop your branch's" }, "what each side keeps")
+    -- the merge's commit takes what the pull brought, so that is ticked, and Discard waits for it, or it would undo the others' work; the
+    -- user's own change stays out of the commit, and Discard works on it
+    write(work .. "own.txt", "own\n")
+    refresh()
+    tab(1)
+    test.match(state().changes, { { path = "own.txt", letter = "?", ticked = false }, { path = "src/theirs.lua", letter = "A", ticked = true } }, "a merge's changes")
+    local waits = "Commit the merge first: these changes came with the pull, and discarding them would undo them for everyone"
+    test.match(tooltip("changes:src/theirs.lua:discard"), waits, "Discard says why it waits")
+    click("changes:src/theirs.lua:discard")
+    click("changes:src/:discard")
+    test.match(test.dialog(), nil, "and asks nothing")
+    menu("src/theirs.lua")
+    test.match(test.menu()[2], { label = "Discard", enabled = false }, "the menu's Discard waits too")
+    test.key("Escape")
+    clickAndAnswer("changes:own.txt:discard", { buttons = { "Discard", "Cancel" } })
+    test.match(letters(), { ["src/theirs.lua"] = "A" }, "the user's own change is discarded")
+    test.match(tooltip("commit"), "Resolve the conflicts first", "Commit waits for the conflicts")
     click("mine:notes.txt")
     idle()
     test.match({ state().conflicts, test.call("fs.read", work .. "notes.txt") }, { {}, "mine\n" }, "Keep mine keeps the branch's side")
-    tab(1)
     click("commit")
     idle()
     test.match(state(), { merging = false, ahead = 3 }, "Commit commits the merge, with git's message: the unpushed Third, Mine and the merge")
+    test.match({ letters(), git(work, "show", "HEAD:src/theirs.lua") }, { {}, "theirs\n" }, "with what the pull brought")
 
     -- a new branch with a commit of its own, then back to the first
     tab(4)
@@ -253,6 +295,17 @@ return {
     refresh()
     clickAndAnswer("switch:feature", { buttons = { "Switch", "Cancel" } })
     test.match(state(), { branch = "feature", conflicts = { "notes.txt" }, switching = main }, "the switch stops on a conflict")
+    test.match({ tooltip("mine:notes.txt"), tooltip("theirs:notes.txt") },
+      { "Keep your uncommitted version, and drop the branch's", "Take the branch's version, and drop your uncommitted one" }, "what each side keeps")
+    -- a stash that a terminal made since is not the switch's, so Abort leaves it and the files alone
+    clickAndAnswer("abort", nil, function()
+      local another = git(work, "commit-tree", "-p", "HEAD", "-p", "HEAD~1", "-m", "another", "HEAD^{tree}"):gsub("%s", "")
+      git(work, "stash", "store", "-m", "another", another)
+    end)
+    test.match({ state().branch, state().notice }, { "feature", "Another stash was made after the switch, so Abort would bring back other changes. Nothing was changed." },
+      "Abort does not take another stash")
+    git(work, "stash", "drop", "-q")
+    refresh()
     clickAndAnswer("abort")
     test.match({ state().branch, state().conflicts, letters(), test.call("fs.read", work .. "notes.txt") }, { main, {}, { ["notes.txt"] = "M" }, "local\n" },
       "Abort goes back with the change")
@@ -263,12 +316,61 @@ return {
       { "feature", {}, true, 0, "feature\n" }, "Take theirs takes the branch's side, and the switch ends")
     test.match(git(work, "stash", "list"), "", "and its stash goes")
 
-    -- History lists the commits, newest first, and a click on one lists its files
-    tab(3)
-    local list = state().rects.history
-    test.click(test.rect(gitPanel).x + list.x + 40, test.rect(gitPanel).y + list.y + 12)
+    -- a switch from a commit, without a branch, goes back to the commit
+    git(work, "switch", "-q", "--detach", main)
+    write(work .. "notes.txt", "local\n")
+    refresh()
+    clickAndAnswer("switch:feature")
+    test.match(state(), { branch = "feature", conflicts = { "notes.txt" } }, "the switch from a commit stops on a conflict")
+    clickAndAnswer("abort")
+    test.match({ state().branch, letters(), git(work, "rev-parse", "HEAD") == git(work, "rev-parse", main) }, { nil, { ["notes.txt"] = "M" }, true }, "Abort goes back to the commit")
+    git(work, "checkout", "-q", "--", "notes.txt")
+
+    -- where Push sends a branch: one that follows no remote branch goes to origin, among several remotes, and follows its new branch there
+    git(work, "switch", "-q", "feature")
+    git(work, "remote", "add", "backup", root .. "backup.git")
+    refresh()
+    tab(2)
+    test.match({ state().upstream, state().pushTo, state().ahead }, { nil, "origin/feature", 4 }, "a branch that follows none has every commit to push that no remote has")
+    test.match(tooltip("push"), "Push local commits to origin/feature", "Push says where the commits go")
+    click("push")
     idle()
-    test.match({ state().history[1], state().files }, { "Feature", { { letter = "M", path = "notes.txt" } } }, "History lists a commit's files")
+    test.match({ state().upstream, state().ahead, state().notice }, { "origin/feature", 0, "Pushed to origin/feature." }, "Push makes the branch, which is followed then")
+    -- one that follows a branch of another name goes to that, which git push alone refuses
+    git(work, "switch", "-q", "-c", "topic", "--track", "origin/" .. main)
+    git(work, "commit", "-q", "--allow-empty", "-m", "Topic")
+    refresh()
+    test.match(state(), { branch = "topic", upstream = "origin/" .. main, pushTo = "origin/" .. main, ahead = 1 }, "a branch that follows one of another name")
+    click("push")
+    idle()
+    test.match({ state().ahead, git(remote, "log", "-1", "--format=%s", main) }, { 0, "Topic\n" }, "Push sends it there")
+    -- and one that follows a branch of this repository goes to origin, and follows it still
+    git(work, "switch", "-q", "-c", "local", "--track", "feature")
+    refresh()
+    test.match(state(), { upstream = "feature", pushTo = "origin/local" }, "a branch that follows one of this repository")
+    git(work, "switch", "-q", "feature")
+    git(work, "branch", "-q", "-D", "local", "topic")
+    git(work, "remote", "remove", "backup")
+    refresh()
+
+    -- History lists the commits, newest first, and a click on one lists its files below, in view however many commits there are
+    for i = 1, 30 do
+      git(work, "commit", "-q", "--allow-empty", "-m", "Empty " .. i)
+    end
+    git(work, "commit", "-q", "--allow-empty", "-m", "Last")
+    git(work, "revert", "-n", "HEAD~31")
+    git(work, "commit", "-q", "-m", "Back")
+    refresh()
+    tab(3)
+    local panel, list = test.rect(gitPanel), state().rects.history
+    test.click(panel.x + list.x + 40, panel.y + list.y + 12)
+    idle()
+    test.match({ state().history[1], state().files }, { "Back", { { letter = "M", path = "notes.txt" } } }, "History lists a commit's files")
+    local shown = state().rects.commitFiles
+    test.match({ shown.y >= list.y, shown.y + shown.height <= panel.height }, { true, true }, "the files show below the commits, in view")
+    git(work, "reset", "-q", "--hard", "HEAD~32")
+    refresh()
+    test.match(state().history[1], "Feature", "the history follows HEAD")
 
     -- deeper folders: each a row of its own; a folder ticked in part ticks every file in it at a click
     tab(1)
@@ -286,6 +388,30 @@ return {
     test.match(state().changes, { { ticked = false }, { ticked = false } }, "and a folder ticked whole unticks them")
     clickAndAnswer("changes:src/lib/:discard", { title = "Discard src/lib/deep/a.lua" })
     test.match(letters(), { ["src/b.lua"] = "?" }, "a folder's Discard discards every change in it")
+
+    -- a folder with changes of every kind, more than the panel shows: the message and Commit stay in place while the tree scrolls, and Discard
+    -- takes each back, the changed and removed files to the last commit, and the added and new ones to the trash
+    write(work .. "src/main.lua", "changed\n")
+    assert(test.call("fs.remove", work .. "src/theirs.lua"))
+    write(work .. "src/added.lua", "added\n")
+    git(work, "add", "--", "src/added.lua")
+    for i = 1, 60 do
+      write(work .. ("src/new%d.lua"):format(i), "new\n")
+    end
+    refresh()
+    test.match({ #state().changes, letters()["src/main.lua"], letters()["src/theirs.lua"], letters()["src/added.lua"] }, { 64, "M", "D", "A" }, "changes of every kind")
+    local panel, before = test.rect(gitPanel), state().rects
+    test.wheel(panel.x + 60, panel.y + panel.height - 30, -10)
+    local after = state().rects
+    test.match({ after.message.y, after.commit.y, after["changes:src/"] == nil or after["changes:src/"].y < before["changes:src/"].y }, { before.message.y, before.commit.y, true },
+      "only the tree scrolls")
+    test.wheel(panel.x + 60, panel.y + panel.height - 30, 10)
+    clickAndAnswer("changes:src/:discard", { title = "Discard src/" })
+    test.match({ letters(), test.call("fs.read", work .. "src/main.lua"), test.call("fs.read", work .. "src/theirs.lua"), test.call("fs.info", work .. "src/added.lua") },
+      { {}, "print('hi')\n", "theirs\n", nil }, "Discard of a folder")
+    write(work .. "src/b.lua", "b\n")
+    refresh()
+    click("changes:src/b.lua:tick")
 
     -- .gitignore from a change's menu: a file's ending, a folder, and a file that the repository holds, which leaves it after a question
     assert(test.call("fs.makeFolder", work .. "cache"))
@@ -317,6 +443,47 @@ return {
     test.match({ state().history[1], letters(), git(work, "ls-files", "--", "notes.txt"), test.call("fs.read", work .. "notes.txt") },
       { "Ignore notes", { ["src/b.lua"] = "?" }, "", "ignored\n" }, "Commit takes the ignored file out, and leaves the unticked file a change")
 
+    -- an ending is a name, not a pattern: the ignored one takes no other files out of the repository
+    write(work .. "one.t[1]", "one\n")
+    write(work .. "two.t1", "two\n")
+    git(work, "add", "--", "one.t[1]", "two.t1")
+    git(work, "commit", "-q", "-m", "Endings")
+    write(work .. "one.t[1]", "changed\n")
+    refresh()
+    menu("one.t[1]", "Add to .gitignore")
+    test.choose("All .t[1] files")
+    test.waitUntil(function()
+      return test.dialog() ~= nil
+    end, 20, "the question of the ending")
+    test.key("Return")
+    idle()
+    test.match({ letters(), git(work, "ls-files", "--", "two.t1") }, { { [".gitignore"] = "M", ["one.t[1]"] = "D", ["src/b.lua"] = "?" }, "two.t1\n" }, "All files of an ending")
+    git(work, "reset", "-q", "--hard", "HEAD~1")
+
+    -- the panel follows the folder while it keeps changing, as a build's log grows, at least every two seconds
+    write(work .. "late.txt", "late\n")
+    local lines = 0
+    test.waitUntil(function()
+      lines += 1
+      write(work .. "grows.log", ("line\n"):rep(lines))
+      return letters()["late.txt"] == "?"
+    end, 6, "a new file in a folder that keeps changing")
+    assert(test.call("fs.remove", work .. "late.txt"))
+    assert(test.call("fs.remove", work .. "grows.log"))
+    refresh()
+    -- and git's own files, as a terminal's switch and branch change none of the folder's
+    local before = state().branch
+    git(work, "switch", "-q", "-c", "terminal")
+    test.waitUntil(function()
+      return state().branch == "terminal"
+    end, 6, "a switch in a terminal")
+    git(work, "switch", "-q", before)
+    git(work, "branch", "-q", "-D", "terminal")
+    test.waitUntil(function()
+      return state().branch == before and not table.concat(state().branches, " "):find("terminal")
+    end, 6, "a branch that a terminal deleted")
+    idle()
+
     -- .gitignore opens in the code editor, made first when it is not there
     assert(test.call("fs.remove", work .. ".gitignore"))
     click("gitignore")
@@ -324,12 +491,17 @@ return {
     git(work, "checkout", "-q", "--", ".gitignore")
     refresh()
 
-    -- Settings shows in place of the tabs, and Back goes back
+    -- Settings shows in place of the tabs, and Back goes back; what it shows is read while it shows, and an entry of .gitmodules without a path,
+    -- which git leaves out, is no submodule
+    write(work .. ".gitmodules", "[submodule \"nowhere\"]\n\turl = https://example.invalid/nowhere.git\n")
+    test.match(state().config, {}, "Settings is not read before it shows")
     click("settings")
+    idle()
+    test.match({ state().config["remote.origin.url"], state().submodules }, { remote, {} }, "the repository's settings")
+    assert(state().rects.addSubmodule, "Settings shows its submodules")
+    assert(test.call("fs.remove", work .. ".gitmodules"))
     test.match(state().settings, true, "Settings shows the repository's settings")
-    local box = test.rect(gitPanel)
-    local heading = state().rects.settings
-    test.match(heading, nil, "Settings has no Settings button")
+    test.match(state().rects.settings, nil, "Settings has no Settings button")
 
     -- the identity: a name of this repository's own, which an empty field takes away again
     typeInto("user.name", "Someone")
@@ -436,6 +608,41 @@ return {
 
     click("back")
     test.match(state().settings, false, "Back shows the tabs")
+
+    -- Cancel stops a long command, and says so in one line: a fetch over an ssh that answers late
+    git(work, "config", "core.sshCommand", "sleep 5 #")
+    git(work, "remote", "set-url", "origin", "ssh://example.invalid/game.git")
+    refresh()
+    tab(2)
+    click("fetch")
+    test.match(state().busy, "Fetching", "a long command shows")
+    click("cancel")
+    idle()
+    test.match({ state().busy, state().notice }, { nil, "Fetching was stopped." }, "Cancel stops it")
+
+    -- a repository without a remote has nowhere to push to, until a terminal adds one, which shows by itself
+    local lone = root .. "lone/"
+    assert(test.call("fs.makeFolder", lone))
+    git(lone, "init", "-q")
+    git(lone, "config", "user.name", "Tester")
+    git(lone, "config", "user.email", "tester@example.com")
+    git(lone, "commit", "-q", "--allow-empty", "-m", "Lone")
+    test.call("git.setFolder", lone)
+    idle()
+    test.match({ state().pushTo, state().ahead }, { nil, 0 }, "a repository without a remote")
+    git(lone, "remote", "add", "origin", remote)
+    test.waitUntil(function()
+      return state().pushTo ~= nil
+    end, 6, "a remote that a terminal added")
+    test.match({ state().pushTo, state().ahead }, { "origin/" .. state().branch, 1 }, "its commits can be pushed then")
+
+    -- a folder with a repository that git does not read says why, and makes none over it
+    local broken = root .. "broken/"
+    assert(test.call("fs.makeFolder", broken))
+    write(broken .. ".git", "gitdir: ../nowhere\n")
+    test.call("git.setFolder", broken)
+    idle()
+    test.match({ state().found, state().rects.make == nil, state().rects.retry ~= nil }, { false, true, true }, "a repository that git does not read")
 
     test.call("git.setFolder", "")
     test.call("files.setFolder", "")
