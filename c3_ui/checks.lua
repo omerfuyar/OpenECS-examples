@@ -526,6 +526,18 @@ return function(test, number, title)
   test.key("Backspace")
   test.match(state().name, "", "the field emptied")
 
+  -- a font has no tab, and would draw a box for one: two spaces stand for it, on pixels and on the GPU, so the letter after it stands after them
+  test.text("\tx")
+  local unit = (test.setting("ecs.scale") or 1) / state().rects.name.width
+  local space = 0.6 * test.setting("ecs.fontSize") -- how wide each letter of the core's font is
+  local textStart = test.setting("ui.paddingX")
+  test.match({
+    inked("name", (textStart + 1) * unit, (textStart + 2 * space - 1) * unit),
+    inked("name", (textStart + 2 * space) * unit, (textStart + 3 * space - 1) * unit),
+  }, { false, true }, "a tab draws as two spaces")
+  test.key("Ctrl+A")
+  test.key("Backspace")
+
   -- a drag across the field selects what it passes over
   test.text("drag")
   local fromX, fromY = at("name", 0)

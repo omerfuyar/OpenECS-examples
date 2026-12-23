@@ -5,8 +5,9 @@ return {
     test.wait()
     test.match(test.panel(2), { type = "closer.panel" })
     assert(test.panel(2).fault and test.panel(2).fault:find("cannot open, move or close panels", 1, true), test.panel(2).fault)
-    -- the placeholder shows the misuse wrapped to its width, the traceback's long paths too: its right padding stays empty, and text
-    -- reaches the right half; where each line breaks depends on the font, so the right half is looked at whole
+    assert(test.panel(2).fault:find("closer/init%.lua:%d+"), "the stack trace names the plugin's file by the plugin and its path in the plugin's folder")
+    -- the placeholder shows the misuse wrapped to its width: its right padding stays empty, and text reaches the right half; where each
+    -- line breaks depends on the font, so the right half is looked at whole
     local rect = test.rect(2)
     local empty = test.pixel(rect.x + rect.width - 4, rect.y + rect.height - 4)
     local inside, padding = 0, 0

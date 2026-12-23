@@ -131,6 +131,20 @@ return {
     test.match(test.panel(logId).test, { hiddenSources = {}, shown = 1 }, "and shows them again")
     test.click(log.x + log.width - 34, log.y + 16)
 
+    -- an error in a plugin's code names its file by the plugin's name, however long the path to it is; the entry opens the file in the plugin's
+    -- folder
+    test.call("runner.fail")
+    local line = state().text:match("^runner/init%.lua:(%d+): The runner fails%.$")
+    assert(line, state().text)
+    if package.config:sub(1, 1) == "/" then
+      local code = state().folder .. "init.lua." .. line
+      test.click(log.x + 400, log.y + 102)
+      test.key("Return")
+      test.waitUntil(function() return exists(code) end, 5, "Return opened the plugin's file")
+      os.remove(code)
+    end
+    test.click(log.x + log.width - 34, log.y + 16)
+
     -- an entry that names a setting that a plugin declared, and a folder, gets links to them of itself
     test.call("runner.named")
     test.match(state(), { links = { "Open the setting console.editor", "Open the folder" } }, "a setting and a folder that an entry names are links")

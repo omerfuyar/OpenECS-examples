@@ -189,6 +189,7 @@ return {
     test.match(found("ten more"), { "Add ten clicks" }, "a word in a submenu's name")
     test.match(found("once"), { "Add ten clicks" }, "a word in the tooltip")
     test.match(found("rtc"), { "Reset the clicks" }, "the letters in their order")
+    test.match(found("DJÀ"), { "Déjà vu" }, "the letters in their order, in any case, beyond ASCII too")
 
     -- a graph's bars fill its width in the given order, each as high as its share of the highest; the checks left the rows sorted by price,
     -- so the stock is 25, 40 and 12, and the line marks 20 across it
