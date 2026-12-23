@@ -458,6 +458,8 @@ return {
     test.key("Return")
     idle()
     test.match({ letters(), git(work, "ls-files", "--", "two.t1") }, { { [".gitignore"] = "M", ["one.t[1]"] = "D", ["src/b.lua"] = "?" }, "two.t1\n" }, "All files of an ending")
+    test.match({ test.call("fs.read", work .. ".gitignore"):match("[^\n]*\n$"), git(work, "check-ignore", "--no-index", "one.t[1]", "two.t1") }, { "*.t[[]1]\n", "one.t[1]\n" },
+      "the line ignores that ending alone")
     git(work, "reset", "-q", "--hard", "HEAD~1")
 
     -- the panel follows the folder while it keeps changing, as a build's log grows, at least every two seconds
