@@ -47,6 +47,10 @@ return function(test, number, count)
   -- a control with fills grows in the property's controls' part, as a field does; one without keeps its width
   test.match(state().rects.shown.width > state().rects.plain.width * 3, true, "a control with fills grows")
 
+  -- a property's label too long for its part takes a second line, and never a third
+  local short, long, longer = state().rects.short.height, state().rects.long.height, state().rects.longer.height
+  test.match({ long > short * 1.5, longer == long }, { true, true }, "a long label takes two lines")
+
   -- beforeEvent takes F2 before ui sees it
   test.click(at("first.count"))
   test.key("F2")
