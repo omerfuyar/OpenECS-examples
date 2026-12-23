@@ -150,6 +150,15 @@ return {
     test.match(state(), { links = { "Open the setting console.editor", "Open the folder" } }, "a setting and a folder that an entry names are links")
     test.click(log.x + log.width - 34, log.y + 16)
 
+    -- a level that is none, such as a misspelt one, is a mistake of the plugin that adds the entry, and the console says so; an empty one is info
+    local called, said = pcall(test.call, "console.add", "The disk is full.", "warning", nil, "program")
+    test.match({ called, tostring(said):match("console%.add takes the level debug, info, warn or error%.") ~= nil }, { false, true }, tostring(said))
+    test.match(#test.misuses(), 1, "the console's check says it, once")
+    test.match(state(), { entries = 0 }, "and adds nothing")
+    test.call("console.add", "The disk has room.", "", nil, "program")
+    test.match(test.call("console.entries")[1].level, "info", "an empty level is info")
+    test.click(log.x + log.width - 34, log.y + 16)
+
     -- a plugin in C gives an entry links as one in Lua does: a double click on the entry, which names no file, goes to the first, whose link
     -- holds a robot's number, and the plugin's C function gets it
     test.call("runner_c.add")

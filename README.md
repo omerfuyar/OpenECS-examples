@@ -5,7 +5,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c1_hello`: a preset and a panel in Lua.
 - `c2_native`: the same panel in C, a native plugin.
 - `c3_ui`: ui's controls, a popup of ui's elements whose rows show tooltips and drag onto the panel, and menus of the panel that the core shows, in Lua and in C, on the GPU; `preset_pixels.lua` draws them into pixels.
-- `c4_settings`: settings, their layers and their limits, and the warning for a value that a setting does not take.
+- `c4_settings`: settings, from Lua and from C, their layers and their limits, and the warning for a value that a setting does not take.
 - `c5_services`: services, functions that plugins share.
 - `c6_keys`: keys that a plugin binds, for its panels, after the prefix and for the whole tool, the same key from two plugins, which neither runs until the preset binds it, and a panel type's items in its menu.
 - `c7_events`: events, from Lua and from C.
@@ -18,6 +18,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c14_structs`: structs, plain data of a C plugin that Lua uses as cdata of its own type, with fields, methods and operators.
 - `c15_board`: a board of blocks and wires, built with ui's board in Lua and in C: choosing, moving, wiring and zooming, a frame that moves with the blocks inside it, and a refused wire that says why by the pointer.
 - `c16_components`: a component of ui's elements shown twice, in Lua and in C: ids kept apart by a scope, each counter's state kept by ui, a section that builds its body only while open, `disabled` passed down, a drop on a property, and a panel type's `afterShow` and `beforeEvent`.
+- `c17_misuses`: mistakes in what a plugin gives the core, from Lua and from C, and what the core says of each.
 - `s1_terminal`: textgrid.
 - `s2_media`: the loaders image and audio, with draw and mixer.
 - `s3_network`: net, over TCP and UDP, and a connection watched so its answer is taken as it arrives.
