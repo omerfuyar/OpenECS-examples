@@ -5,6 +5,9 @@ local draw = require("draw")
 
 local COLORS = { blue = "#5E81AC", green = "#A3BE8C", red = "#BF616A" }
 
+-- the greeting's least and greatest size, and what a step changes it by
+local SIZE = { min = 8, max = 96, step = 2 }
+
 local greetings = {} -- every open greeting, by its panel
 
 local function title()
@@ -24,7 +27,12 @@ end
 -- declare settings while the plugin loads; a setting's name starts with the plugin's name
 ecs.setting.declare({ name = "name", type = "string", description = "Who to greet", default = "world", changed = changed })
 ecs.setting.declare({ name = "color", type = "choice", description = "Colour of the greeting", default = "green", choices = { "blue", "green", "red" }, changed = changed })
-ecs.setting.declare({ name = "size", type = "integer", description = "Size of the greeting; the wheel changes it", default = 32, changed = changed })
+-- min and max limit an integer or a number, so no value in a file, and no slip in the settings window, makes the greeting unreadable; step is what the
+-- window changes it by. Any of the three may be left out
+ecs.setting.declare({
+  name = "size", type = "integer", description = "Size of the greeting; the wheel changes it", default = 32,
+  min = SIZE.min, max = SIZE.max, step = SIZE.step, changed = changed,
+})
 ecs.setting.declare({ name = "background", type = "color", description = "Colour behind the greeting", default = "#2E3440", changed = changed })
 ecs.setting.declare({ name = "folder", type = "folder", description = "Folder of greetings", default = "/tmp/greetings" })
 ecs.setting.declare({ name = "secret", type = "bool", description = "Hidden setting", default = false, hidden = true })
@@ -40,8 +48,8 @@ ecs.event.subscribe("ecs.settingChanged", function(_, value)
   end
 end)
 
--- a value of the wrong type, such as a colour that is not a choice, is ignored, and the core says so once, in a warning of the log,
--- which the core emits as ecs.logged
+-- a value that a setting does not take, such as a colour that is not a choice or a size above its max, is ignored, and the core says so once, in a
+-- warning of the log, which the core emits as ecs.logged
 local ignored = 0
 
 ecs.event.subscribe("ecs.logged", function(_, line)
@@ -69,12 +77,14 @@ end
 function Greeter:saveState()
   local folderInfo = ecs.setting.explain("greeter.folder")
   local secretInfo = ecs.setting.explain("greeter.secret")
+  local sizeInfo = ecs.setting.explain("greeter.size")
   return {
     heard = heard,
     ignored = ignored > 0 and ignored or nil,
     folderType = folderInfo and folderInfo.type,
     folderHidden = folderInfo and folderInfo.hidden,
     secretHidden = secretInfo and secretInfo.hidden,
+    sizeLimits = sizeInfo and { sizeInfo.min, sizeInfo.max, sizeInfo.step },
   }
 end
 
@@ -87,8 +97,9 @@ end
 function Greeter:event(event)
   if event.type == "wheel" and event.scrollY ~= 0 then
     -- a wheel across, as Shift gives, changes nothing; set writes the value into the user's settings file, the highest layer; changed runs afterwards, not during this call
-    local size = ecs.setting.get("greeter.size") + (event.scrollY > 0 and 2 or -2)
-    ecs.setting.set("greeter.size", math.max(8, math.min(96, size)))
+    -- set refuses a size outside the setting's limits, so the wheel stops at them
+    local size = ecs.setting.get("greeter.size") + (event.scrollY > 0 and SIZE.step or -SIZE.step)
+    ecs.setting.set("greeter.size", math.max(SIZE.min, math.min(SIZE.max, size)))
   elseif event.type == "pointerDown" and event.button == 3 then
     -- set with nil takes the user's value away, so the value below it applies again: the preset's, a theme's or the default
     ecs.setting.set("greeter.size", nil)

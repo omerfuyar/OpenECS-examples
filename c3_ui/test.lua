@@ -35,6 +35,13 @@ return {
     }, { true, true, true, true }, "the misuses of icons, of their registration and of a dropdown's choices")
     test.match(#test.misuses(), 6, "the misuses, each once")
 
+    -- a number field shows the number that it is given, also one that its limits or its step leave out, as a file may hold one
+    local function shown(value)
+      return test.call("ui.number", value, { id = "limited", min = 0.5, max = 4, step = 0.05 }).text
+    end
+
+    test.match({ shown(9), shown(0.72), shown(0.85) }, { "9", "0.72", "0.85" }, "numbers above a field's most, between its steps and on one")
+
     -- the note beside a label breaks at nearly the column's width, so it takes about as many lines as the note alone, not twice as many
     local rects = test.panel(1).test.rects
     test.match(rects.beside.height < rects.note.height * 1.5, true, "wrapped text in a growing column of a row")

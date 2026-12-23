@@ -370,11 +370,10 @@ static SketchCanvas *SketchFindCanvas(ECSPanel panel)
     return nullptr;
 }
 
+/// @brief The brush's size, which the setting's limits keep within the sizes a brush may have.
 static i32 SketchSettingSize(void)
 {
-    i64 size = ECSValue_GetInteger(ECSSetting_Get(SKETCH_NAME("brushSize")), 6);
-    return (i32)(size < SKETCH_MIN_SIZE ? SKETCH_MIN_SIZE : size > SKETCH_MAX_SIZE ? SKETCH_MAX_SIZE
-                                                                                   : size);
+    return (i32)ECSValue_GetInteger(ECSSetting_Get(SKETCH_NAME("brushSize")), 6);
 }
 
 static u32 SketchSettingColor(void)
@@ -486,9 +485,7 @@ static SHUResult SketchCanvasCreate(ECSPanel panel, const ECSValue *savedState, 
 
     ECSPanel_SetControls(panel, &SKETCH_CHIP, 1);
 
-    f64 seconds = ECSValue_GetNumber(ECSSetting_Get(SKETCH_NAME("reminderSeconds")), 30.0);
-
-    if (ECSTimer_Start(SKETCH.plugin, &state->reminder, seconds > 1.0 ? seconds : 1.0, true, SketchCanvasRemind, state))
+    if (ECSTimer_Start(SKETCH.plugin, &state->reminder, ECSValue_GetNumber(ECSSetting_Get(SKETCH_NAME("reminderSeconds")), 30.0), true, SketchCanvasRemind, state))
     {
         ECS_LogWarn(SKETCH.plugin, "Cannot start a canvas's reminder.");
     }
@@ -1597,9 +1594,9 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SKETCH.plugin = plugin;
 
     const ECSSettingDesc settings[] = {
-        {.name = "brushSize", .type = ECSSettingType_Integer, .description = "Size of the brush, in pixels; the wheel over a canvas changes it", .defaultInteger = 6, .Changed = SketchBrushChanged},
+        {.name = "brushSize", .type = ECSSettingType_Integer, .description = "Size of the brush, in pixels; the wheel over a canvas changes it", .defaultInteger = 6, .min = SKETCH_MIN_SIZE, .max = SKETCH_MAX_SIZE, .Changed = SketchBrushChanged},
         {.name = "brushColor", .type = ECSSettingType_Choice, .description = "Colour of the brush", .defaultString = "white", .choices = SKETCH_COLOR_NAMES, .Changed = SketchBrushChanged},
-        {.name = "reminderSeconds", .type = ECSSettingType_Number, .description = "How often a canvas with unsaved strokes says so", .defaultNumber = 30.0},
+        {.name = "reminderSeconds", .type = ECSSettingType_Number, .description = "How often a canvas with unsaved strokes says so", .defaultNumber = 30.0, .min = 1.0, .max = INFINITY}, // INFINITY leaves a side open
     };
 
     for (usz i = 0; i < sizeof(settings) / sizeof(*settings); i++)
