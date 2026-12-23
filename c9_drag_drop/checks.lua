@@ -30,10 +30,14 @@ return function(test, name)
   test.release(x, y)
   test.match(color(), "#4C566A", name .. " keeps its colour after a cancelled drag")
 
-  -- a drop colours the sample, and its mark goes
+  -- another button does nothing during the drag: a right click neither drops the colour nor ends the drag
   test.press(palette.x + 2 * 48 + 10, palette.y + 10)
   test.move(sample.x + 20, y)
   test.move(x, y)
+  test.click(x, y, 3)
+  test.match({ marked(), color() }, { true, "#4C566A" }, "a right click leaves the colour held over " .. name)
+
+  -- a drop colours the sample, and its mark goes
   test.release(x, y)
   test.match(marked(), false, name .. " drops its mark after the drop")
   test.match(color(), "#EBCB8B", name .. " takes the dropped colour")
