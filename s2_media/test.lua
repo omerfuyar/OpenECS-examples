@@ -49,6 +49,58 @@ return {
     test.key("S")
     test.match(state().saved, true, "the picture written and read again")
 
+    -- thumbnails are read in the background: a larger picture is made smaller, its pixels blended by their alpha, a smaller one keeps its size, and
+    -- an SVG file is drawn as large as asked. The strip is 64 by 32 pixels: columns of white, and of a black that is clear and leaves no trace
+    local strip = "examples/s2_media/media/ignore.strip.png"
+    assert(test.call("image.save", test.call("draw.newImage", 64, 32, (string.char(255, 255, 255, 255) .. string.char(0, 0, 0, 0)):rep(64 * 16)), strip))
+    local got = {}
+    local function read(name, path, side)
+      assert(test.call("image.loadThumbnail", path, side, function(picture, why)
+        got[name] = { why = why }
+        if picture then
+          -- the pixel in the middle: blue, green, red and alpha
+          local width, height = picture:size()
+          local at = (math.floor(height / 2) * width + math.floor(width / 2)) * 4
+          got[name] = { size = { width, height }, color = { picture:pixels():byte(at + 1, at + 3) }, alpha = picture:pixels():byte(at + 4) }
+        end
+      end))
+    end
+    read("small", strip, 16)
+    read("same", strip, 100)
+    read("drawing", "examples/s2_media/media/note.svg", 100)
+    read("missing", strip .. ".none", 16)
+    test.waitUntil(function()
+      return got.small and got.same and got.drawing and got.missing
+    end, 5, "the thumbnails")
+    test.match(got, { small = { size = { 16, 8 }, color = { 255, 255, 255 } }, same = { size = { 64, 32 } } }, "the thumbnails")
+    test.match({ math.abs(got.small.alpha - 128) < 3, math.max(unpack(got.drawing.size)) }, { true, 100 }, "the blended alpha, and the drawing's side")
+    test.match({ got.missing.size == nil, got.missing.why:find("Cannot read the image", 1, true) == 1 }, { true, true }, "why a missing file has none")
+
+    -- a file's own size, without its pixels; an SVG file's is in pixels at 96 dots per inch
+    test.match({ { test.call("image.size", strip) }, { test.call("image.size", "examples/s2_media/media/spinner.gif") } }, { { 64, 32 }, { 32, 32 } }, "the sizes of files")
+    test.match({ test.call("image.size", "examples/s2_media/media/note.svg") }, { test.call("image.load", "examples/s2_media/media/note.svg", 1):size() }, "an SVG file's size")
+    local width, height, whyNot = test.call("image.size", "examples/s2_media/test.lua")
+    test.match({ width == nil, height == nil, whyNot:find("Cannot read the image", 1, true) == 1 }, { true, true, true }, "why a file has no size")
+
+    -- a thumbnail that is stopped is not given
+    local stopped = 0
+    test.call("image.stopThumbnail", (assert(test.call("image.loadThumbnail", strip, 16, function()
+      stopped += 1
+    end))))
+    read("last", strip, 16)
+    test.waitUntil(function()
+      return got.last
+    end, 5, "the thumbnail asked for after the stopped one")
+    test.wait(0.1)
+    test.match(stopped, 0, "the stopped thumbnail")
+
+    -- thumbnail_c, in C, asks for the same file at two sizes, and each comes to its own place
+    test.match({ test.call("thumbnail_c.add", strip, 16), test.call("thumbnail_c.add", strip, 100) }, { 1, 2 }, "the places of two thumbnails in C")
+    test.waitUntil(function()
+      return test.call("thumbnail_c.waiting") == 0
+    end, 5, "the thumbnails in C")
+    test.match({ { test.call("thumbnail_c.size", 1) }, { test.call("thumbnail_c.size", 2) } }, { { 16, 8 }, { 64, 32 } }, "the thumbnails in C")
+
     -- the probe on the note's stem is white and the other blue; two quarter turns swap them, and fading darkens the white one
     local function red(probe)
       return tonumber(probe:sub(2, 3), 16)
@@ -69,5 +121,13 @@ return {
     test.key("F")
     probes = state().probes
     test.match(red(probes[2]) > 100 and red(probes[2]) < 200, true, "the faded picture")
+
+    -- both plugins stop while each waits for a thumbnail: thumbnail_c takes its function back, media's does not run, and nothing is left of the
+    -- pictures, as memory that is never freed fails the test
+    test.call("thumbnail_c.add", strip, 16)
+    test.call("media.leave")
+    test.wait(0.3)
+    test.match({ test.panel(1).fault, test.errors() }, { "the panel's type is missing", {} }, "the plugins that stopped while they waited")
+    test.call("fs.remove", strip)
   end,
 }

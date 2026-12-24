@@ -36,8 +36,8 @@ end
 -- an animated GIF file gives its frames, each an image and the seconds it shows for
 local SPINNER = ecs.plugin.folder .. "spinner.gif"
 
--- the picture's own size, from reading it at a scale of 1
-local naturalWidth, naturalHeight = image.load(PICTURE, 1):size()
+-- the picture's own size
+local naturalWidth, naturalHeight = image.size(PICTURE)
 
 -- each panel's state is an object of Media, whose functions are methods
 local Media = {}
@@ -140,13 +140,13 @@ function Media:event(event)
     mixer.echo(self.echoed, 0.2, 0.3, 0.6)
   end
 
-  -- S writes the picture as drawn to a PNG file in this plugin's folder, and reads it back, which gives the same pixels
   if event.type == "keyDown" and (event.key == "R" or event.key == "F") then
     self.angle = event.key == "R" and (self.angle + 90) % 360 or self.angle
     self.faded = self.faded ~= (event.key == "F")
     self.panel:redraw()
   end
 
+  -- S writes the picture as drawn to a PNG file in this plugin's folder, and reads it back, which gives the same pixels
   if event.type == "keyDown" and event.key == "S" and self.picture ~= nil then
     local path = ecs.plugin.folder .. "ignore.picture.png"
     local saved = image.save(self.picture, path) and image.load(path, 1)
@@ -184,6 +184,22 @@ end
 function Media:saveState()
   return { plays = self.plays, smooth = self.smooth, toneQueued = self.toneQueued, tonePlaying = self.tone ~= nil and mixer.playing(self.tone), saved = self.saved, probes = self.probes, frames = #self.frames, frameSeconds = self.frames[1].seconds, frame = self.frame, tuneQueued = self.tuneQueued, tunePlaying = self.tune ~= nil and mixer.playing(self.tune), reverb = self.reverb == true, muffled = self.muffled == true, echoPlaying = self.echoed ~= nil and mixer.playing(self.echoed) }
 end
+
+-- the test stops the example's plugins while each waits for a thumbnail, as a user may disable a plugin at any time: the function that this
+-- one gives does not run then, and nothing is left of the picture that it would have got (OpenECS DESIGN 10.4)
+ecs.service.register({
+  leave = {
+    sig = "void()",
+    doc = "Disable the example's plugins while they wait for a thumbnail",
+    fn = function()
+      image.loadThumbnail(PICTURE, 16, function()
+        ecs.log.error("A disabled plugin got a thumbnail.")
+      end)
+      ecs.plugins.disable("thumbnail_c")
+      ecs.plugins.disable("media")
+    end,
+  },
+})
 
 ecs.panel.registerType({
   name = "panel",
