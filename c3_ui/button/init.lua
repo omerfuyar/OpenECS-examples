@@ -625,8 +625,9 @@ function Controls:view(surface)
       -- a section's heading shows and hides what is below it, at a click, which gives onChange the new state, as a toggle does; the panel
       -- keeps whether it is open
       -- a colour element is a swatch, which a click opens in a picker, and a field of its code; onChange gets the colour a press in the
-      -- picker ends on, or a typed code
-      ui.section("Colour", { id = "colors", open = self.colors, onChange = set("colors") }, {
+      -- picker ends on, or a typed code. The heading is a label, which holds pictures a line high beside its words: here the tint's swatch, an
+      -- image of draw as ui.image takes, so a closed section shows the tint too
+      ui.section({ "Colour ", { image = self:swatch() } }, { id = "colors", open = self.colors, onChange = set("colors") }, {
         ui.row({ style = LABELED }, { ui.text("Tint"), ui.color(self.tint, { id = "tint", onChange = set("tint") }) }),
         -- an empty text is an empty swatch, as values that differ show; in a property, the swatch fills the controls' part, as a field does
         ui.property("None", {}, { ui.color("", { id = "noTint", tooltip = "No colour" }) }),

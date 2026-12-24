@@ -261,13 +261,18 @@ return function(test, number)
   end
   test.match(over, {}, "a zoomed text stays inside its width")
 
-  -- the eye at the show's title's end hides its picture, and shows it again
+  -- the eye at the show's title's end hides its picture, and shows it again: the block keeps the image meanwhile, which ui let go
+  local shown = test.pixel(at("show:picture", 0.5, 0.5))
   test.click(at("show:eye"))
   test.wait()
   test.match(state().rects["show:picture"], nil, "the eye hides the picture")
+  -- ui keeps what the last two shows drew
+  test.move(at("board", 0.5, 0.97))
+  test.wait()
+  collectgarbage()
   test.click(at("show:eye"))
   test.wait()
-  test.match(state().rects["show:picture"] ~= nil, true, "the eye shows the picture again")
+  test.match(test.pixel(at("show:picture", 0.5, 0.5)), shown, "the eye shows the picture again")
 
   -- a right click beside the blocks opens the board's menu; typing names what its named entry makes, which the search's list shows after
   -- what the search found, with the name after its label, so Return takes the closest entry, and the named one when the search found
