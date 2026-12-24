@@ -6,16 +6,18 @@ local ecs = require("ecs")
 local ui = require("ui")
 
 local count = 0
-local prefixFunctions = {}
+local whyNot, ended = {}, nil
 
--- record the functions offered by the core while waiting for the key after the prefix, for the test
+-- the functions that the keys after the prefix run, each with why it cannot now, or "", and the key that ended the prefix and ran nothing, for the test
 ecs.event.subscribe("ecs.prefix", function(_, value)
-  if value and value.waiting then
-    prefixFunctions = {}
+  if value.waiting then
+    whyNot, ended = {}, nil
 
-    for _, item in ipairs(value.keys or {}) do
-      prefixFunctions[#prefixFunctions + 1] = item["function"]
+    for _, item in ipairs(value.keys) do
+      whyNot[item["function"]] = item.why or ""
     end
+  else
+    ended = value.key and { key = value.key, why = value.why }
   end
 end)
 
@@ -57,7 +59,7 @@ function Counter:saveState()
 end
 
 function Counter:testState()
-  return { prefixFunctions = prefixFunctions }
+  return { whyNot = whyNot, ended = ended }
 end
 
 function Counter:view()

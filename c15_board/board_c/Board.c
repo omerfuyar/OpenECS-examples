@@ -389,7 +389,7 @@ static void AddFromMenu(void *data)
     ECSPanel_Redraw(board->panel);
 }
 
-// a named entry makes a block named by what was typed into the menu's search, while it runs (OpenECS DESIGN 6.8)
+// a named entry makes a block named by what was typed into the menu's search, which is empty when nothing was (OpenECS DESIGN 6.8)
 static void AddNamedFromMenu(void *data)
 {
     Adding *adding = data;
@@ -397,7 +397,7 @@ static void AddNamedFromMenu(void *data)
     const char *search = ECSMenu_GetSearch();
     char id[16];
     snprintf(id, sizeof(id), "%s%d", adding->kind->name, ++board->made);
-    AddBlock(board, search != nullptr ? search : id, adding->kind, board->menuX, board->menuY, 0);
+    AddBlock(board, search[0] != '\0' ? search : id, adding->kind, board->menuX, board->menuY, 0);
     ECSPanel_Redraw(board->panel);
 }
 

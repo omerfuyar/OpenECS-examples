@@ -21,6 +21,21 @@ ecs.panel.registerType({
   end,
 })
 
+-- an error in a panel's callback is no misuse: the panel fails alone, and the plugin goes on. The card in its place shows the error, with a button that
+-- restarts the panel from the state it saved last
+ecs.panel.registerType({
+  name = "glass",
+  title = "Glass",
+  event = function(_, event)
+    if event.type == "pointerDown" then
+      error("the glass breaks at a touch")
+    end
+  end,
+  draw = function(_, surface)
+    surface:fill(0, 0, surface.width, surface.height, "info")
+  end,
+})
+
 -- each mistake in a function of its own, as an error at the first would keep the others from running
 local MISTAKES = {
   -- a field that must be there, a text that is not one of the field's, and fields of another type

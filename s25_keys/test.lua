@@ -98,7 +98,7 @@ return {
     test.key("C")
     test.match({ pcall(test.popup, 1), count() - before }, { false, 1 }, "the list closes, and the counter's key after the prefix counts")
 
-    -- a key without a function after the prefix does nothing: the list gives way to a notice, "Alt+W, J: no function", in the theme's
+    -- a key without a function after the prefix does nothing: the list gives way to a notice, "Alt+W, J: no function has that key", in the theme's
     -- error colour, smaller than the list, which closes by itself a moment later
     before = count()
     test.key("Alt+W")
@@ -131,22 +131,42 @@ return {
     before = count()
     test.key("Alt+W")
     test.match({ test.menu(), (pcall(test.popup, 1)) }, { nil, true }, "Alt+W closes the open menu and shows prefix keys")
-    -- the list leaves out what does nothing now: workspace 1, which is shown, and a reload of plugins, as ecs.reloadPlugins is off
-    local offered = {}
-    for _, name in ipairs(test.panel(counter).test.prefixFunctions) do
-      offered[name] = true
-    end
-    test.match({
-      offered["ecs.workspace.switch1"] or false, offered["ecs.layout.moveToWorkspace1"] or false, offered["ecs.panel.reloadPlugin"] or false,
-      offered["ecs.workspace.switch2"], offered["ecs.workspace.switch10"], offered["ecs.layout.moveToWorkspace10"],
-    }, { false, false, false, true, true, true }, "every workspace's number but the shown one's after the prefix")
+    -- the core gives every key after the prefix, and why for what cannot be done now: workspace 1 is shown, and ecs.reloadPlugins is off
+    test.match(test.panel(counter).test.whyNot, {
+      ["ecs.workspace.switch1"] = "Already on that workspace.",
+      ["ecs.layout.moveToWorkspace1"] = "The panel is already on that workspace.",
+      ["ecs.panel.reloadPlugin"] = "Plugins reload only while the setting ecs.reloadPlugins is on.",
+      ["ecs.workspace.switch2"] = "",
+      ["ecs.workspace.switch10"] = "",
+      ["ecs.layout.moveToWorkspace10"] = "",
+      ["ecs.layout.close"] = "",
+      ["counter.count"] = "",
+    }, "the keys after the prefix, and why some cannot run now")
     test.key("C")
     test.match(count() - before, 1, "C after prefix counts")
 
-    -- pressing a bound prefix key whose function is not offered ends the prefix and runs nothing, with no unknown-key notice
+    -- a key whose function cannot run now runs nothing and says why, as a key without a function does, until the next prefix
     test.key("Alt+W")
     test.key("Ctrl+R")
-    test.match(pcall(test.popup, 1), false, "unoffered Ctrl+R ends the prefix with no notice")
+    test.match(test.panel(counter).test.ended, { key = "Ctrl+R", why = "Plugins reload only while the setting ecs.reloadPlugins is on." }, "a reload that is off")
+    test.match((pcall(test.popup, 1)), true, "a notice says why")
+    test.key("Alt+W")
+    test.key("J")
+    test.match(test.panel(counter).test.ended, { key = "J", why = "No function has that key." }, "a key without a function")
+
+    -- in a locked group, Close and the moves are dimmed in the list, and X says why and closes nothing
+    test.key("Alt+W")
+    test.key("L")
+    test.key("Alt+W")
+    test.match(test.panel(counter).test.whyNot, {
+      ["ecs.layout.close"] = "The group is locked.", ["ecs.layout.moveLeft"] = "The group is locked.", ["ecs.layout.lock"] = "", ["ecs.layout.focusLeft"] = "",
+    }, "the keys in a locked group")
+    local panels = #test.panels()
+    test.key("X")
+    test.match(test.panel(counter).test.ended, { key = "X", why = "The group is locked." }, "X in a locked group")
+    test.match(#test.panels(), panels, "the panels in a locked group stay")
+    test.key("Alt+W")
+    test.key("L")
 
     -- Ctrl+F, which the counter and ui both bind for the whole tool, runs neither; the key list shows both, the counter's section first, and
     -- Use this one binds the key to the row's function in the user's settings
@@ -175,6 +195,7 @@ return {
     test.match(numbers(), { { 1, 5 }, 1 }, "Alt+W, then Shift+5 makes workspace 5 of the focused panel, and workspace 1 stays shown")
     test.key("Alt+W")
     test.key("1")
-    test.match({ numbers(), (pcall(test.popup, 1)) }, { { { 1, 5 }, 1 }, false }, "the shown workspace's own key does nothing")
+    test.match({ numbers(), test.panel(counter).test.ended }, { { { 1, 5 }, 1 }, { key = "1", why = "Already on that workspace." } },
+      "the shown workspace's own key says that it is shown")
   end,
 }
