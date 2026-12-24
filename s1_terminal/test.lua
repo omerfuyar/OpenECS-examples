@@ -63,6 +63,42 @@ return {
     test.key("Ctrl+0")
     test.match({ state().size, state().columns }, { 16, columns }, "the font size set back")
 
+    -- more lines than fit scroll the grid: the newest are above the command line, which is put on the last row, in the order they came
+    local function rows()
+      local found = {}
+
+      for row in state().screen:gmatch(string.rep(".", state().columns)) do
+        found[#found + 1] = row:match("^(.-)%s*$")
+      end
+
+      return found
+    end
+
+    local function matchNewest(shown, last, message)
+      test.match(shown[last], ">", message .. ": the command line")
+
+      for i = 1, math.floor((last - 1) / 2) do
+        test.match({ shown[last - 2 * i], shown[last - 2 * i + 1] }, { "> echo line " .. 41 - i, "line " .. 41 - i }, message)
+      end
+    end
+
+    for i = 1, 40 do
+      test.text("echo line " .. i)
+      test.key("Return")
+    end
+
+    local fitting = #rows()
+    matchNewest(rows(), fitting, "a grid that scrolled")
+
+    -- a grid that scrolled keeps its newest lines in a smaller size, and gets empty rows below them when it grows again
+    test.key("Ctrl+=")
+    local fewer = #rows()
+    test.match(fewer < fitting, true, "fewer rows")
+    matchNewest(rows(), fewer, "a smaller grid that scrolled")
+    test.key("Ctrl+0")
+    matchNewest(rows(), fewer, "the grid's size set back")
+    test.match({ #rows(), rows()[fewer + 1], rows()[fitting] }, { fitting, "", "" }, "the empty rows below")
+
     -- clear empties the grid, so only the command line is left on it
     test.text("clear")
     test.key("Return")
