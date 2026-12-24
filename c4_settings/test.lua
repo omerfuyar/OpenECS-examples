@@ -40,5 +40,13 @@ return {
     test.wheel(panel.x + 50, panel.y + 50, 1)
     test.match(test.panel(1), { title = "Hello, OpenECS (96)" }, "the wheel stops at the max")
     test.setSetting("greeter.size", nil)
+
+    -- a C plugin's list has a default too, a value; N greets each guest, over the preset's name, for this run only
+    test.match(test.setting("guests_c.names"), { "Ada", "Grace", "Katherine" }, "the list's default")
+    test.key("N")
+    test.match(test.panel(1), { title = "Hello, Ada (32)" }, "the first guest")
+    test.setSetting("guests_c.names", { "Ada", "Annie" })
+    test.key("N")
+    test.match(test.panel(1), { title = "Hello, Annie (32)" }, "the second of the user's guests")
   end,
 }

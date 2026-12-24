@@ -24,6 +24,14 @@ return {
     test.match(test.call("counter.get", "clicks"), 15, "counter.get's result")
     -- a function that no key runs, as it gives a value, runs with no values too
     test.match(test.call("tally.clicks"), 15, "tally.clicks's result")
+    -- test.call lets the program run a pass, so its result is from before that pass: test.waitUntil asks a function that uses it again soon, also when
+    -- nothing more happens (OpenECS DESIGN 17.5)
+    local asked = 0
+    test.waitUntil(function()
+      test.match(test.call("tally.clicks"), 15, "tally.clicks's result, asked again")
+      asked += 1
+      return asked == 3
+    end, 5, "a function that calls another")
 
     -- the tool's data folder is data/ in its folder of OpenECS's folder, the same from C and from Lua; a test's is in its own home
     -- (OpenECS DESIGN 16, 17.5), and it is made when it is first asked for
