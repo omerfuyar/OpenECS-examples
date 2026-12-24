@@ -43,7 +43,7 @@ local Cube = {}
 Cube.__index = Cube
 
 function Cube.create(panel)
-  return setmetatable({ panel = panel, turn = 0.6, dragging = nil, drawn = 0 }, Cube)
+  return setmetatable({ panel = panel, turn = 0.6, turning = false, drawn = 0 }, Cube)
 end
 
 function Cube:draw(surface)
@@ -65,15 +65,18 @@ function Cube:draw(surface)
   draw.lines(surface, points, EDGES, 2, "accent")
 end
 
--- a drag across turns the cube
+-- a drag across turns the cube, past the screen's edges too, as the pointer is locked to the panel meanwhile. Where it cannot be locked, the cube turns up to them
 function Cube:event(event)
   if event.type == "pointerDown" and event.button == 1 then
-    self.dragging = event.x
+    self.turning = true
+    self.panel:lockPointer()
   elseif event.type == "pointerUp" then
-    self.dragging = nil
-  elseif event.type == "pointerMove" and self.dragging then
-    self.turn += (event.x - self.dragging) * 0.01
-    self.dragging = event.x
+    self.turning = false
+    self.panel:unlockPointer()
+  elseif event.type == "pointerUnlocked" then
+    self.turning = false
+  elseif event.type == "pointerMove" and self.turning then
+    self.turn += event.moveX * 0.01
     self.panel:redraw()
   end
 end

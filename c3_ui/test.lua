@@ -279,5 +279,14 @@ return {
     test.move(barX, panel.y + list.y - 400)
     test.release(barX, panel.y + list.y - 400)
     test.match(listHasPixels(), true, "dragging the scrollbar thumb far above the panel keeps items visible")
+
+    -- a panel whose plugin reloads shows the usual pointer, not the shape that its old code asked for
+    local count = test.panel(1).test.rects.count
+    test.move(panel.x + count.x + count.width / 2, panel.y + count.y + count.height / 2)
+    test.match(test.panel(1).test.cursor, "resizeX", "the pointer over the number")
+    test.setSetting("ecs.reloadPlugins", true)
+    test.call("ecs.panel.reloadPlugin")
+    test.wait()
+    test.match(test.panel(1).test.cursor, "default", "the pointer after the plugin reloaded")
   end,
 }

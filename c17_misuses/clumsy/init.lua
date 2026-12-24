@@ -22,12 +22,16 @@ ecs.panel.registerType({
 })
 
 -- an error in a panel's callback is no misuse: the panel fails alone, and the plugin goes on. The card in its place shows the error, with a button that
--- restarts the panel from the state it saved last
+-- restarts the panel from the state it saved last. What the panel asked for goes with it, such as the pointer that it locked, so the user can press that button
 ecs.panel.registerType({
   name = "glass",
   title = "Glass",
-  event = function(_, event)
+  create = function(created)
+    return created
+  end,
+  event = function(glass, event)
     if event.type == "pointerDown" then
+      glass:lockPointer()
       error("the glass breaks at a touch")
     end
   end,
@@ -77,7 +81,7 @@ ecs.service.register({
       end
     end,
   },
-  -- a failure is not a mistake, as no plugin can know what the clipboard holds: the call gives nil and why, and the plugin goes on
+  -- a failure is not a mistake, as no plugin can know what the clipboard holds, or whether the user works in its panel: the call gives nil and why, and the plugin goes on
   readClipboard = {
     sig = "string()",
     doc = "Read a drawing from the clipboard, and say in the log why there is none\n@return The drawing, or why there is none",
@@ -87,6 +91,15 @@ ecs.service.register({
         ecs.log.warn(("No drawing is pasted: %s."):format(reason))
       end
       return drawing or reason
+    end,
+  },
+  lockPointer = {
+    sig = "string()",
+    doc = "Lock the pointer to the plugin's panel, and give it back\n@return Why it cannot be locked, or an empty text",
+    fn = function()
+      local locked, reason = panel:lockPointer()
+      panel:unlockPointer()
+      return locked and "" or reason
     end,
   },
 })

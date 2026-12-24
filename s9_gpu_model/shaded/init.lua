@@ -127,8 +127,8 @@ end
 local Shaded = {}
 Shaded.__index = Shaded
 
-function Shaded.create()
-  return setmetatable({ turn = 0.6, tilt = 0.3, distance = 5.5, drawn = 0, dragging = nil, labelParts = 0 }, Shaded)
+function Shaded.create(panel)
+  return setmetatable({ panel = panel, turn = 0.6, tilt = 0.3, distance = 5.5, drawn = 0, dragging = false, labelParts = 0 }, Shaded)
 end
 
 function Shaded:draw(surface, seconds)
@@ -180,16 +180,19 @@ function Shaded:draw(surface, seconds)
   gpu.line(surface, width * 0.1, height - 12, width * 0.9, height - 12, 2, "accent")
 end
 
--- a drag turns and tilts the model; the wheel moves it nearer or farther
+-- a drag turns and tilts the model, past the screen's edges too, as the pointer is locked to the panel meanwhile; the wheel moves it nearer or farther
 function Shaded:event(event)
   if event.type == "pointerDown" and event.button == 1 then
-    self.dragging = { x = event.x, y = event.y }
+    self.dragging = true
+    self.panel:lockPointer()
   elseif event.type == "pointerUp" then
-    self.dragging = nil
+    self.dragging = false
+    self.panel:unlockPointer()
+  elseif event.type == "pointerUnlocked" then
+    self.dragging = false
   elseif event.type == "pointerMove" and self.dragging then
-    self.turn += (event.x - self.dragging.x) * 0.01
-    self.tilt = math.max(-1.5, math.min(1.5, self.tilt + (event.y - self.dragging.y) * 0.01))
-    self.dragging = { x = event.x, y = event.y }
+    self.turn += event.moveX * 0.01
+    self.tilt = math.max(-1.5, math.min(1.5, self.tilt + event.moveY * 0.01))
   elseif event.type == "wheel" then
     self.distance = math.max(2, math.min(12, self.distance - event.scrollY * 0.5))
   end

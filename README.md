@@ -19,6 +19,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c15_board`: a board of blocks and wires, built with ui's board in Lua and in C: choosing, moving, wiring and zooming, a frame that moves with the blocks inside it, and a refused wire that says why by the pointer.
 - `c16_components`: a component of ui's elements shown twice, in Lua and in C: ids kept apart by a scope, each counter's state kept by ui, a section that builds its body only while open, `disabled` passed down, a drop on a property, and a panel type's `afterShow` and `beforeEvent`.
 - `c17_misuses`: mistakes in what a plugin gives the core, from Lua and from C, and what the core says of each; and a panel that fails, with the card in its place.
+- `c18_pointer_lock`: a view that the mouse turns while the pointer is locked to its panel, in Lua and in C, and everything that gives the pointer back.
 - `s1_terminal`: textgrid.
 - `s2_media`: the loaders image and audio, with draw and mixer.
 - `s3_network`: net, over TCP and UDP, and a connection watched so its answer is taken as it arrives.

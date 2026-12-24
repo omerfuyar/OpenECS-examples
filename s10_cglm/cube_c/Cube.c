@@ -18,9 +18,7 @@ typedef struct Cube
 {
     ECSPanel panel;
     f32 turn;
-    f32 scale; // the surface's at the last draw, as events give positions in its pixels
-    bool dragging;
-    f32 dragX; // where the drag was at its last event, in layout units
+    bool turning; // a drag turns it
 } Cube;
 
 /// @brief The matrix that takes a corner to the view: the cube turns around the vertical axis and leans, then the camera and the perspective see it.
@@ -46,7 +44,7 @@ static void CubeMatrix(f32 turn, CglmMat4 *retMatrix)
 /// number picks -1 or 1 on one axis.
 static void CubeProject(const CglmMat4 *matrix, usz i, CglmVec3 *retPoint)
 {
-    const CglmVec3 corner = {(i & 1) ? 1.0f : -1.0f, (i & 2) ? 1.0f : -1.0f, (i & 4) ? 1.0f : -1.0f};
+    const CglmVec3 corner = {(i & 1u) ? 1.0f : -1.0f, (i & 2u) ? 1.0f : -1.0f, (i & 4u) ? 1.0f : -1.0f};
     const CglmVec4 viewport = {0.0f, 0.0f, 1.0f, 1.0f};
     CGLM.project(&corner, matrix, &viewport, retPoint);
 }
@@ -63,7 +61,7 @@ static SHUResult CubeCreate(ECSPanel panel, const ECSValue *savedState, u32 vers
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Cube){.panel = panel, .turn = 0.6f, .scale = 1.0f};
+    *state = (Cube){.panel = panel, .turn = 0.6f};
     *retState = state;
     return SHUResult_Ok;
 }
@@ -77,8 +75,6 @@ static void CubeDraw(void *data, ECSSurface *surface, f64 seconds)
 {
     (void)seconds;
     Cube *state = data;
-    state->scale = surface->scale;
-
     f32 width = (f32)surface->width / surface->scale, height = (f32)surface->height / surface->scale;
     ECSColor background = 0, accent = 0;
     ECSColor_Parse("#101418", &background);
@@ -103,25 +99,30 @@ static void CubeDraw(void *data, ECSSurface *surface, f64 seconds)
     DRAW.lines(surface, cs(points, sizeof(points)), cs((void *)EDGES, sizeof(EDGES)), 2.0f, accent);
 }
 
-// a drag across turns the cube
+// a drag across turns the cube, past the screen's edges too, as the pointer is locked to the panel meanwhile
 static void CubeEvent(void *data, const ECSPanelEvent *event)
 {
     Cube *state = data;
-    f32 x = event->pointer.x / state->scale;
 
     if (event->type == ECSPanelEventType_PointerDown && event->pointer.button == 1)
     {
-        state->dragging = true;
-        state->dragX = x;
+        // where the pointer cannot be locked, the cube turns up to the screen's edges
+        state->turning = true;
+        SHUResult locked = ECSPanel_LockPointer(state->panel);
+        (void)locked;
     }
     else if (event->type == ECSPanelEventType_PointerUp)
     {
-        state->dragging = false;
+        state->turning = false;
+        ECSPanel_UnlockPointer(state->panel);
     }
-    else if (event->type == ECSPanelEventType_PointerMove && state->dragging)
+    else if (event->type == ECSPanelEventType_PointerUnlocked)
     {
-        state->turn += (x - state->dragX) * 0.01f;
-        state->dragX = x;
+        state->turning = false;
+    }
+    else if (event->type == ECSPanelEventType_PointerMove && state->turning)
+    {
+        state->turn += event->pointer.moveX * 0.01f;
         ECSPanel_Redraw(state->panel);
     }
 }
