@@ -43,5 +43,15 @@ return {
     test.waitUntil(function() return state().quietGot == 60 end, 5, "every small message")
     test.match(state().quietTold >= 25, true, "they arrived one by one: " .. state().quietTold .. " arrivals of 40")
     test.match(type(state().badHost) == "string" and state().badHost ~= "", true, "why a host that does not resolve cannot listen")
+
+    -- a plugin that stops lets its connections and servers go at once (OpenECS DESIGN 9.10), so when it is reloaded, as after each change of its
+    -- files, it listens on the same port again, and a line comes back as before
+    test.setSetting("ecs.reloadPlugins", true)
+    test.call("ecs.panel.reloadPlugin")
+    test.wait()
+    test.waitUntil(function() return state().connected end, 5, "the connection after a reload")
+    test.text("again")
+    test.key("Return")
+    test.match(waitFor(test, "< AGAIN"), { "Listening on port 47200", "> again", "< AGAIN" }, "the log after a reload")
   end,
 }
