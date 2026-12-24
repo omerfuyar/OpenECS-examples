@@ -2,7 +2,7 @@
 -- the tally in Lua and in C, each with its own history, beside the History panel, which shows the focused one's
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "history_both",
   version = "0.1.0",
   app = { id = "openecs.example.history_both", name = "Two histories" },

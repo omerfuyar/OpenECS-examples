@@ -1,7 +1,7 @@
 -- a console behind another tab, and a console that shows errors alone, behind a tab too
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "console-badge",
   version = "0.1.0",
   app = { id = "openecs.example.console-badge", name = "Console's badge" },

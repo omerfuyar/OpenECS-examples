@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/s20_syntax/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "syntax",
   version = "0.1.0",
   app = { id = "openecs.example.syntax", name = "Syntax" },

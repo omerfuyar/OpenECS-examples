@@ -1,7 +1,7 @@
 -- the runner and a console without the setting console.sort, which shows the newest entries first
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "console-sort",
   version = "0.1.0",
   app = { id = "openecs.example.console-sort", name = "Console's order" },

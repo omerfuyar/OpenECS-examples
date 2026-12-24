@@ -2,7 +2,7 @@
 -- A tool made of one plugin of its own and the first-party plugins that every tool has: the settings window, the panel list and the launcher.
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "first party",
   version = "0.1.0",
   app = { id = "openecs.example.firstParty", name = "First party" },

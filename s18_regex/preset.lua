@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/s18_regex/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "regex",
   version = "0.1.0",
   app = { id = "openecs.example.regex", name = "Regex" },

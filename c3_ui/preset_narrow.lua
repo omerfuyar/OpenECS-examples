@@ -1,7 +1,7 @@
 -- the controls in Lua and in C, each in a narrow panel, side by side, with the controls in Lua again beside them
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "ui-narrow",
   version = "0.1.0",
   app = { id = "openecs.example.ui-narrow", name = "Narrow controls" },

@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --fresh --preset examples/s26_history/preset_c.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "history_c",
   version = "0.1.0",
   app = { id = "openecs.example.history_c", name = "History in C" },

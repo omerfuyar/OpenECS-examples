@@ -2,7 +2,7 @@
 -- Run it with: OpenECS --preset examples/c15_board/preset_pixels.lua
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "board-pixels",
   version = "0.1.0",
   app = { id = "openecs.example.board", name = "Board" },

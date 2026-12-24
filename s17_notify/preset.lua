@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/s17_notify/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "notify",
   version = "0.1.0",
   app = { id = "openecs.example.notify", name = "Notify" },

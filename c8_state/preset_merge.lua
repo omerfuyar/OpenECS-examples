@@ -2,7 +2,7 @@
 -- in a group of its own, and the workspace Extra, since saved/merged.lua was saved; the plugin list it had then too.
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "merge",
   version = "0.2.0",
   app = { id = "openecs.example.merge", name = "Merge" },

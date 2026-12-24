@@ -2,7 +2,7 @@
 -- Drag a colour from the palette to the sample, or drop files on the sample from a file manager.
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "dragdrop",
   version = "0.1.0",
   app = { id = "openecs.example.dragdrop", name = "Drag and drop" },

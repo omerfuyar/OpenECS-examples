@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --preset examples/s21_video/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "video",
   version = "0.1.0",
   app = { id = "openecs.example.video", name = "Video" },

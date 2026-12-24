@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --fresh --preset examples/s11_parse/preset.lua
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "parse",
   version = "0.1.0",
   app = { id = "openecs.example.parse", name = "Formats" },

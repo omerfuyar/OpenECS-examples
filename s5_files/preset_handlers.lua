@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --fresh --preset examples/s5_files/preset_handlers.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "shelf",
   version = "0.1.0",
   app = { id = "openecs.example.shelf", name = "Shelf" },

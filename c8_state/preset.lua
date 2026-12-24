@@ -3,7 +3,7 @@
 -- The setting is off by default; any session saved with File, Save keeps them too.
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "state",
   version = "0.1.0",
   app = { id = "openecs.example.state", name = "State" },

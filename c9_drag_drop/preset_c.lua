@@ -2,7 +2,7 @@
 -- The palette of preset.lua beside the sample written in C.
 ---@type ecs.Preset
 return {
-  format = 1,
+  format = 5,
   name = "dragdrop-c",
   version = "0.1.0",
   app = { id = "openecs.example.dragdrop.c", name = "Drag and drop in C" },

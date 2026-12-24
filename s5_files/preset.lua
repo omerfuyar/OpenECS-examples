@@ -1,7 +1,7 @@
 -- Run it with: OpenECS --fresh --preset examples/s5_files/preset.lua
 ---@type ecs.Preset
 return {
-  format = 3,
+  format = 5,
   name = "files",
   version = "0.1.0",
   app = { id = "openecs.example.files", name = "Files" },
