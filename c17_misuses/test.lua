@@ -4,6 +4,9 @@ return {
   run = function(test)
     -- a failure is not a mistake: the call gives nil and why
     test.match(test.call("clumsy.readClipboard"), "the clipboard holds no 'application/x-clumsy-drawing'", "why nothing is pasted")
+    test.match(test.call("clumsy.lockPointer"), "", "a panel with the focus locks the pointer")
+    test.call("ecs.layout.focusRight")
+    test.match(test.call("clumsy.lockPointer"):find("the panel does not have the focus", 1, true) ~= nil, true, "why one without the focus cannot")
     test.match(test.misuses(), {}, "which no check reports")
     test.wait()
     test.match(test.panel(1).fault, nil, "and the plugin goes on")
