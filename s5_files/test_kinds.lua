@@ -81,8 +81,8 @@ return {
     test.call("fs.write", folder .. "shopping.list", "Milk.\n")
     test.call("fs.copy", folder .. "../../../s22_viewer/gallery/halves.png", folder .. "halves.png")
     test.waitUntil(function()
-      return state().icons["shopping.list"] and state().icons["halves.png"]
-    end, 5, "the tiles of a list and an image")
+      return state().icons["shopping.list"] and state().icons["halves.png"] == "image"
+    end, 5, "the tiles of a list and an image, whose picture is read in the background")
     test.match(state().icons, { ["shopping.list"] = "fileData", ["halves.png"] = "image", ["apples.txt"] = "fileText" }, "the tiles' pictures")
 
     -- New offers each kind that a plugin makes, by name: kinds_c's lists, then notes; a maker that fails says why in the panel

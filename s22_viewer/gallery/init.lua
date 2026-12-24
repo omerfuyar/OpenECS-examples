@@ -54,7 +54,8 @@ ecs.service.register({
 })
 
 -- a view of its own, registered from Lua, as ../bytes_c registers one from C: a palette, a text of one colour on each line, as #RRGGBB, shows a
--- swatch of each. The kind of its files names the view, and the view goes when the gallery stops (OpenECS-std DESIGN 30)
+-- swatch of each; a line may name a PNG file beside the palette, such as the picture that the colours are from, which shows among them, as it is
+-- on disk at each show (OpenECS-std DESIGN 5). The kind of its files names the view, and the view goes when the gallery stops (OpenECS-std DESIGN 30)
 fs.registerKind({ name = "gallery", label = "Palette", extensions = { "palette" }, icon = "fileData", view = "palette" }, nil, nil)
 
 viewer.registerView(ecs.plugin.name, "palette", function(path)
@@ -62,20 +63,22 @@ viewer.registerView(ecs.plugin.name, "palette", function(path)
   if not text then
     return nil, ecs.fail(err)
   end
-  local colors = {}
-  for color in text:gmatch("#%x%x%x%x%x%x") do
-    colors[#colors + 1] = color
+  local palette = { count = 0 }
+  for line in text:gmatch("[^\r\n]+") do
+    local color, picture = line:match("^#%x%x%x%x%x%x"), line:match("^[^/\\]+%.png$")
+    palette[#palette + 1] = color or picture and path:gsub("[^/\\]*$", "") .. picture
+    palette.count += color and 1 or 0
   end
   -- a palette without colours is not shown as one, so the viewer shows its size
-  return #colors > 0 and colors or false
-end, function(colors)
+  return palette.count > 0 and palette or false
+end, function(palette)
   local swatches = {}
-  for i, color in ipairs(colors) do
-    swatches[i] = ui.column({ width = 48, height = 48, background = color }, {})
+  for i, item in ipairs(palette) do
+    swatches[i] = item:sub(1, 1) == "#" and ui.column({ width = 48, height = 48, background = item }, {}) or ui.image(item, { width = 48, height = 48 })
   end
   return ui.row({ gap = 8 }, swatches)
-end, nil, function(colors)
-  return ("%d colours"):format(#colors)
+end, nil, function(palette)
+  return ("%d colours"):format(palette.count)
 end)
 
 -- the tool's own buttons in the title bar, after the core's menus: a label may be a symbol, and the slideshow's button shows on while
