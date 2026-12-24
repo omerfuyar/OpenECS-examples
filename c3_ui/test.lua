@@ -18,8 +18,8 @@ return {
     test.move(corner.x + 5, corner.y + 5)
     test.match(test.tooltip(), nil, "the tooltip goes when the pointer leaves")
 
-    -- an icon that ui does not know is a misuse, in an icon element and in a span, and so is a dropdown's choice that is not a text: the
-    -- call fails with what the check says
+    -- an icon that ui does not know is a misuse, in an icon element and in a span, and so are a dropdown's choice that is not a text, and lines
+    -- in a field that holds one: the call fails with what the check says
     local function problem(...)
       local called, said = pcall(test.call, ...)
       return not called and tostring(said) or "no misuse"
@@ -33,7 +33,13 @@ return {
         and problem("ui.registerIcon", "test.bad", "###\n#.#\n###"):find("not a square of 4 to 64", 1, true) ~= nil
         and problem("ui.registerIcon", "test.bad", "<svg><circle r='2'/></svg>"):find("an SVG icon needs a viewBox", 1, true) ~= nil,
     }, { true, true, true, true }, "the misuses of icons, of their registration and of a dropdown's choices")
-    test.match(#test.misuses(), 6, "the misuses, each once")
+    test.match({
+      problem("ui.field", "", { id = "lines", wrap = true, secret = true }):find("A secret holds one line", 1, true) ~= nil,
+      problem("ui.number", 1, { id = "lines", maxLines = 2 }):find("A number holds one line", 1, true) ~= nil,
+      problem("ui.search", "", { wrap = true }):find("A search holds one line", 1, true) ~= nil,
+      problem("ui.field", "", { id = "lines", maxLines = 0 }):find("maxLines is a number of lines, 1 or more", 1, true) ~= nil,
+    }, { true, true, true, true }, "the misuses of a field's lines")
+    test.match(#test.misuses(), 10, "the misuses, each once")
 
     -- a number field shows the number that it is given, also one that its limits or its step leave out, as a file may hold one
     local function shown(value)
