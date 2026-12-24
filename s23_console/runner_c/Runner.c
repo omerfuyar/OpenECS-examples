@@ -8,7 +8,7 @@
 static struct
 {
     ConsoleFunctions console;
-    i32 followed; // the robot whose link was clicked last
+    i32 followed; // the robot whose link was clicked last, since the last entry
 } RUNNER = {0};
 
 // a click on a link gives what the link holds as its link: here a robot's number
@@ -35,6 +35,7 @@ static SHUResult RunnerAddLink(ECSValue *links, const char *text, const char *to
 static void RunnerAdd(void)
 {
     ECSValue *links = nullptr;
+    RUNNER.followed = 0;
 
     if (ECSValue_Create(&links) != SHUResult_Ok)
     {
@@ -62,6 +63,6 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSPlugin_Register(plugin, &desc));
     SHU_ReturnResult(ConsoleFunctions_Get(plugin, &RUNNER.console));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "add", (ECSFunction)RunnerAdd, "void()", "Add an entry with a link to each of two robots"));
-    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "followed", (ECSFunction)RunnerFollowed, "int()", "Give the number of the robot whose link was clicked last, or 0"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "followed", (ECSFunction)RunnerFollowed, "int()", "Give the number of the robot whose link was clicked since the last entry, or 0"));
     return SHUResult_Ok;
 }

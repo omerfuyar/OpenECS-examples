@@ -4,10 +4,12 @@ return {
   run = function(test)
     -- gltf registers the models it reads as a kind of fs's, which tools such as the files panel ask (OpenECS-std DESIGN 10)
     test.match(test.call("fs.kindOf", "cube.glb"), { name = "gltf", label = "Model", extensions = { "gltf", "glb" } }, "gltf's kind")
-    test.wait(0.3)
-    local state = test.session().workspaces[1].windows[1].panels[1].state
+    local state
+    test.waitUntil(function()
+      state = test.session().workspaces[1].windows[1].panels[1].state
+      return state.drawn > 1
+    end, 10, "the second frame")
     test.match({ state.vertices, state.triangles }, { 8, 12 }, "the cube")
-    assert(state.drawn > 1, "frames drawn: " .. tostring(state.drawn))
     -- an image inside the model has no file, only its type
     test.match(state.texture, { mimeType = "image/png", width = 16, height = 16 }, "the texture inside the .glb")
 

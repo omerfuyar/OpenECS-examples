@@ -1,6 +1,7 @@
 -- Panels that show the ticks of the ticker plugin, and how many panels opened. Events connect plugins that do not call each other.
 
 local ecs = require("ecs")
+local heard = require("heard_c")
 
 local listeners = {} -- every open listener, by its panel
 local opened = 0
@@ -46,6 +47,40 @@ ecs.event.subscribe("listener.noted", function()
   collectgarbage()
   noted += 1
 end)
+
+-- an event of a C plugin lends an object of its own by a handle, which Lua may keep: the object lives until Lua lets the last handle go. One
+-- that the plugin freed while the event waited is not there, in place of a handle that nothing stands behind
+local marks, missing = {}, 0
+
+ecs.event.subscribe("heard_c.marked", function(_, value)
+  marks[#marks + 1] = value.mark
+  missing += value.mark == nil and 1 or 0
+end)
+
+ecs.service.register({
+  marked = {
+    sig = "string()",
+    doc = "Gives the numbers of the marks that the listener keeps",
+    fn = function()
+      local numbers = {}
+
+      for i, mark in ipairs(marks) do
+        numbers[i] = heard.number(mark)
+      end
+
+      return table.concat(numbers, " ")
+    end,
+  },
+  -- a handle is let go when Lua's collector takes it
+  unmark = {
+    sig = "void()",
+    doc = "Let the kept marks go",
+    fn = function()
+      marks = {}
+      collectgarbage()
+    end,
+  },
+})
 
 -- subscribe after the plugin that declares the event has loaded; the subscription lasts until it is cancelled
 ecs.event.subscribe("ticker.tick", function(_, ticks)
@@ -108,7 +143,7 @@ function Listener:destroy()
 end
 
 function Listener:saveState()
-  return { ticks = self.ticks, renewed = renewed, noted = noted, logged = logged, echoed = echoed }
+  return { ticks = self.ticks, renewed = renewed, noted = noted, logged = logged, echoed = echoed, missing = missing }
 end
 
 function Listener:draw(surface)

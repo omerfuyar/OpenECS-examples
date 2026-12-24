@@ -1,6 +1,7 @@
 -- Ctrl+E exports a canvas as a PPM image, to a file that the system's save dialog chooses; a test answers that dialog itself
 
 local folder = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local isWhole = dofile(folder .. "ppm.lua")
 
 return {
   preset = "preset.lua",
@@ -22,10 +23,7 @@ return {
     os.remove(path)
     test.key("Ctrl+E")
     test.fileDialog({ path })
-    local file = assert(io.open(path, "rb"), "the image is written")
-    local header = file:read(2)
-    file:close()
-    test.match(header, "P6", "the image is a PPM")
+    test.match(isWhole(path), true, "the image is written")
 
     -- Ctrl+O imports strokes with an open dialog that starts at the last export's file: the systems' open dialogs start in a folder, so
     -- the core gives the file's folder (OpenECS DESIGN 7.7), from Lua and from C alike
@@ -36,9 +34,10 @@ return {
     test.call("ecs.workspace.switch1")
     local cCanvas = test.rect(test.session().workspaces[1].windows[1][1].panels[1].id)
     test.drag(cCanvas.x + 50, cCanvas.y + 60, cCanvas.x + 200, cCanvas.y + 150)
+    os.remove(path)
     test.key("Ctrl+E")
     test.fileDialog({ path })
-    test.wait(0.5)
+    test.waitUntil(function() return isWhole(path) end, 10, "the C canvas's image, which a worker writes")
     test.key("Ctrl+O")
     test.match(test.fileDialog(), { type = "openFile", location = folder }, "and from C")
     test.fileDialog({})

@@ -46,9 +46,22 @@ return {
       return panel.x + 216 + 88 * (i - 1), panel.y + 96
     end
     local besideTiles = { panel.x + 300, panel.y + panel.height - 20 }
+    -- waits until the grid has a tile of a file, by its path in the folder, or none: the panel follows the folder through fs's watch
+    local function waitForTile(path, there)
+      test.waitUntil(function()
+        return (state().icons[path] ~= nil) == there
+      end, 5, path .. (there and " in the grid" or " gone from the grid"))
+    end
 
-    test.wait(0.3)
+    waitForTile("plumber.txt", true)
     local plumber = read("plumber.txt")
+
+    -- the copies that other runs of the tool kept for their undo, each run's in a folder named by its process id: the id of the system's first
+    -- program stands for a run that goes on, and one that no program has for a run that ended
+    local kept = test.panel(idOf("notes.opened")).state.data .. "files/kept/"
+    local goesOn, ended = kept .. (package.config:sub(1, 1) == "\\" and "4/" or "1/"), kept .. "999999999/"
+    assert(test.call("fs.write", goesOn .. "1/note.txt", "Kept.\n"))
+    assert(test.call("fs.write", ended .. "1/note.txt", "Left.\n"))
 
     -- Delete, while the grid has the keys, deletes the chosen file after asking, as the menu's Delete does; Ctrl+Z brings it back as it was,
     -- and Ctrl+Y deletes it again
@@ -61,6 +74,9 @@ return {
       return not exists("plumber.txt")
     end, 5, "Delete deletes the chosen file")
     test.match(records(), { "Delete plumber.txt" }, "the delete is a record of the tool's history")
+    test.match({ test.call("fs.info", goesOn .. "1/note.txt") ~= nil, test.call("fs.info", ended) ~= nil }, { true, false },
+      "the first copy leaves those of a run that goes on, and removes those of one that ended")
+    test.call("fs.remove", goesOn)
     test.key("Ctrl+Z")
     test.waitUntil(function()
       return exists("plumber.txt")
@@ -74,7 +90,7 @@ return {
     test.waitUntil(function()
       return exists("plumber.txt")
     end, 5, "and Ctrl+Z brings it back again")
-    test.wait(0.3)
+    waitForTile("plumber.txt", true)
 
     -- F2 renames the chosen file through the name field; Ctrl+Z gives it its name back
     test.click(tile(2))
@@ -101,7 +117,7 @@ return {
     test.waitUntil(function()
       return exists("apples.txt")
     end, 5, "and back")
-    test.wait(0.3)
+    waitForTile("apples.txt", true)
 
     -- New makes a note with the tool's make, which adds its ending; Ctrl+Z takes the note away, and Ctrl+Y brings it back with what it held
     test.click(besideTiles[1], besideTiles[2], 3)
@@ -123,7 +139,7 @@ return {
     end, 5, "Ctrl+Y brings it back")
     test.match(read("milk.txt"), "A new note.\n", "with what it held")
     test.call("fs.remove", folder .. "milk.txt")
-    test.wait(0.3)
+    waitForTile("milk.txt", false)
 
     -- a tile dragged onto a folder's tile in the grid moves its file into the folder; Ctrl+Z moves it back
     test.click(tile(2))
@@ -138,7 +154,7 @@ return {
     test.waitUntil(function()
       return exists("apples.txt") and not exists("fruit/apples.txt")
     end, 5, "Ctrl+Z moves it back")
-    test.wait(0.3)
+    waitForTile("apples.txt", true)
 
     -- New folder, then a file in it; Delete on the folder chosen in the tree deletes it with all in it, and Ctrl+Z brings both back
     test.click(besideTiles[1], besideTiles[2], 3)
@@ -150,7 +166,7 @@ return {
       return exists("box")
     end, 5, "New folder makes box")
     assert(test.call("fs.write", folder .. "box/inside.txt", "Inside.\n"))
-    test.wait(0.5)
+    waitForTile("box", true)
     -- box is the tree's second row, before fruit
     test.click(row(2))
     test.match(state(), { treeChosen = "box" }, "a click chooses box in the tree")

@@ -80,12 +80,9 @@ return {
     -- the files panel's tiles take their pictures from the kinds: a list's is kinds_c's icon, and an image's a small picture of it
     test.call("fs.write", folder .. "shopping.list", "Milk.\n")
     test.call("fs.copy", folder .. "../../../s22_viewer/gallery/halves.png", folder .. "halves.png")
-    for _ = 1, 100 do
-      if state().icons["shopping.list"] and state().icons["halves.png"] then
-        break
-      end
-      test.wait(0.05)
-    end
+    test.waitUntil(function()
+      return state().icons["shopping.list"] and state().icons["halves.png"]
+    end, 5, "the tiles of a list and an image")
     test.match(state().icons, { ["shopping.list"] = "fileData", ["halves.png"] = "image", ["apples.txt"] = "fileText" }, "the tiles' pictures")
 
     -- New offers each kind that a plugin makes, by name: kinds_c's lists, then notes; a maker that fails says why in the panel

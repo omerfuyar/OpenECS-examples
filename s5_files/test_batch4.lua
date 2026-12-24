@@ -34,10 +34,26 @@ return {
     assert(test.call("fs.write", folder .. "sub/deep/bottom.txt", "Bottom.\n"))
     assert(test.call("fs.write", folder .. "sub/other/side.txt", "Side.\n"))
     test.call("files.setFolder", folder)
-    test.wait(0.2)
+    -- box, sub and the three files; the panel follows the folder through fs's watch
+    local function waitForTiles()
+      test.waitUntil(function()
+        return state().count == 5
+      end, 5, "the grid's five tiles")
+    end
+    waitForTiles()
 
-    local function exists(path)
-      return test.call("fs.info", folder .. path) ~= nil
+    -- waits until files are where a test expects them, by their paths in the folder, and where they are not
+    local function waitForFiles(there, gone, message)
+      test.waitUntil(function()
+        local right = true
+        for _, path in ipairs(there) do
+          right = right and test.call("fs.info", folder .. path) ~= nil
+        end
+        for _, path in ipairs(gone) do
+          right = right and test.call("fs.info", folder .. path) == nil
+        end
+        return right
+      end, 5, message)
     end
 
     local function row(i)
@@ -105,13 +121,10 @@ return {
     clickTile(4, 1, "Shift") -- alpha.txt, beta.txt
     local x1, y1 = tile(1) -- box folder tile
     test.drag(x3, y3, x1, y1)
-    test.wait(0.2)
-    test.match({ exists("box/alpha.txt"), exists("box/beta.txt"), exists("alpha.txt"), exists("beta.txt") },
-      { true, true, false, false }, "dragging selected tile moves all selected items into folder")
+    waitForFiles({ "box/alpha.txt", "box/beta.txt" }, { "alpha.txt", "beta.txt" }, "dragging selected tile moves all selected items into folder")
     test.key("Ctrl+Z")
-    test.wait(0.2)
-    test.match({ exists("alpha.txt"), exists("beta.txt"), exists("box/alpha.txt"), exists("box/beta.txt") },
-      { true, true, false, false }, "Ctrl+Z undoes multi-item move together")
+    waitForFiles({ "alpha.txt", "beta.txt" }, { "box/alpha.txt", "box/beta.txt" }, "Ctrl+Z undoes multi-item move together")
+    waitForTiles()
 
     -- 4. Atomic multi-file Delete + single Ctrl+Z undo.
     clickTile(4)
@@ -119,11 +132,10 @@ return {
     test.key("Delete")
     test.match(test.dialog(), { title = "Delete 2 items" }, "Delete asks once for 2 items")
     test.key("Return")
-    test.wait(0.2)
-    test.match({ exists("beta.txt"), exists("gamma.txt") }, { false, false }, "both files deleted together")
+    waitForFiles({}, { "beta.txt", "gamma.txt" }, "both files deleted together")
     test.key("Ctrl+Z")
-    test.wait(0.2)
-    test.match({ exists("beta.txt"), exists("gamma.txt") }, { true, true }, "Ctrl+Z restores both deleted files together")
+    waitForFiles({ "beta.txt", "gamma.txt" }, {}, "Ctrl+Z restores both deleted files together")
+    waitForTiles()
 
     -- 5. External DragOver / DragLeave target feedback across folder tile, file tile, empty grid, tree row, and breadcrumb.
     test.dropOver(tile(2)) -- sub folder tile

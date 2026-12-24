@@ -166,13 +166,31 @@ return {
     test.click(log.x + 400, log.y + 102)
     test.click(log.x + 400, log.y + 102)
     test.match(test.call("runner_c.followed"), 7, "C gets what the first link holds")
+
+    -- the console keeps the C function with the entry: while its plugin is disabled, and once it started again, with a function of its own, a
+    -- double click on the old entry runs nothing
+    test.call("runner_c.add")
+    test.match(test.call("runner_c.followed"), 0, "no link is clicked since the entry came again")
+    test.wait(0.5)
+    local errors = #test.errors()
+    for _, set in ipairs({ "runner.disable", "runner.enable" }) do
+      test.call(set)
+      test.wait()
+      test.click(log.x + 400, log.y + 102)
+      test.click(log.x + 400, log.y + 102)
+      test.match(test.panel(logId).test.chosen, "Two robots met.", "the entry of a plugin after " .. set)
+      test.match(#test.errors(), errors, "the errors after " .. set)
+      test.wait(0.5)
+    end
+    test.match(test.call("runner_c.followed"), 0, "the plugin that started again got no link")
     test.click(log.x + log.width - 34, log.y + 16)
 
-    -- a long console builds only the entries in view, and follows the last; Up chooses the entries above, which were not built, and
-    -- scrolls to each
+    -- a long console builds only the entries in view, and follows the last, also after an entry that wraps into many lines; Up chooses the
+    -- entries above, which were not built, and scrolls to each
+    test.call("console.add", ("A long line. "):rep(100), "info", nil, "program")
     test.call("runner.many")
     test.wait(0.2)
-    test.match(test.panel(logId).test.shown, 500, "the long console's entries")
+    test.match(test.panel(logId).test.shown, 501, "the long console's entries")
     assert(test.panel(logId).test.built < 100, "a long console builds only the entries in view")
     test.click(log.x + 400, log.y + log.height - 20)
     test.match(test.panel(logId).test.chosen, "entry 500", "the long console follows its last entry")
