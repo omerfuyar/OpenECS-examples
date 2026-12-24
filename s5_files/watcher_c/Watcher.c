@@ -10,13 +10,15 @@
 
 #define WATCHER_LINE 256
 
+typedef char WatcherLine[WATCHER_LINE];
+
 static struct
 {
     ECSPlugin plugin;
     FsFunctions fs;
-    void *watch;                // the watch, or nullptr
-    char root[WATCHER_LINE];    // the watched folder, ending with a slash
-    char (*seen)[WATCHER_LINE]; // the changes since the watch began, such as "a/b/note.txt:added"
+    void *watch;       // the watch, or nullptr
+    WatcherLine root;  // the watched folder, ending with a slash
+    WatcherLine *seen; // the changes since the watch began, such as "a/b/note.txt:added"
     usz count;
     usz capacity;
 } WATCHER = {0};
@@ -28,7 +30,7 @@ static void WatcherChanged(const char *folder, const char *name, const char *cha
     if (WATCHER.count == WATCHER.capacity)
     {
         usz capacity = WATCHER.capacity == 0 ? 256 : WATCHER.capacity * 2;
-        char (*seen)[WATCHER_LINE] = realloc(WATCHER.seen, capacity * sizeof(*seen));
+        WatcherLine *seen = realloc(WATCHER.seen, capacity * sizeof(WatcherLine));
 
         if (seen == nullptr)
         {
