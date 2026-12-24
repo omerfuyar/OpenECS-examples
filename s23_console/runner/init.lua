@@ -47,9 +47,11 @@ ecs.service.register({
     ecs.log.error(tostring(message))
   end },
   named = { sig = "void()", doc = "Add an entry that names a setting and a folder, which give it links of themselves", fn = function()
-    -- a short text, as a wrapped entry is what OpenECS's TODO says the long console's check below fails on
     console.add("The setting console.editor opens files in ../runner/.", "info", nil, "program")
   end },
+  -- a plugin may be disabled at any time, by the user or by another plugin, also one whose function the console keeps
+  disable = { sig = "void()", doc = "Disable the runner in C", fn = function() ecs.plugins.disable("runner_c") end },
+  enable = { sig = "void()", doc = "Enable the runner in C", fn = function() ecs.plugins.enable("runner_c") end },
   many = { sig = "void()", doc = "Add 500 entries, numbered on from the last ones", fn = function()
     for _ = 1, 500 do
       numbered += 1

@@ -5,30 +5,53 @@
 #include "fs.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-#define WATCHER_MAX 1024
 #define WATCHER_LINE 256
+
+typedef char WatcherLine[WATCHER_LINE];
 
 static struct
 {
     ECSPlugin plugin;
     FsFunctions fs;
-    void *watch;                          // the watch, or nullptr
-    char root[WATCHER_LINE];              // the watched folder, ending with a slash
-    char seen[WATCHER_MAX][WATCHER_LINE]; // the changes since the watch began, such as "a/b/note.txt:added"
+    void *watch;       // the watch, or nullptr
+    WatcherLine root;  // the watched folder, ending with a slash
+    WatcherLine *seen; // the changes since the watch began, such as "a/b/note.txt:added"
     usz count;
+    usz capacity;
 } WATCHER = {0};
 
 // the folder that a change comes with is the watched folder and the folder inside it, ending with a slash; an empty name is the folder itself, with
 // "overflow" or "gone"
 static void WatcherChanged(const char *folder, const char *name, const char *change)
 {
-    usz length = strlen(WATCHER.root);
-
-    if (WATCHER.count < WATCHER_MAX)
+    if (WATCHER.count == WATCHER.capacity)
     {
-        snprintf(WATCHER.seen[WATCHER.count++], WATCHER_LINE, "%s%s:%s", strncmp(folder, WATCHER.root, length) == 0 ? folder + length : folder, name, change);
+        usz capacity = WATCHER.capacity == 0 ? 256 : WATCHER.capacity * 2;
+        WatcherLine *seen = realloc(WATCHER.seen, capacity * sizeof(WatcherLine));
+
+        if (seen == nullptr)
+        {
+            ECS_LogWarn(WATCHER.plugin, "A change is not kept: out of memory.");
+            return;
+        }
+
+        WATCHER.seen = seen;
+        WATCHER.capacity = capacity;
+    }
+
+    usz length = strlen(WATCHER.root);
+    snprintf(WATCHER.seen[WATCHER.count++], WATCHER_LINE, "%s%s:%s", strncmp(folder, WATCHER.root, length) == 0 ? folder + length : folder, name, change);
+}
+
+static void WatcherStop(void)
+{
+    if (WATCHER.watch != nullptr)
+    {
+        WATCHER.fs.unwatch(WATCHER.watch);
+        WATCHER.watch = nullptr;
     }
 }
 
@@ -36,12 +59,7 @@ static bool WatcherStart(const char *folder, const char **retError)
 {
     *retError = nullptr;
 
-    if (WATCHER.watch != nullptr)
-    {
-        WATCHER.fs.unwatch(WATCHER.watch);
-        WATCHER.watch = nullptr;
-    }
-
+    WatcherStop();
     WATCHER.count = 0;
     snprintf(WATCHER.root, sizeof(WATCHER.root), "%s", folder);
 
@@ -80,10 +98,19 @@ static void WatcherGive(i32 first, ECSValue *retSeen)
     }
 }
 
+// fs, a C plugin, holds the raw pointer to WatcherChanged, which goes with this plugin's library, so the plugin takes it back (OpenECS DESIGN 10.4)
+static void WatcherDestroy(void *data)
+{
+    (void)data;
+    WatcherStop();
+    free(WATCHER.seen);
+    memset(&WATCHER, 0, sizeof(WATCHER));
+}
+
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     WATCHER.plugin = plugin;
-    const ECSPluginDesc desc = {0};
+    const ECSPluginDesc desc = {.Destroy = WatcherDestroy};
     SHU_ReturnResult(ECSPlugin_Register(plugin, &desc));
     SHU_ReturnResult(FsFunctions_Get(plugin, &WATCHER.fs));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "start", (ECSFunction)WatcherStart, "bool(string folder, out string error)", "Watches a folder and the folders inside it, in place of the folder it watched"));

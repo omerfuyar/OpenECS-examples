@@ -22,7 +22,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c18_pointer_lock`: a view that the mouse turns while the pointer is locked to its panel, in Lua and in C, and everything that gives the pointer back.
 - `s1_terminal`: textgrid.
 - `s2_media`: the loaders image and audio, with draw and mixer.
-- `s3_network`: net, over TCP and UDP, and a connection watched so its answer is taken as it arrives.
+- `s3_network`: net, over TCP and UDP, a connection watched so its answer is taken as it arrives, and what net says of connections that fail.
 - `s4_model`: gltf, with draw's lines.
 - `s5_files`: the files panel, and what a tool does with its files, from Lua and from C; fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
 - `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.

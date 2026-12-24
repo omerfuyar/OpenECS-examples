@@ -1,5 +1,6 @@
 -- disabling the primes plugin while its workers count stops them: its panel waits as a placeholder, and enabling the plugin again
--- gives the panel back, which counts again from the start; a worker that fails gives its error, which names the file in the plugin's folder
+-- gives the panel back, which counts again from the start; a worker that fails gives its error, which names the file in the plugin's folder; and a
+-- worker's message that asks the user a question holds the next ones back until the answer
 
 return {
   preset = "preset-switch.lua",
@@ -42,5 +43,22 @@ return {
       return text ~= "" and text
     end, 10, "the error of a worker")
     test.match(failure:match("^[^\n]*"), "switch/parts/steps.lua:5: The worker fails.", "the error of a worker's module")
+
+    test.call("switch.ask")
+    test.waitUntil(function() return test.dialog() end, 10, "the question that the first message asks")
+    test.wait(0.2)
+    test.match(test.call("switch.heard"), "message 1", "the messages, while the question waits")
+    test.key("Return")
+    test.waitUntil(function() return test.call("switch.heard"):find("done") end, 10, "the end of the worker that asked")
+    test.match(test.call("switch.heard"), "message 1, button 1, message 2, message 3, done", "the other messages, after the answer")
+
+    -- a plugin whose start fails after it started a worker, in Lua, or work in the background, in C: its error is told, and nothing of it runs later
+    for _, name in ipairs({ "unlucky", "unlucky_c" }) do
+      test.call("switch.enableNamed", name)
+      test.wait()
+      local errors = test.errors()
+      test.wait(0.3)
+      test.match(#(test.errors()), #errors, "the errors after the failed start of " .. name)
+    end
   end,
 }

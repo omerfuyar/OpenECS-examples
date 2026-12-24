@@ -1,4 +1,5 @@
--- both panels add to the same counter in C, which tells both of each change, and tally.reset sets it back; bonus adds from C through Lua
+-- both panels add to the same counter in C, which tells both of each change, and tally.reset sets it back; bonus adds from C through Lua; and
+-- the counter goes on while tally is disabled, whose function it keeps
 return {
   preset = "preset.lua",
   run = function(test)
@@ -49,5 +50,23 @@ return {
     file:write("kept")
     file:close()
     test.match(os.remove(folder .. "kept.txt"), true, "a file written in the data folder")
+
+    -- the counter keeps tally's function, and C calls it at each change; while tally is disabled, the call runs nothing, so the counter counts
+    -- and nothing fails. Enabled again, tally gives its function anew, beside the old one, which stays silent, so its panels follow
+    test.call("switch.disable")
+    test.wait()
+    test.match(test.panel(1).fault, "the panel's type is missing", "a panel whose plugin is disabled")
+    test.match(test.call("counter.add", "clicks", 2), 17, "the counter without tally")
+    test.wait()
+    test.match(test.errors(), {}, "the errors of a call to a disabled plugin's function")
+    test.call("switch.enable")
+    test.wait()
+    test.match({ test.panel(1).title, test.panel(2).title }, { "Tally (17)", "Tally (17)" }, "the panels after tally is enabled")
+    left = test.rect(1)
+    test.click(left.x + 20, left.y + 20)
+    test.match({ test.panel(1).title, test.call("counter.get", "clicks") }, { "Tally (18)", 18 }, "a click counts once")
+    test.call("bonus.give")
+    test.match(test.panel(2).title, "Tally (28)", "bonus works again too")
+    test.match(test.errors(), {}, "the errors at the end")
   end,
 }

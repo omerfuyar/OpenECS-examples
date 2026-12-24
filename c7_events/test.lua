@@ -1,6 +1,7 @@
 -- the listener hears the ticker's ticks, also with a subscription it renews at each, counts its own panel opening, and hears its own event,
 -- which carries a handle and bytes, and the event after it, whose handler frees a handle; it and a C plugin hear the log through ecs.logged;
--- the C panel draws again at each heard_c.poked, which its type's redrawOn names
+-- the C panel draws again at each heard_c.poked, which its type's redrawOn names; and heard_c.marked lends an object of the C plugin's, which
+-- lives until Lua lets it go, and which no one gets once it is gone
 return {
   preset = "preset.lua",
   run = function(test)
@@ -42,5 +43,27 @@ return {
     test.call("heard_c.poke")
     test.wait()
     test.match(test.panel(2).state.drawn, drawn + 1, "the draws after heard_c.poked, once the plugin reloaded")
+
+    -- an event lends an object of the C plugin's, which lives as long as Lua keeps its handle, and is destroyed once when Lua lets it go
+    test.call("heard_c.send", 7)
+    test.wait()
+    test.match({ test.call("listener.marked"), test.call("heard_c.marks") }, { "7", 1 }, "the mark that the event lent")
+    test.call("listener.unmark")
+    test.match({ test.call("listener.marked"), test.call("heard_c.marks") }, { "", 0 }, "the mark, once Lua let it go")
+
+    -- a mark that its plugin frees, or that it forgets and frees itself, while the event waits, is not there when the event is delivered
+    for gone, forget in ipairs({ false, true }) do
+      test.call("heard_c.sendGone", forget)
+      test.wait()
+      test.match({ test.panel(1).state.missing, test.call("heard_c.marks") }, { gone, 0 }, "a mark that is gone before the event is delivered")
+    end
+
+    -- one that its plugin frees while Lua keeps the handle: the next use of the handle is a mistake that the core reports, not a crash
+    test.call("heard_c.send", 8)
+    test.wait()
+    test.call("heard_c.forget")
+    test.match(pcall(test.call, "listener.marked"), false, "a use of a handle whose object is gone")
+    test.match(test.misuses(), { "bad argument #1 to 'number' (the object of this handle is gone)" }, "what the core says of it")
+    test.match(test.call("heard_c.marks"), 0, "every mark is gone")
   end,
 }

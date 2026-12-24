@@ -3,18 +3,10 @@
 
 -- waits until the log has a number of lines, and gives the log
 local function waitFor(test, count)
-  local log
-
-  for _ = 1, 100 do
-    test.wait(0.05)
-    log = test.session().pluginState.fetch.state.log
-
-    if #log >= count then
-      break
-    end
-  end
-
-  return log
+  return test.waitUntil(function()
+    local log = test.session().pluginState.fetch.state.log
+    return #log >= count and log
+  end, 10, ("line %d of the log"):format(count))
 end
 
 local function fetch(test, url)

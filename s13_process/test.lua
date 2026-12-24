@@ -35,5 +35,10 @@ return {
     -- with why, as a function that fails outside its caller does (OpenECS DESIGN 10.8)
     test.match({ test.call("process.openPath", "no such file.txt") }, { nil, "'no such file.txt' is not there" }, "openPath of a missing file")
     test.match({ test.call("process.reveal", "no such folder/") }, { nil, "'no such folder/' is not there" }, "reveal of a missing folder")
+
+    -- the system knows each program that runs by its process id, and no program has one as high as the last here
+    local id = test.call("process.id")
+    test.match({ id > 0, test.call("process.runs", id), test.call("process.runs", 0), test.call("process.runs", 999999999) }, { true, true, false, false },
+      "the programs that run")
   end,
 }

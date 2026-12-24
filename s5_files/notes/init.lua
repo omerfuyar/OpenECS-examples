@@ -87,8 +87,9 @@ function Notes:view()
   })
 end
 
+-- what the tests read
 function Notes:saveState()
-  return { opened = opened, chosen = chosen, folder = folder }
+  return { opened = opened, chosen = chosen, folder = folder, data = ecs.path.data() }
 end
 
 ecs.panel.registerType(ui.panelType({

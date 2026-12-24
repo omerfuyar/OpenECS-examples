@@ -68,7 +68,7 @@ function Tally:testState()
 end
 
 -- a panel that keeps no history of its own: Ctrl+Z and Ctrl+Y in it act on the tool's default history, which tally_c names, and its buttons
--- name another one or none; the definitions do not let a handle be nil yet (OpenECS TODO), so the call with nil silences the check
+-- name another one, or none with nil
 local Note = {}
 Note.__index = Note
 

@@ -27,16 +27,6 @@ return {
     -- trash is the Recycle Bin, which the test does not look in
     local data = os.getenv("XDG_DATA_HOME")
     local trash = data and (data .. "/Trash/")
-    -- waits up to 5 seconds, as the panel follows the folder through fs's watch
-    local function waitFor(condition)
-      for _ = 1, 100 do
-        if condition() then
-          return true
-        end
-        test.wait(0.05)
-      end
-      return false
-    end
 
     local folder = notes().folder
     -- files that a run that stopped early left go first
@@ -47,13 +37,21 @@ return {
     if trash then
       test.call("fs.remove", trash)
     end
-    test.wait(0.3)
 
     local files = idOf("files.tree")
     local panel = test.rect(files)
     local function state()
       return test.panel(files).test
     end
+    -- waits until the grid has a tile of a file, by its path in the folder, or none: the panel follows the folder through fs's watch
+    local function waitForTile(path, there)
+      test.waitUntil(function()
+        return (state().icons[path] ~= nil) == there
+      end, 5, path .. (there and " in the grid" or " gone from the grid"))
+    end
+    test.waitUntil(function()
+      return state().count == 3
+    end, 5, "the grid without the files of an earlier run")
     -- the middle of an element of the top row, by its name in the panel's bar
     local function barAt(name)
       local rect = state().bar[name]
@@ -198,13 +196,11 @@ return {
 
     -- a file that another program writes into the folder shows in the grid, in its place by name
     write(folder .. "banana.txt", "Yellow.\n")
-    x, y = tile(3)
-    assert(waitFor(function()
-      test.click(x, y)
-      return notes().chosen == "banana.txt"
-    end), "the panel follows the folder")
+    waitForTile("banana.txt", true)
+    test.click(tile(3))
+    test.match(notes(), { chosen = "banana.txt" }, "the panel follows the folder")
     test.call("fs.remove", folder .. "banana.txt")
-    test.wait(1)
+    waitForTile("banana.txt", false)
 
     -- a right click beside the tiles opens the menu of New: a folder, the tool's note, or a file; the note's entry asks for a name in a
     -- field above the files, which has the keys, and Return makes it with the tool's make
@@ -214,12 +210,12 @@ return {
     test.wait()
     test.text("milk")
     test.key("Return")
-    assert(waitFor(function()
+    test.waitUntil(function()
       return exists(folder .. "milk.txt")
-    end), "New makes a note with the tool's make")
+    end, 5, "New makes a note with the tool's make")
 
     -- a right click on a tile chooses it, and its menu's Rename asks for the new name
-    test.wait(0.3)
+    waitForTile("milk.txt", true)
     x, y = tile(3)
     test.click(x, y, 3)
     test.choose("Rename")
@@ -227,15 +223,17 @@ return {
     test.key("Ctrl+A")
     test.text("bread.txt")
     test.key("Return")
-    assert(waitFor(function()
+    test.waitUntil(function()
       return exists(folder .. "bread.txt") and not exists(folder .. "milk.txt")
-    end), "Rename renames the chosen file")
+    end, 5, "Rename renames the chosen file")
 
     -- a long name wraps onto a second line, and is cut there with an ellipsis at its tile's width, so nothing is drawn in the gap before the
     -- next tile
     local long = "zebra crossing on a very long road.txt"
     write(folder .. long, "Long.\n")
-    test.wait(1)
+    waitForTile("milk.txt", false)
+    waitForTile("bread.txt", true)
+    waitForTile(long, true)
     test.move(besideTiles[1], besideTiles[2])
     test.wait()
     local gap = test.pixel(panel.x + 528, panel.y + 70)
@@ -253,7 +251,7 @@ return {
     end
     test.match(drawn, true, "the long name's second line")
     test.call("fs.remove", folder .. long)
-    test.wait(0.5)
+    waitForTile(long, false)
 
     -- the search field in the top row shows in the grid only the files whose name holds its text, whatever its case, in every folder below
     -- the shown one
@@ -279,9 +277,9 @@ return {
     test.choose("Delete")
     test.match(test.dialog(), { title = "Delete bread.txt" }, "Delete asks")
     test.key("Return")
-    assert(waitFor(function()
+    test.waitUntil(function()
       return not exists(folder .. "bread.txt")
-    end), "the answer deletes the file")
+    end, 5, "the answer deletes the file")
     -- it is in the trash, whose info file says where it came from, so the file manager puts it back
     if trash then
       test.match(exists(trash .. "files/bread.txt"), true, "bread.txt is in the trash")
@@ -294,47 +292,47 @@ return {
     local outside = folder .. "../dropped.txt"
     write(outside, "From elsewhere.\n")
     test.dropFiles(besideTiles[1], besideTiles[2], { outside })
-    assert(waitFor(function()
+    test.waitUntil(function()
       return exists(folder .. "dropped.txt")
-    end), "a dropped file is copied into the folder")
-    test.wait(0.3)
+    end, 5, "a dropped file is copied into the folder")
+    waitForTile("dropped.txt", true)
     x, y = tile(2)
     test.dropFiles(x, y, { outside })
-    assert(waitFor(function()
+    test.waitUntil(function()
       return exists(folder .. "dropped 2.txt")
-    end), "dropped on a file, into its folder, under a free name")
+    end, 5, "dropped on a file, into its folder, under a free name")
     x, y = tile(1)
     test.dropFiles(x, y, { outside })
-    assert(waitFor(function()
+    test.waitUntil(function()
       return exists(folder .. "fruit/dropped.txt")
-    end), "dropped on a folder's tile, into the folder")
+    end, 5, "dropped on a folder's tile, into the folder")
     x, y = row(2)
     test.dropFiles(x, y, { outside })
-    assert(waitFor(function()
+    test.waitUntil(function()
       return exists(folder .. "fruit/dropped 2.txt")
-    end), "dropped on a folder in the tree, into the folder")
+    end, 5, "dropped on a folder in the tree, into the folder")
     -- data of another type goes to the tool's handler of that type, with the folder under the pointer: here text makes a note
     test.dropText(x, y, "Dropped words.")
-    assert(waitFor(function()
+    test.waitUntil(function()
       return exists(folder .. "fruit/dropped note.txt")
-    end), "dropped text goes to the tool's handler, with the folder")
+    end, 5, "dropped text goes to the tool's handler, with the folder")
     for _, name in ipairs({ "dropped.txt", "dropped 2.txt", "fruit/dropped.txt", "fruit/dropped 2.txt", "fruit/dropped note.txt" }) do
       test.call("fs.remove", folder .. name)
     end
     test.call("fs.remove", outside)
-    -- the panel lists the folder again when fs's watch tells it of the change
-    test.wait(0.5)
+    waitForTile("dropped.txt", false)
+    waitForTile("dropped 2.txt", false)
     top()
 
     -- a tile dragged onto a folder in the tree moves its file there
     x, y = tile(2)
     local tx, ty = row(2)
     test.drag(x, y, tx, ty)
-    assert(waitFor(function()
+    test.waitUntil(function()
       return exists(folder .. "fruit/apples.txt") and not exists(folder .. "apples.txt")
-    end), "a tile dragged onto fruit in the tree moves apples.txt into it")
+    end, 5, "a tile dragged onto fruit in the tree moves apples.txt into it")
     assert(test.call("fs.move", folder .. "fruit/apples.txt", folder .. "apples.txt"))
-    test.wait(0.5)
+    waitForTile("apples.txt", true)
     top()
 
     -- a tile dragged onto a folder of the grid's path above it moves its file there, as with the tree hidden: kiwi.txt, in fruit, onto
@@ -344,11 +342,11 @@ return {
     test.match(state().dir, "fruit/", "fruit shows, for the drag onto its path")
     x, y = tile(2)
     test.drag(x, y, panel.x + 210, panel.y + 50)
-    assert(waitFor(function()
+    test.waitUntil(function()
       return exists(folder .. "kiwi.txt") and not exists(folder .. "fruit/kiwi.txt")
-    end), "a tile dragged onto the path's top moves kiwi.txt into it")
+    end, 5, "a tile dragged onto the path's top moves kiwi.txt into it")
     assert(test.call("fs.move", folder .. "kiwi.txt", folder .. "fruit/kiwi.txt"))
-    test.wait(0.5)
+    waitForTile("fruit/kiwi.txt", true)
     top()
 
     -- Show in Files chooses the opened note in the files panel, without the tool's choose, and shows its folder in the grid and the tree;
@@ -406,17 +404,17 @@ return {
     test.text("box")
     test.key("Return")
     x, y = row(2)
-    assert(waitFor(function()
+    test.waitUntil(function()
       test.click(x, y)
       test.click(x, y)
       return state().dir == "box/"
-    end), "New folder makes a folder, first in the tree")
+    end, 5, "New folder makes a folder, first in the tree")
     write(folder .. "box/inside.txt", "Inside.\n")
     x, y = tile(1)
-    assert(waitFor(function()
+    test.waitUntil(function()
       test.click(x, y)
       return state().selected == "box/inside.txt"
-    end), "the new folder is watched")
+    end, 5, "the new folder is watched")
     -- a right click on a folder in the tree opens its menu, whose Delete asks about it; the folder goes to the trash with all in it, and the
     -- grid shows the top again
     x, y = row(2)
@@ -424,9 +422,9 @@ return {
     test.choose("Delete")
     test.match(test.dialog(), { title = "Delete box" }, "Delete asks about the folder")
     test.key("Return")
-    assert(waitFor(function()
+    test.waitUntil(function()
       return not exists(folder .. "box") and state().dir == ""
-    end), "the folder is deleted, with the file in it")
+    end, 5, "the folder is deleted, with the file in it")
     if trash then
       test.match(exists(trash .. "files/box/inside.txt"), true, "box is in the trash, with inside.txt")
       test.call("fs.remove", trash)

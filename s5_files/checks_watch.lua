@@ -1,6 +1,8 @@
 -- the checks of fs's recursive watch, which the Lua plugin watcher and the C plugin watcher_c pass alike: each watches a folder and the folders
 -- inside it, and gives the changes it was told, by their paths in the folder, such as "a/b/deep.txt:added"; plugin is the plugin's name
 
+local WINDOWS = package.config:sub(1, 1) == "\\"
+
 return function(test, plugin)
   -- a relative path of fs starts at the executable's folder, so the folder's path is whole
   local root = test.call("fs.folder", "executable") .. "examples/s5_files/watched_" .. plugin .. "/"
@@ -39,12 +41,29 @@ return function(test, plugin)
     error(("%s: %s waits for %s, and was told %s"):format(plugin, message, table.concat(lines, ", "), table.concat(told, ", ")), 2)
   end
 
+  -- lets nobody into a folder, or everyone in again; Windows has no such modes
+  local function setMode(mode, path)
+    if not WINDOWS then
+      os.execute(("chmod -f %s '%s'"):format(mode, root .. path))
+    end
+  end
+
   -- a run that stopped early may have left the folder
+  setMode("755", "closed")
   removeAll(root)
   removeAll(root:sub(1, -2) .. "_outside/")
   test.call("fs.makeFolder", root .. "a/b")
   test.call("fs.makeFolder", root .. ".hidden")
+  test.call("fs.makeFolder", root .. "closed")
+  setMode("000", "closed")
+  local closed = not WINDOWS and io.open(root .. "closed") == nil -- root enters every folder
   test.match({ test.call(plugin .. ".start", root) }, { true }, plugin .. " watches the folder")
+
+  -- a folder inside that cannot be watched, as nobody may enter it, says once that its changes are lost
+  if closed then
+    waitFor({ "closed/:overflow" }, "a folder that cannot be watched")
+    setMode("755", "closed")
+  end
 
   -- a change in a folder inside a folder that was there when the watch began
   write("a/b/deep.txt")
@@ -79,6 +98,19 @@ return function(test, plugin)
   waitFor({ "a/after.txt:added" }, "a file written after the ones in the dot folders")
   test.match(told[".hidden/inside.txt:added"], nil, plugin .. ": a dot folder is not entered")
   test.match(told[".made/inside.txt:added"], nil, plugin .. ": a dot folder made later is not entered")
+
+  -- more changes than the system keeps until fs reads them: some are lost, and the watch says so of its folder, whose owner reads it again;
+  -- changes of two files in turn, as the system tells several equal ones once. Linux says how many it keeps, and Windows keeps 64 KiB of them
+  local limit = io.open("/proc/sys/fs/inotify/max_queued_events")
+  local most = limit and limit:read("*n") or 4000
+  for i = 1, most + 100 do
+    local file = assert(io.open(root .. "a/busy" .. i % 2, "w"))
+    file:write("x")
+    file:close()
+  end
+  waitFor({ ":overflow" }, "more changes than the system keeps")
+  write("a/quiet.txt")
+  waitFor({ "a/quiet.txt:added" }, "a file written after changes were lost")
 
   -- the watched folder itself, removed, is gone
   removeAll(root)
