@@ -56,6 +56,41 @@ return {
     test.click(at("reset:"))
     test.match(press("Ctrl+J"), 1, "Reset brings the preset's key back")
 
+    -- the bar says what a change is for: here, this tool alone, whose keys win over those for every tool
+    local function choose(across)
+      local rect = test.panel(listId).test.rects["scope"]
+      test.click(list.x + rect.x + rect.width * across, list.y + rect.y + rect.height / 2)
+    end
+    local EVERY_TOOL, THIS_TOOL = 0.25, 0.75
+    local function layers()
+      local all = test.panel(counter).test.layers
+      return { all["Ctrl+J"], all["Ctrl+L"] }
+    end
+    choose(THIS_TOOL)
+    search("ctrl+j")
+    test.click(key, row)
+    test.key("Ctrl+L")
+    test.match({ press("Ctrl+L"), press("Ctrl+J"), layers() }, { 1, 0, { "tool", "tool" } }, "the new key, for this tool")
+
+    -- a change for every tool is for this one too, so its own bindings go: the key moves back to J, for every tool
+    choose(EVERY_TOOL)
+    search("ctrl+l")
+    test.click(key, row)
+    test.key("Ctrl+J")
+    test.match({ press("Ctrl+J"), press("Ctrl+L"), layers() }, { 1, 0, { "user" } }, "the key for every tool")
+
+    -- for this tool alone, a key for every tool has no Reset, and Remove takes it away here; Reset, whatever the bar says, takes this tool's own away
+    choose(THIS_TOOL)
+    search("ctrl+j")
+    test.match(pcall(at, "reset:"), false, "no Reset for a key that is for every tool")
+    test.click(alone, row)
+    test.match({ press("Ctrl+J"), layers() }, { 0, { "tool" } }, "no key in this tool")
+    choose(EVERY_TOOL)
+    test.click(at("reset:"))
+    test.match({ press("Ctrl+J"), layers() }, { 1, { "user" } }, "the key for every tool again")
+    test.click(at("reset:"))
+    test.match({ press("Ctrl+J"), layers() }, { 1, { "preset" } }, "the preset's key again")
+
     -- Remove takes the preset's key away with false in the user's settings
     search("ctrl+j")
     test.click(alone, row)

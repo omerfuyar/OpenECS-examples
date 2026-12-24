@@ -23,7 +23,8 @@ local function changed()
 end
 
 -- a setting has a type, and the core takes only values of that type: bool, integer, number, string, choice, key, color, path, list or table
--- its value in effect comes from the highest of three layers: the default declared here, then the preset, then the user's settings file
+-- its value in effect comes from the highest layer that has one: the default declared here, the preset, the user's settings file for every tool, then
+-- the user's file for this tool alone
 -- declare settings while the plugin loads; a setting's name starts with the plugin's name
 ecs.setting.declare({ name = "name", type = "string", description = "Who to greet", default = "world", changed = changed })
 ecs.setting.declare({ name = "color", type = "choice", description = "Colour of the greeting", default = "green", choices = { "blue", "green", "red" }, changed = changed })
@@ -85,6 +86,7 @@ function Greeter:saveState()
     folderHidden = folderInfo and folderInfo.hidden,
     secretHidden = secretInfo and secretInfo.hidden,
     sizeLimits = sizeInfo and { sizeInfo.min, sizeInfo.max, sizeInfo.step },
+    sizeLayer = sizeInfo and sizeInfo.layer,
   }
 end
 
@@ -96,15 +98,19 @@ end
 
 function Greeter:event(event)
   if event.type == "wheel" and event.scrollY ~= 0 then
-    -- a wheel across, as Shift gives, changes nothing; set writes the value into the user's settings file, the highest layer; changed runs afterwards, not during this call
-    -- set refuses a size outside the setting's limits, so the wheel stops at them
+    -- a wheel across, as Shift gives, changes nothing; set writes the value into the user's settings file for every tool, or into the one for this tool if
+    -- that has the setting; changed runs afterwards, not during this call. set refuses a size outside the setting's limits, so the wheel stops at them
     local size = ecs.setting.get("greeter.size") + (event.scrollY > 0 and SIZE.step or -SIZE.step)
     ecs.setting.set("greeter.size", math.max(SIZE.min, math.min(SIZE.max, size)))
+  elseif event.type == "pointerDown" and event.button == 2 then
+    -- setForTool writes into the user's settings file for this tool, which wins over the one for every tool, so the size stays as it is here, whatever
+    -- the user sets for every tool; with nil, it takes this tool's own value away
+    ecs.setting.setForTool("greeter.size", ecs.setting.get("greeter.size"))
   elseif event.type == "pointerDown" and event.button == 3 then
-    -- set with nil takes the user's value away, so the value below it applies again: the preset's, a theme's or the default
+    -- set with nil takes the user's value out of both files, so the value below them applies again: the preset's, a theme's or the default
     ecs.setting.set("greeter.size", nil)
   elseif event.type == "pointerDown" then
-    -- explain tells which layer a value comes from: "default", "preset" or "user"
+    -- explain tells which layer a value comes from, such as "default", "preset", "user" for every tool or "tool" for this one
     local explanation = assert(ecs.setting.explain("greeter.name"))
     ecs.log.info(("greeter.name is '%s', from the %s layer."):format(explanation.value, explanation.layer))
   end

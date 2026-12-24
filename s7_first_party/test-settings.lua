@@ -138,5 +138,46 @@ return {
     -- at that scale, the window still shows the setting's control, which takes the scale back
     test.match(dragControl(-400), 0.5, "a drag back, at the greatest scale")
     test.setSetting("ecs.scale", nil)
+    test.wait()
+
+    -- the bar says what a change is for: every tool, or this one alone, whose value wins and says "this tool", which a search finds
+    local function click(part, across)
+      local view, id = window(test)
+      local box, rect = test.rect(id), view.test[part]
+      test.click(box.x + rect.x + rect.width * (across or 0.5), box.y + rect.y + rect.height / 2)
+    end
+
+    local function limit(value)
+      test.call("settings.show", "ecs.reopenLimit")
+      test.wait()
+      test.key("Return")
+      test.key("Ctrl+A")
+      test.text(tostring(value))
+      test.key("Return")
+      return test.setting("ecs.reopenLimit"), window(test).test.reset ~= nil
+    end
+
+    local EVERY_TOOL, THIS_TOOL = 0.25, 0.75
+    test.match({ limit(12) }, { 12, true }, "a value for every tool")
+    click("scope", THIS_TOOL)
+    test.match({ window(test).state.forTool, window(test).test.reset }, { true }, "a value for every tool has no Reset now")
+    test.match({ limit(20) }, { 20, true }, "a value for this tool, above it")
+    click("reset")
+    test.match({ test.setting("ecs.reopenLimit"), window(test).test.reset }, { 12 }, "Reset leaves the value for every tool")
+
+    -- a change for every tool is for this one too, so its own value goes; Reset takes away the one that is in effect
+    limit(20)
+    click("scope", EVERY_TOOL)
+    test.match({ limit(30) }, { 30, true }, "a value for every tool, this one among them")
+    click("reset")
+    test.match({ test.setting("ecs.reopenLimit"), window(test).test.reset }, { oldReopen }, "no value of the user's is left")
+    limit(12)
+    click("scope", THIS_TOOL)
+    limit(20)
+    click("scope", EVERY_TOOL)
+    click("reset")
+    test.match(test.setting("ecs.reopenLimit"), 12, "Reset takes this tool's own first")
+    click("reset")
+    test.match(test.setting("ecs.reopenLimit"), oldReopen, "then the one for every tool")
   end,
 }

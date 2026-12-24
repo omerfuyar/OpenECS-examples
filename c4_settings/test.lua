@@ -41,6 +41,19 @@ return {
     test.match(test.panel(1), { title = "Hello, OpenECS (96)" }, "the wheel stops at the max")
     test.setSetting("greeter.size", nil)
 
+    -- a middle click keeps the size for this tool alone, above the user's for every tool: the wheel goes on from there, and setting nil takes both away
+    local function sizeLayer()
+      return test.session().workspaces[1].windows[1].panels[1].state.sizeLayer
+    end
+    test.setSetting("greeter.size", 40)
+    test.match({ sizeLayer(), test.setting("greeter.size") }, { "user", 40 }, "the size for every tool")
+    test.click(panel.x + 50, panel.y + 50, 2)
+    test.match({ sizeLayer(), test.setting("greeter.size") }, { "tool", 40 }, "the size for this tool")
+    test.wheel(panel.x + 50, panel.y + 50, 1)
+    test.match({ sizeLayer(), test.setting("greeter.size") }, { "tool", 42 }, "a change where the setting is")
+    test.click(panel.x + 50, panel.y + 50, 3)
+    test.match({ sizeLayer(), test.setting("greeter.size") }, { "default", 32 }, "neither has the size now")
+
     -- a C plugin's list has a default too, a value; N greets each guest, over the preset's name, for this run only
     test.match(test.setting("guests_c.names"), { "Ada", "Grace", "Katherine" }, "the list's default")
     test.key("N")
@@ -48,5 +61,14 @@ return {
     test.setSetting("guests_c.names", { "Ada", "Annie" })
     test.key("N")
     test.match(test.panel(1), { title = "Hello, Annie (32)" }, "the second of the user's guests")
+
+    -- Shift+N keeps the guest for this tool, below the run's value, which it takes away; so N still greets the next one, and nil brings the preset's name
+    test.key("Shift+N")
+    test.match(test.panel(1), { title = "Hello, Annie (32)" }, "the guest that is kept")
+    test.key("N")
+    test.match(test.panel(1), { title = "Hello, Ada (32)" }, "the first of them again")
+    test.key("Shift+N")
+    test.setSetting("greeter.name", nil)
+    test.match(test.panel(1), { title = "Hello, OpenECS (32)" }, "the preset's name")
   end,
 }

@@ -60,7 +60,16 @@ function Counter:saveState()
 end
 
 function Counter:testState()
-  return { whyNot = whyNot, keys = keys, ended = ended }
+  -- the layer of each key that runs in the whole tool: "user" is the user's settings file for every tool, and "tool" the one for this tool
+  local layers = {}
+
+  for _, binding in ipairs(ecs.key.list()) do
+    if binding.active and not binding.scope then
+      layers[binding.key] = binding.layer
+    end
+  end
+
+  return { whyNot = whyNot, keys = keys, ended = ended, layers = layers }
 end
 
 function Counter:view()
