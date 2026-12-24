@@ -2,8 +2,41 @@
 
 local LIGHT_BACKGROUND = "#A3A3A3"
 -- errors and warnings have colours of their own, readable on each theme's panels
-local DARK_ERROR, DARK_WARNING = "#F07178", "#E5C07B"
+local DARK_ERROR, DARK_WARNING = "#F1777D", "#E5C07B"
 local LIGHT_ERROR, LIGHT_WARNING = "#A1231B", "#7A5200"
+
+-- every text can be read on what a panel or a menu draws behind it: the least contrast that WCAG gives for small text, and more in the
+-- themes of high contrast
+local TEXTS = { "Text", "TextDim", "Accent", "Error", "Warning", "Info" }
+local BACKGROUNDS = { "Panel", "Card", "Field", "Overlay", "Hover", "Selected" }
+
+-- the luminance of a colour of the theme, from 0 for black to 1 for white
+local function luminance(test, name)
+  local red, green, blue = test.setting("ecs.color" .. name):match("^#(%x%x)(%x%x)(%x%x)")
+  local function linear(hex)
+    local value = tonumber(hex, 16) / 255
+    return value <= 0.03928 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4
+  end
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+end
+
+local function checkContrasts(test, theme)
+  local function check(text, background, least)
+    local a, b = luminance(test, text), luminance(test, background)
+    local contrast = (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
+    assert(contrast >= least, ("%s: %s on %s has a contrast of %.2f, less than %.1f"):format(theme, text, background, contrast, least))
+  end
+  local least = theme:find("^highContrast") and 7 or 4.5
+  for _, background in ipairs(BACKGROUNDS) do
+    for _, text in ipairs(TEXTS) do
+      check(text, background, least)
+    end
+  end
+  check("Text", "Panel", 7)
+  for _, background in ipairs({ "TabShown", "Button", "ButtonHover" }) do
+    check("Text", background, 4.5)
+  end
+end
 
 -- the settings window's panel, if it is open
 local function window(test)
@@ -63,5 +96,18 @@ return {
     -- a preset may also declare themes of its own in themes
     stepTo("studio")
     test.match(test.setting("ecs.colorAccent"), "#EC5AA4", "the preset's own theme")
+
+    -- every theme that the core ships
+    local themes = 0
+    for _ = 1, 30 do
+      test.key("Left")
+      local theme = test.setting("ecs.theme")
+      if theme == "system" then
+        break
+      end
+      checkContrasts(test, theme)
+      themes += 1
+    end
+    test.match(themes, 11, "the core's themes, which are before studio by name")
   end,
 }
