@@ -63,7 +63,7 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans",
-                                  "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix"};
+                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
                                 "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. "
@@ -91,7 +91,9 @@ typedef struct Controls
     i32 item;            // the chosen item's number in ITEMS, from 1
     i32 snack;           // the chosen snack's number in SNACKS, from 1
     f64 count;
-    f64 ratio;        // a number shown with 2 digits after the point
+    f64 ratio;  // a number shown with 2 digits after the point
+    f64 placeX; // two numbers that share a property
+    f64 placeY;
     UiPoint fade[16]; // a curve's points, and their count
     i32 fadeCount;
     bool fadeDragging; // whether a drag gave the curve's last change
@@ -147,7 +149,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
     *retState = state;
 
     // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
@@ -732,6 +734,14 @@ static void DescribeOptions(Controls *controls)
             }
         }
 
+        // two numbers share the controls' part. In a narrow panel their digits after the point go first, and the tooltip then shows the whole
+        // number; where four digits of each have no room beside each other, the second goes on to a line of its own
+        UI_PROPERTY("Place", .id = "placeRow")
+        {
+            UI_NUMBER(&controls->placeX, .id = "placeX");
+            UI_NUMBER(&controls->placeY, .id = "placeY");
+        }
+
         // a curve through points, as many as the array holds: a press on the empty part adds a point and drags it, a double click takes one
         // away, the chosen point's handle sets its slope, and a right click on a point opens a menu of its blend and its slope; UI_CURVE_DRAG
         // writes the points, with their blends and slopes, and whether a drag gave them; lines divide its field into 7 columns across and 2 rows up
@@ -1026,6 +1036,8 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     SHU_ReturnResult(SetString(retTestState, "snack", SNACKS[state->snack - 1]));
     SHU_ReturnResult(SetNumber(retTestState, "count", state->count));
     SHU_ReturnResult(SetNumber(retTestState, "ratio", state->ratio));
+    SHU_ReturnResult(SetNumber(retTestState, "placeX", state->placeX));
+    SHU_ReturnResult(SetNumber(retTestState, "placeY", state->placeY));
     SHU_ReturnResult(SetBool(retTestState, "fadeDragging", state->fadeDragging));
 
     // the curve's points, as the Lua plugin saves them: a list of { x = , y = , blend = , slope = }

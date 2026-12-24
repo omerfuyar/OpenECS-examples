@@ -9,7 +9,7 @@ return {
   depends = { button = "0.1", button_c = "0.1" },
   pluginsDir = ".",
   -- tall enough for every control at ecs.scale 1.25, as test_scale.lua clicks them
-  settings = { ["ecs.windowHeight"] = 960 },
+  settings = { ["ecs.windowHeight"] = 1000 },
   workspaces = {
     { name = "Main", windows = { { panels = { { type = "button.panel" } } } } },
     { name = "C",    windows = { { panels = { { type = "button_c.panel" } } } } },
