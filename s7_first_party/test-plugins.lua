@@ -99,6 +99,13 @@ return {
     end
     test.match(restart and restart.enabled, false, "Restart is disabled on a missing-type placeholder")
     test.key("Escape")
+
+    -- its card has only Close, and the colour of a panel, as the user disabled the plugin and nothing failed
+    test.click(plugins.x + 20, plugins.y - 12)
+    local square = panelOf(test, "shapes.square")
+    local place = test.rect(find(test, "shapes.square").id)
+    test.match({ #square.buttons, square.buttons[1] }, { 1, { label = "Close", keys = "Alt+W, X", enabled = true } }, "the card of a disabled plugin")
+    test.match(test.pixel(place.x + place.width - 4, place.y + place.height - 4), test.setting("ecs.colorPanel"), "its colour")
     test.key("Alt+W")
     test.key(";")
 

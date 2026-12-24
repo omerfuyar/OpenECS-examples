@@ -217,10 +217,10 @@ function Board:pictureOf(block, value)
   return ui.image(block.picture, { id = block.id .. ":picture", fill = true })
 end
 
--- a new block of a kind at a place of the board
-function Board:add(kind, x, y, id)
+-- a new block of a kind at a place of the board; without a name, or with an empty one, it is named by its kind and number
+function Board:add(kind, x, y, name)
   self.made = self.made + 1
-  self.blocks[#self.blocks + 1] = { id = id or (kind .. self.made), kind = kind, x = x, y = y, value = 0 }
+  self.blocks[#self.blocks + 1] = { id = name ~= "" and name or (kind .. self.made), kind = kind, x = x, y = y, value = 0 }
   self.panel:redraw()
 end
 
@@ -321,7 +321,7 @@ function Board:view(surface)
           { label = "Add a number", onClick = function() self:add("number", boardX, boardY) end },
           { label = "Add an add", onClick = function() self:add("add", boardX, boardY) end },
           { label = "Add a show", onClick = function() self:add("show", boardX, boardY) end },
-          -- a named entry makes a block named by what was typed into the menu's search (OpenECS DESIGN 6.8)
+          -- a named entry makes a block named by what was typed into the menu's search, which is empty when nothing was (OpenECS DESIGN 6.8)
           { label = "Add a number named", named = true, onClick = function() self:add("number", boardX, boardY, ecs.menu.search()) end },
         })
       end,

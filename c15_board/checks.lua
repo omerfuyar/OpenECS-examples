@@ -285,4 +285,22 @@ return function(test, number)
     "the named entry is chosen when the search finds nothing else")
   test.key("Return")
   test.match(state().places.speed ~= nil, true, "the named entry makes a block of the typed name")
+
+  -- chosen with nothing typed, it runs with an empty search, never with none, so the block is named by its kind and number
+  local function numbered()
+    local count = 0
+
+    for id in pairs(state().places) do
+      count += id:match("^number%d+$") and 1 or 0
+    end
+
+    return count
+  end
+
+  local before = numbered()
+  mx, my = at("board", 0.2, 0.97)
+  test.click(mx, my, 3)
+  test.choose("Add a number named")
+  test.match(numbered(), before + 1, "the named entry with nothing typed")
+  test.match(state().places[""], nil, "a block without a name")
 end
