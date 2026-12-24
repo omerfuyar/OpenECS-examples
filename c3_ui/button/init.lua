@@ -374,8 +374,9 @@ function Controls:view(surface)
     -- an image of draw, made in memory, fits its width and height keeping its shape, as an image file does: two pixels by one fill the width
     ui.row({ gap = 8, align = "center" }, {
       ui.text(("Clicked %d times"):format(self.clicks), { style = STYLES.title }),
-      -- a clickable row is a control: near the panel's top edge, ui tells the core where it is, so the core's grip does not cover it
-      ui.row({ id = "swatchReset", tooltip = "The tint; a click gives back the first", onClick = function()
+      -- a clickable row is a control: near the panel's top edge, ui tells the core where it is, so the core's grip does not cover it; cursor
+      -- gives the pointer another shape over it, here the hand
+      ui.row({ id = "swatchReset", cursor = "pointer", tooltip = "The tint; a click gives back the first", onClick = function()
         self.tint = "#3366CC"
       end }, { ui.image(self:swatch(), { id = "swatch", width = 24, height = 24 }) }),
     }),

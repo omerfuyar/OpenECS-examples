@@ -1,5 +1,5 @@
 -- A help panel that shows a Markdown file with the markdown standard plugin.
--- markdown.elements reads Markdown into a description of ui's elements, which ui.showDescription shows: headings, wrapped paragraphs,
+-- markdown.elements reads Markdown into a description of ui's elements, which ui.build makes an element of: headings, wrapped paragraphs,
 -- lists, quotes, code and tables. markdown.parse gives the tree of nodes itself, for a plugin that shows Markdown its own way.
 
 local ecs = require("ecs")
@@ -36,7 +36,7 @@ function Help.create(panel)
   return setmetatable({ panel = panel }, Help)
 end
 
-function Help:draw(surface)
+function Help:view()
   -- a click on a link, or Tab to it and Return, gave its address since the last draw; the id "" takes it from any text of the description,
   -- before the description is shown again, which forgets what was not taken
   local link = ui.take(self.panel, "", "onLink")
@@ -47,17 +47,7 @@ function Help:draw(surface)
   end
 
   -- a scroll shows the column of what the file holds, and scrolls what does not fit
-  -- markdown gives ui's descriptions, which its types name markdown.Description
-  ---@diagnostic disable-next-line: assign-type-mismatch
-  ui.showDescription(self.panel, surface, { type = "scroll", props = { id = "help", padding = 16 }, children = { DESCRIPTION } })
-end
-
-function Help:event(event)
-  ui.event(self.panel, event)
-end
-
-function Help:destroy()
-  ui.forget(self.panel)
+  return ui.scroll({ id = "help", padding = 16 }, { ui.build(self.panel, DESCRIPTION) })
 end
 
 -- what the test reads: the headings, and the type of each element the file became
@@ -71,17 +61,10 @@ function Help:saveState()
   return { headings = headings(markdown.parse(TEXT)), elements = types, link = self.link }
 end
 
-ecs.panel.registerType({
+ecs.panel.registerType(ui.panelType({
   name = "panel",
   title = "Help",
-
   create = Help.create,
-
-  draw = Help.draw,
-
-  event = Help.event,
-
-  destroy = Help.destroy,
-
+  view = Help.view,
   saveState = Help.saveState,
-})
+}))

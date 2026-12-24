@@ -828,8 +828,9 @@ static void ControlsView(void *data, ECSSurface *surface)
         {
             UI_TEXT(clicked, .style = &UI_PLUGIN.styles.title);
 
-            // a clickable row is a control: near the panel's top edge, ui tells the core where it is, so the core's grip does not cover it
-            UI_ROW(.id = "swatchReset", .onClick = true, .tooltip = "The tint; a click gives back the first")
+            // a clickable row is a control: near the panel's top edge, ui tells the core where it is, so the core's grip does not cover it; cursor
+            // gives the pointer another shape over it, here the hand
+            UI_ROW(.id = "swatchReset", .cursor = "pointer", .onClick = true, .tooltip = "The tint; a click gives back the first")
             {
                 if (Swatch(state) != nullptr)
                 {
@@ -1022,8 +1023,9 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     ECSValue_SetTable(retTestState);
     SHU_ReturnResult(SetString(retTestState, "surface", state->gpu ? "gpu" : "pixels"));
 
-    // the pointer's shape that ui gave the panel, two arrows across over the number (OpenECS DESIGN 4)
-    SHU_ReturnResult(SetString(retTestState, "cursor", ECSPanel_GetCursor(state->panel) == ECSCursor_ResizeX ? "resizeX" : "other"));
+    // the pointer's shape that ui gave the panel, two arrows across over the number, and the hand over the swatch (OpenECS DESIGN 4)
+    const char *shapes[ECSCursor_Count] = {[ECSCursor_Default] = "default", [ECSCursor_Pointer] = "pointer", [ECSCursor_ResizeX] = "resizeX"};
+    SHU_ReturnResult(SetString(retTestState, "cursor", shapes[ECSPanel_GetCursor(state->panel)]));
     SHU_ReturnResult(SetNumber(retTestState, "clicks", state->clicks));
     SHU_ReturnResult(SetNumber(retTestState, "doubled", state->doubled));
     SHU_ReturnResult(SetNumber(retTestState, "untaken", state->untaken));
