@@ -27,6 +27,15 @@ static void GuestsGreetNext(void)
     }
 }
 
+/// @brief Greets the guest from now on, in this tool alone: the name goes into the user's settings file for the tool, and the run's value away.
+static void GuestsKeep(void)
+{
+    if (ECSSetting_SetForTool("greeter.name", ECSSetting_Get("greeter.name")) || ECSSetting_SetForRun("greeter.name", nullptr))
+    {
+        ECS_LogWarn(GUESTS.plugin, "The guest is not kept.");
+    }
+}
+
 /// @brief Makes the names that the setting has by default. A list or a table is a value (ECSValue), and the other types have a field each in
 /// ECSSettingDesc, such as defaultBool.
 static SHUResult GuestsAddNames(ECSValue *names)
@@ -55,5 +64,6 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     ECSValue_Destroy(&names);
     SHU_ReturnResult(declared);
 
-    return ECSService_RegisterFunction(plugin, "greetNext", (ECSFunction)GuestsGreetNext, "void()", "Greet the next guest");
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "greetNext", (ECSFunction)GuestsGreetNext, "void()", "Greet the next guest"));
+    return ECSService_RegisterFunction(plugin, "keep", (ECSFunction)GuestsKeep, "void()", "Greet this guest from now on, in this tool");
 }
