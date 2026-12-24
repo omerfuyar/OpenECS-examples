@@ -1,5 +1,5 @@
 -- Counting primes on four threads at once. A worker is a Lua script that runs on a thread of its own, in a Lua state of its own (OpenECS DESIGN 3.4).
--- The panel splits the numbers into chunks and gives each worker one. A worker sends its count back and gets the next chunk, so a faster worker counts more.
+-- The panel splits the numbers into chunks and gives each worker two. A worker sends a chunk's count back and gets another one, so a faster worker counts more.
 -- Plugin code always runs on the main thread, and the workers never block it: the panel's clock keeps going while they count, and Stop ends them at once.
 
 local ecs = require("ecs")
@@ -86,6 +86,9 @@ local function start(counter)
 
     -- a function, a handle or a struct cannot be encoded as a message, so sending one is an error; a struct's fields go as a table
     counter.refused = not pcall(worker.send, worker, print)
+
+    -- the second chunk waits for the worker, so it counts on while its first count is on its way to the main thread
+    give(worker)
     give(worker)
   end
 end

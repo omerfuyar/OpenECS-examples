@@ -1,5 +1,5 @@
 -- bound keys step the focused stepper, Space comes to the panel itself, the preset's keys add and reset, and the plugins' keys for the whole
--- tool run, unless two plugins bind one
+-- tool run, unless two plugins bind one; a click gives a panel the focus, or the pointer as it moves over it, as ecs.focus says
 return {
   preset = "preset.lua",
   run = function(test)
@@ -49,5 +49,15 @@ return {
       { label = "stepper" }, { label = "Step up", keys = "Shift+Up" }, { label = "Step down", keys = "Shift+Down" }, { label = "Set back to 0", keys = "Ctrl+/" },
     }, "the type's items, with the keys that the preset gives them, and the plugin's own")
     test.key("Escape")
+
+    -- the pointer over the other panel gives it no focus, until the setting says that it does
+    local left = test.rect(1)
+    test.move(left.x + 20, left.y + 60)
+    test.key("Up")
+    test.match({ test.panel(1).title, test.panel(2).title }, { "Stepper (0)", "Stepper (2)" }, "a key while the pointer is over the other panel")
+    test.setSetting("ecs.focus", "hover")
+    test.move(left.x + 30, left.y + 60)
+    test.key("Up")
+    test.match({ test.panel(1).title, test.panel(2).title }, { "Stepper (1)", "Stepper (2)" }, "a key after a move, with the focus that follows the pointer")
   end,
 }
