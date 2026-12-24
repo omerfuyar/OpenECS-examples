@@ -113,7 +113,7 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner", "innerFirst",
-  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix" }
+  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
 local WRAPPED = "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z"
@@ -250,6 +250,8 @@ local START = {
   name = "",
   password = "",
   code = "",
+  remark = "",
+  story = "",
   file = "",
   node = "readme",
   nodes = { "readme" },
@@ -549,6 +551,16 @@ function Controls:view(surface)
         ui.text("Lua\nLua\nC", { id = "cutLines", maxLines = 2 }),
         ui.text({ "Lua\n", { text = "Lua\nC" } }, { id = "cutSpans", maxLines = 2 }),
       }),
+      -- a field with wrap holds several lines, which Shift+Return starts, and is as tall as they are; with maxLines, it is at most that many
+      -- lines tall, and scrolls while it is edited. What stands beside it is centred on its first line, and the scroll element around it
+      -- keeps the cursor in view
+      ui.scroll({ id = "remarks", height = 72, gap = 6 }, {
+        ui.property("Remark", {}, {
+          ui.field(self.remark, { id = "remark", maxLines = 3, placeholder = "A few lines", onChange = set("remark") }),
+          ui.button("Clear", { id = "remarkClear", slot = "end", onClick = function() self.remark = "" end }),
+        }),
+        ui.property("Story", {}, { ui.field(self.story, { id = "story", wrap = true, onChange = set("story") }) }),
+      }),
     -- a section with fold = false is a box whose heading does not fold
     }) or ui.section("Options", { id = "options", fold = false }, {
       ui.toggle(self.sound, { id = "sound", label = "Sound", onChange = set("sound") }),
@@ -694,6 +706,8 @@ function Controls:testState()
     submitted = self.submitted,
     password = self.password,
     code = self.code,
+    remark = self.remark,
+    story = self.story,
     finding = self.finder ~= nil and self.query or nil,
     secondMatch = second and { x = second.x * self.scale, y = second.y * self.scale, width = second.width * self.scale, height = second.height * self.scale },
     item = ITEMS[self.item],

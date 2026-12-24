@@ -612,6 +612,84 @@ return function(test, number, title)
   local lines = state().rects.lines
   test.match({ tags.cut.height, tags.cutLines.height, tags.cutSpans.height }, { lines.height, lines.height, lines.height }, "the texts cut to two lines")
   test.match({ tags.cutLines.width > lines.width, tags.cutSpans.width > lines.width }, { true, true }, "the ellipsis of the cut texts")
+
+  -- a field of several lines is as tall as its lines, up to its maxLines, 3; Shift+Return starts a line, and what stands beside it stays at
+  -- the first
+  local heights, beside = {}, {}
+  test.click(at("remark"))
+  for i, word in ipairs({ "One", "Two", "Three", "Four" }) do
+    test.key(i > 1 and "Shift+Return" or "Home")
+    test.text(word)
+    heights[i], beside[i] = state().rects.remark.height, state().rects.remarkClear.y - state().rects.remark.y
+  end
+  test.match(state().remark, "One\nTwo\nThree\nFour", "the lines typed")
+  local height = heights[2] - heights[1]
+  test.match({ height > 10, math.abs(heights[1] - state().rects.name.height) < 0.01, math.abs(heights[3] - heights[2] - height) < 0.01, math.abs(heights[4] - heights[3]) < 0.01 },
+    { true, true, true, true }, "a field as tall as its lines, and as three at most")
+  test.match({ math.abs(beside[1]) < 0.01, math.abs(beside[4]) < 0.01 }, { true, true }, "the button beside the field's first line")
+
+  -- Up and Down go through the lines, and keep the place across them where they began, here after four letters; Home and End go to a line's
+  -- ends, and with Ctrl to the text's
+  for _, key in ipairs({ "Up", "Up", "Up", "Down", "Down" }) do
+    test.key(key)
+  end
+  test.text("-")
+  test.key("Home")
+  test.text(">")
+  test.key("Ctrl+Home")
+  test.text("0")
+  test.key("Ctrl+End")
+  test.text("!")
+  local typed = "0One\nTwo\n>Thre-e\nFour!"
+  test.match(state().remark, typed, "the keys that go through the lines")
+
+  -- a selection goes over lines, and they are pasted as they were cut; a field of one line joins them by spaces
+  local name = state().name
+  test.key("Ctrl+Shift+Home")
+  test.key("Ctrl+X")
+  test.match(state().remark, "", "the lines cut")
+  test.key("Ctrl+V")
+  test.match(state().remark, typed, "the lines pasted")
+  test.click(at("name"))
+  test.key("Ctrl+A")
+  test.key("Ctrl+V")
+  test.match(state().name, "0One Two >Thre-e Four!", "the lines joined in a field of one line")
+  test.key("Ctrl+A")
+  test.text(name)
+
+  -- while it is edited, the wheel scrolls its lines, down to the last here, so the second is at its top, where a click puts the cursor; and
+  -- the scroll element around it stays
+  test.click(at("remark", 0.5, 0.2))
+  local top = state().rects.remark.y
+  local x, y = at("remark", 0.8, 0.2)
+  test.wheel(x, y, -9)
+  test.click(x, y)
+  test.text("2")
+  test.match({ state().remark, state().rects.remark.y }, { (typed:gsub("Two", "Two2")), top }, "the field scrolled by the wheel")
+  -- Return ends the typing, and the field shows its first lines again, and lets the wheel pass to the scroll element around it
+  test.key("Return")
+  test.text("lost")
+  test.click(x, y)
+  test.text("1")
+  typed = typed:gsub("Two", "Two2"):gsub("One", "One1")
+  test.match(state().remark, typed, "the first line at the top of a field that was not edited")
+  test.key("Return")
+  test.wheel(x, y, -9)
+  test.match(state().rects.remark.y < top, true, "a field that is not edited lets the wheel pass")
+
+  -- the scroll element keeps the cursor in view in a field taller than it: at the field's last line, and then at its first
+  local view = state().rects.remarks
+  test.click(at("story"))
+  for i = 1, 6 do
+    test.key(i > 1 and "Shift+Return" or "Home")
+    test.text("Line " .. i)
+  end
+  local story = state().rects.story
+  test.match({ story.height > view.height, story.y < view.y, math.abs(story.y + story.height - view.y - view.height) < 1 }, { true, true, true }, "the last line in view")
+  test.key("PageUp")
+  test.key("Ctrl+Home")
+  test.match(math.abs(state().rects.story.y - view.y) < 1, true, "the first line in view")
+  test.key("Escape")
   -- with maxHeight = 110, the tree is as tall as its rows, here src and readme, until they need more
   local tree, first, second = state().rects.tree, state().rects["tree:src"], state().rects["tree:readme:star"]
   test.match({ tree.height < 110, tree.y + tree.height >= second.y + second.height, tree.height < 3 * first.height }, { true, true, true }, "a tree as tall as its rows")

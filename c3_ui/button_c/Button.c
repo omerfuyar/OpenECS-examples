@@ -63,7 +63,7 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans",
-                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix"};
+                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
                                 "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. "
@@ -107,6 +107,8 @@ typedef struct Controls
     char submitted[64]; // the name when Return was last pressed in its field
     char password[64];  // what the field that shows dots holds
     char code[16];      // what the disabled field holds, which nothing types in
+    char remark[256];   // what the fields of several lines hold
+    char story[256];
     char file[256];
     const char *node;   // the tree's chosen node's id
     const char *opened; // the tree's node last opened, with a double click or Return
@@ -495,6 +497,27 @@ static void DescribeTree(Controls *controls)
             UI_TEXT("Lua\nLua\nC", .id = "cutLines", .maxLines = 2);
             const UiSpan cutSpans[] = {{.text = "Lua\n"}, {.text = "Lua\nC"}};
             (void)UI_SPANS(cutSpans, COUNT(cutSpans), .id = "cutSpans", .maxLines = 2);
+        }
+
+        // a field with wrap holds several lines, which Shift+Return starts, and is as tall as they are; with maxLines, it is at most that many
+        // lines tall, and scrolls while it is edited. What stands beside it is centred on its first line, and the scroll element around it
+        // keeps the cursor in view
+        UI_SCROLL(.id = "remarks", .height = 72, .gap = 6)
+        {
+            UI_PROPERTY("Remark")
+            {
+                if (UI_BUTTON("Clear", .id = "remarkClear", .slot = "end"))
+                {
+                    controls->remark[0] = '\0';
+                }
+
+                UI_FIELD(controls->remark, sizeof(controls->remark), .id = "remark", .maxLines = 3, .placeholder = "A few lines");
+            }
+
+            UI_PROPERTY("Story")
+            {
+                UI_FIELD(controls->story, sizeof(controls->story), .id = "story", .wrap = true);
+            }
         }
     }
 }
@@ -1082,6 +1105,8 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     SHU_ReturnResult(SetString(retTestState, "name", state->name));
     SHU_ReturnResult(SetString(retTestState, "password", state->password));
     SHU_ReturnResult(SetString(retTestState, "code", state->code));
+    SHU_ReturnResult(SetString(retTestState, "remark", state->remark));
+    SHU_ReturnResult(SetString(retTestState, "story", state->story));
     SHU_ReturnResult(SetString(retTestState, "file", state->file));
     SHU_ReturnResult(SetString(retTestState, "link", state->link[0] != '\0' ? state->link : nullptr));
     SHU_ReturnResult(SetString(retTestState, "tint", state->tint));
