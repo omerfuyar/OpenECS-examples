@@ -113,7 +113,7 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner", "innerFirst",
-  "countRow", "resetCount", "options", "notes", "notes:heading", "clear", "warn", "fix" }
+  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
 local WRAPPED = "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z"
@@ -240,6 +240,8 @@ local START = {
   snack = 1,
   count = 3,
   ratio = 2 / 3,
+  placeX = 128.25,
+  placeY = -1234.567,
   fade = { { x = 0, y = 0 }, { x = 1, y = 1 } },
   ramp = { { position = 0, color = "#000000FF" }, { position = 1, color = "#FFFFFFFF" } },
   tab = 1,
@@ -590,6 +592,12 @@ function Controls:view(surface)
         -- a child with slot = "end" stands after the others, such as a button that resets the value
         ui.button({ { icon = "reset" } }, { id = "resetCount", slot = "end", tooltip = "Reset", onClick = function() self.count = 3 end }),
       }),
+      -- two numbers share the controls' part. In a narrow panel their digits after the point go first, and the tooltip then shows the whole
+      -- number; where four digits of each have no room beside each other, the second goes on to a line of its own
+      ui.property("Place", { id = "placeRow" }, {
+        ui.number(self.placeX, { id = "placeX", onSubmit = set("placeX") }),
+        ui.number(self.placeY, { id = "placeY", onSubmit = set("placeY") }),
+      }),
       -- a curve through points: a press on the empty part adds a point and drags it, a double click takes one away, the chosen point's
       -- handle sets its slope, and a right click on a point opens a menu of its blend and its slope; onChange gets the points of a drag, and
       -- onSubmit those that the edit ends on; lines divide its field into 7 columns across and 2 rows up
@@ -693,6 +701,8 @@ function Controls:testState()
     snack = SNACKS[self.snack],
     count = self.count,
     ratio = self.ratio,
+    placeX = self.placeX,
+    placeY = self.placeY,
     fade = self.fade,
     fadeDragging = self.fadeDragging,
     ramp = self.ramp,

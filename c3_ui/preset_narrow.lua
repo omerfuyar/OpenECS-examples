@@ -1,4 +1,4 @@
--- the controls in Lua and in C, each in a narrow panel, side by side, with the controls in Lua again beside them
+-- the controls in Lua and in C, each in a narrow panel, side by side; beside them again in panels a little wider, and in Lua in a wide one
 ---@type ecs.Preset
 return {
   format = 5,
@@ -13,6 +13,8 @@ return {
         { split = "horizontal",
           { size = 140, panels = { { type = "button.panel" } } },
           { size = 140, panels = { { type = "button_c.panel" } } },
+          { size = 260, panels = { { type = "button.panel" } } },
+          { size = 260, panels = { { type = "button_c.panel" } } },
           { panels = { { type = "button.panel" } } },
         },
       },
