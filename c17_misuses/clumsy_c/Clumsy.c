@@ -3,7 +3,13 @@
 
 #include "OpenECS.h"
 
+#include <stdatomic.h>
+#include <time.h>
+
 static ECSPlugin PLUGIN = nullptr;
+
+static bool WORKING = false;       // the work until the panel closes has started
+static atomic_bool CLOSED = false; // the panel is closed, which the work on another thread reads
 
 // the panel is there to show what the core says once the plugin is disabled
 static SHUResult ClumsyCreate(ECSPanel panel, const ECSValue *savedState, u32 version, void **retState)
@@ -18,6 +24,7 @@ static SHUResult ClumsyCreate(ECSPanel panel, const ECSValue *savedState, u32 ve
 static void ClumsyDestroy(void *state)
 {
     (void)state;
+    atomic_store(&CLOSED, true);
 }
 
 static void ClumsyDraw(void *state, ECSSurface *surface, f64 seconds)
@@ -111,6 +118,43 @@ static void ClumsyWorkElsewhere(void)
     }
 }
 
+static void ClumsyStarted(void *data)
+{
+    (void)data;
+    WORKING = true;
+}
+
+// makes its mistake while the program quits, which closes the panels, then waits for the work that runs
+static void ClumsyWorkWhileOpen(void *data)
+{
+    if (ECS_RunOnMainThread(ClumsyStarted, nullptr))
+    {
+        ECS_LogWarn(PLUGIN, "The work cannot say that it started.");
+    }
+
+    // a panel that stays open holds the program for ten seconds at most
+    clock_t start = clock();
+
+    while (!atomic_load(&CLOSED) && clock() - start < 10 * CLOCKS_PER_SEC)
+    {
+    }
+
+    ClumsyWork(data);
+}
+
+static void ClumsyWorkUntilQuit(void)
+{
+    if (ECS_RunInBackground(PLUGIN, ClumsyWorkWhileOpen, nullptr, nullptr))
+    {
+        ECS_LogWarn(PLUGIN, "The work does not start.");
+    }
+}
+
+static bool ClumsyIsWorking(void)
+{
+    return WORKING;
+}
+
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     PLUGIN = plugin;
@@ -120,5 +164,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     const ECSPanelTypeDesc view = {.name = "view", .title = "Clumsy in C", .Create = ClumsyCreate, .Destroy = ClumsyDestroy, .Draw = ClumsyDraw};
     SHU_ReturnResult(ECSPanelType_Register(plugin, &view));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "makeMistakes", (ECSFunction)ClumsyMakeMistakes, "void()", "Make every mistake, which disables the plugin"));
-    return ECSService_RegisterFunction(plugin, "workElsewhere", (ECSFunction)ClumsyWorkElsewhere, "void()", "Count the workspaces on another thread, which disables the plugin");
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "workElsewhere", (ECSFunction)ClumsyWorkElsewhere, "void()", "Count the workspaces on another thread, which disables the plugin"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "workUntilQuit", (ECSFunction)ClumsyWorkUntilQuit, "void()", "Work on another thread until the panel closes, then count the workspaces there"));
+    return ECSService_RegisterFunction(plugin, "isWorking", (ECSFunction)ClumsyIsWorking, "bool()", "Whether the work until the panel closes has started");
 }
