@@ -53,6 +53,19 @@ return {
     local restart, close = test.panel(glass).buttons[1].rect, test.panel(glass).buttons[2].rect
     place = test.rect(glass)
     test.match({ restart.x - close.x, close.y > restart.y + restart.height, close.y + close.height < place.y + place.height }, { 0, true, true }, "the buttons of a small card")
+
+    -- a button wider than its card is cut off there, and is not under the pointer over the panel beside, which its rest would reach
+    test.setSetting("ecs.scale", 1)
+    local beside = test.rect(2)
+    place = test.rect(glass)
+    test.drag(place.x + place.width / 2, place.y + 5, beside.x + 10, beside.y + beside.height / 2)
+    test.setSetting("ecs.scale", 4)
+    beside, restart = test.rect(2), test.panel(glass).buttons[1].rect
+    assert(restart.width < rect.width * 4 and restart.x + restart.width < beside.x, "the card cuts its button off")
+    test.move(beside.x + 8, restart.y + restart.height / 2)
+    test.match(test.pixel(restart.x + 8, restart.y + restart.height / 2), test.setting("ecs.colorButton"), "the button beside the pointer")
+    test.move(restart.x + 8, restart.y + restart.height / 2)
+    test.match(test.pixel(restart.x + 8, restart.y + restart.height / 2), test.setting("ecs.colorButtonHover"), "the wide button under the pointer")
     test.setSetting("ecs.scale", 1)
 
     test.click(at(2))
