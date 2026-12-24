@@ -7,7 +7,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c3_ui`: ui's controls, a popup of ui's elements whose rows show tooltips and drag onto the panel, and menus of the panel that the core shows, in Lua and in C, on the GPU; `preset_pixels.lua` draws them into pixels.
 - `c4_settings`: settings, from Lua and from C, their layers and their limits, and the warning for a value that a setting does not take.
 - `c5_services`: services, functions that plugins share.
-- `c6_keys`: keys that a plugin binds, for its panels, after the prefix and for the whole tool, the same key from two plugins, which neither runs until the preset binds it, and a panel type's items in its menu.
+- `c6_keys`: keys that a plugin binds, for its panels, after the prefix and for the whole tool, the same key from two plugins, which neither runs until the preset binds it, a panel type's items in its menu, and a key that shows as the user's keyboard labels it.
 - `c7_events`: events, from Lua and from C.
 - `c8_state`: a panel's saved state, which the session keeps.
 - `c9_drag_drop`: drag and drop between panels, and files from a file manager.
@@ -43,7 +43,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s22_viewer`: an image, a sound and a text in the viewer, each shown as its kind of file says; views of their own, a palette registered from Lua and a dump from C, with `UI_DESCRIBE`, which go when their plugin stops; and the plugin's buttons in the title bar.
 - `s23_console`: the console, with a program's output, links that a plugin gives an entry, from Lua and from C, and a command that opens files.
 - `s24_profiler`: the profiler, which measures each plugin, panel and step of the frames.
-- `s25_keys`: the key list, by the plugin that each key belongs to, which changes, removes and adds keys, and resolves two plugins' clash with Use this one.
+- `s25_keys`: the key list, by the plugin that each key belongs to, which changes, removes and adds keys, as the user's keyboard labels them, and resolves two plugins' clash with Use this one.
 - `s26_history`: history's undo and redo, and the History panel.
 - `s27_git`: the Git panel on a repository that its test makes: the changes as a tree, commits, pushes, pulls, branches and conflicts, `.gitignore`, the repository's settings and submodules, the files panel's marks, and a tool's handlers in C.
 
