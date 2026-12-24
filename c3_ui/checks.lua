@@ -37,6 +37,12 @@ return function(test, number, title)
 
   swatch("the swatch of the first tint")
 
+  -- the pointer has the shape that the element under it gives it, and the system's arrow elsewhere
+  test.move(at("swatchReset"))
+  test.match(state().cursor, "pointer", "the pointer over the swatch")
+  test.move(at("button"))
+  test.match(state().cursor, "default", "the pointer over the button")
+
   test.click(at("button"))
   test.click(at("button"))
   test.click(panel.x + 5, panel.y + 5)
@@ -267,7 +273,7 @@ return function(test, number, title)
   test.move(x, y)
   test.match(state().cursor, "resizeX", "the pointer over the number")
   test.move(at("button"))
-  test.match(state().cursor == "resizeX", false, "the pointer over the button")
+  test.match(state().cursor, "default", "the pointer off the number")
 
   -- a drag sideways on the number changes it by a step each unit, kept from 0 to 10, and a tenth of that with Shift
   test.press(x, y)
