@@ -6,15 +6,16 @@ local ecs = require("ecs")
 local ui = require("ui")
 
 local count = 0
-local whyNot, ended = {}, nil
+local whyNot, keys, ended = {}, {}, nil
 
--- the functions that the keys after the prefix run, each with why it cannot now, or "", and the key that ended the prefix and ran nothing, for the test
+-- the functions that the keys after the prefix run, each with why it cannot now, or "", and its key, and the key that ended the prefix and ran
+-- nothing, for the test
 ecs.event.subscribe("ecs.prefix", function(_, value)
   if value.waiting then
-    whyNot, ended = {}, nil
+    whyNot, keys, ended = {}, {}, nil
 
     for _, item in ipairs(value.keys) do
-      whyNot[item["function"]] = item.why or ""
+      whyNot[item["function"]], keys[item["function"]] = item.why or "", item.key
     end
   else
     ended = value.key and { key = value.key, why = value.why }
@@ -59,7 +60,7 @@ function Counter:saveState()
 end
 
 function Counter:testState()
-  return { whyNot = whyNot, ended = ended }
+  return { whyNot = whyNot, keys = keys, ended = ended }
 end
 
 function Counter:view()

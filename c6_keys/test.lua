@@ -45,7 +45,9 @@ return {
     test.move(rect.x + rect.width / 2, rect.y + 4)
     test.click(rect.x + rect.width / 2, rect.y + 4, 3)
     local entries = test.menu()
-    test.match({ entries[#entries - 2], entries[#entries - 1], entries[#entries] }, { { label = "stepper" }, { label = "Step up", keys = "Shift+Up" }, { label = "Step down", keys = "Shift+Down" } }, "the type's items, with the keys that the preset gives them")
+    test.match({ entries[#entries - 3], entries[#entries - 2], entries[#entries - 1], entries[#entries] }, {
+      { label = "stepper" }, { label = "Step up", keys = "Shift+Up" }, { label = "Step down", keys = "Shift+Down" }, { label = "Set back to 0", keys = "Ctrl+/" },
+    }, "the type's items, with the keys that the preset gives them, and the plugin's own")
     test.key("Escape")
   end,
 }

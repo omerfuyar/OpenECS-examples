@@ -30,9 +30,20 @@ function Stepper:destroy()
   steppers[self.panel] = nil
 end
 
+-- the key that sets the panel's number back, a character that not every keyboard types by itself: there it is the key at the place of a US
+-- keyboard's /, and ecs.key.label gives the key as the user's keyboard labels it, to show it
+local BACK_KEY = "Ctrl+/"
+
 function Stepper:draw(surface)
+  self.hint = ecs.key.label(BACK_KEY) .. " sets it back"
   surface:fill(0, 0, surface.width, surface.height, "panel")
   draw.text(surface, draw.font("ui"), tostring(self.value), 24, 24, 48, "text")
+  draw.text(surface, draw.font("ui"), self.hint, 24, 88, 13, "textDim")
+end
+
+-- what a test reads of the panel
+function Stepper:testState()
+  return { hint = self.hint }
 end
 
 -- keys that no binding takes come to the focused panel
@@ -53,6 +64,8 @@ ecs.panel.registerType({
   draw = Stepper.draw,
 
   event = Stepper.event,
+
+  testState = Stepper.testState,
 })
 
 -- a handle stands for an object of the core or a plugin, here a panel
@@ -60,6 +73,7 @@ ecs.panel.registerType({
 ecs.service.register({
   up = { sig = "void(handle<ecs.panel>)", doc = "Step up", fn = function(panel) step(panel, 1) end },
   down = { sig = "void(handle<ecs.panel>)", doc = "Step down", fn = function(panel) step(panel, -1) end },
+  back = { sig = "void(handle<ecs.panel>)", doc = "Set back to 0", fn = function(panel) step(panel, steppers[panel] and -steppers[panel].value or 0) end },
   resetAll = {
     sig = "void()",
     doc = "Set every stepper to 0",
@@ -75,6 +89,7 @@ ecs.service.register({
 -- the preset's keys and the user's settings win over these defaults, as preset.lua shows
 ecs.key.bind("stepper.panel", "Up", "stepper.up")
 ecs.key.bind("stepper.panel", "Down", "stepper.down")
+ecs.key.bind("stepper.panel", BACK_KEY, "stepper.back")
 
 -- nil as the scope binds a key for the whole tool, which works whichever panel has the focus; the plugin's panel types' keys win over it
 ecs.key.bind(nil, "Ctrl+9", "stepper.resetAll")
@@ -86,3 +101,4 @@ ecs.key.bind(nil, "Ctrl+Q", "stepper.resetAll")
 -- its name, and the items of one group stand together
 ecs.menu.add("stepper.panel", { "stepper.up", group = "step", order = 1 })
 ecs.menu.add("stepper.panel", { "stepper.down", group = "step", order = 2 })
+ecs.menu.add("stepper.panel", { "stepper.back", group = "step", order = 3 })

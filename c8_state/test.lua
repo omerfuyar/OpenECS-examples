@@ -47,5 +47,16 @@ return {
     test.click(discard.x + discard.width / 2, discard.y + discard.height / 2)
     test.match(test.dialog(), nil, "the dialog after the click")
     test.match(#test.session().workspaces[1].windows[1].panels, 1, "the panels left")
+
+    -- when the user's keyboard layout changes while a dialog waits, the tool's keys follow it after the answer (DESIGN 7.7): on a Lithuanian keyboard,
+    -- the key of workspace 2 types č
+    test.click(test.rect(2).x + 20, test.rect(2).y + 20)
+    test.key("Alt+W")
+    test.key("X")
+    test.layout({ ["2"] = "č" })
+    test.key("Escape")
+    test.key("Alt+W")
+    test.key("č")
+    test.match(test.session().workspaces[2].number, 2, "the workspace that Alt+W, then č makes")
   end,
 }
