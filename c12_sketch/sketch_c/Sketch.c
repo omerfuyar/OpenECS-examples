@@ -1581,8 +1581,12 @@ static void SketchDestroy(void *data)
     ECS_LogInfo(SKETCH.plugin, "Goodbye after %lld strokes.", (long long)SKETCH.total);
     free(SKETCH.canvases);
     free(SKETCH.pixels);
-    SKETCH.canvases = nullptr;
-    SKETCH.pixels = nullptr;
+
+    // the plugin may start again in this run, and a system may keep its library, with these variables, in memory (OpenECS DESIGN 9.7); only its handle
+    // stays, as what an export's thread sent to the main thread, such as SketchExportProgress, still runs after this and logs with it
+    ECSPlugin plugin = SKETCH.plugin;
+    memset(&SKETCH, 0, sizeof(SKETCH));
+    SKETCH.plugin = plugin;
 }
 
 #pragma endregion Events

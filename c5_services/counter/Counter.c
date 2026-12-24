@@ -116,6 +116,7 @@ static bool CounterWatch(CounterWatchFunction watcher, const char **retError)
 }
 
 // a kept callback is released once it is no longer called: one that a Lua function gave is freed then
+// the plugin may start again in this run, and a system may keep its library, with its variables, in memory, so they are emptied (OpenECS DESIGN 9.7)
 static void CounterDestroy(void *data)
 {
     (void)data;
@@ -125,7 +126,7 @@ static void CounterDestroy(void *data)
         ECSService_ReleaseCallback((ECSFunction)COUNTERS.watchers[i]);
     }
 
-    COUNTERS.watcherCount = 0;
+    memset(&COUNTERS, 0, sizeof(COUNTERS));
 }
 
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
