@@ -35,6 +35,17 @@ return function(test, number, title)
     test.match({ test.pixel(at("swatch", 0.5, 0.5)), test.pixel(at("swatch", 0.5, 0.05)) }, { state().tint:upper(), "#303030" }, name)
   end
 
+  -- whether the heading of the colours shows it too, a line high beside its title
+  local function inHeading(color)
+    for part = 0, 1, 0.01 do
+      if test.pixel(at("colors:heading", part, 0.5)) == color then
+        return true
+      end
+    end
+
+    return false
+  end
+
   swatch("the swatch of the first tint")
 
   -- the pointer has the shape that the element under it gives it, and the system's arrow elsewhere
@@ -459,6 +470,7 @@ return function(test, number, title)
   test.match(state().tint, "#FF8800", "a typed colour")
   test.click(panel.x + 5, panel.y + 5)
   swatch("a new swatch for the typed colour")
+  test.match({ inHeading("#FF8800"), inHeading("#3366CC") }, { true, false }, "the new swatch in the heading of the colours")
 
   -- at the swatch's right, a field of the colour's code, as wide as the longest code, which a row's room does not change; a code typed
   -- there and Return set the colour, and another text keeps the field typing

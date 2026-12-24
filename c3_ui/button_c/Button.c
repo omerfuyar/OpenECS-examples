@@ -184,9 +184,8 @@ static void ControlsDestroy(void *data)
 }
 
 /// @brief The tint's swatch: an image of two pixels side by side, which draw's NewImage makes in memory and UI_PICTURE shows as UI_IMAGE shows an
-/// image file. When the tint changes, the panel makes a new image and frees the old one; ui frees what it kept of the old one, such as its texture
-/// on the GPU, after the show that no longer draws it. An image that ui showed has a handle in Lua, so the panel keeps describing it at each draw
-/// until it frees it, as Lua's collector frees an image that no show holds.
+/// image file. ui only borrows the image: when the tint changes, the panel makes a new one and frees the old one; ui frees what it kept of the old
+/// one, such as its texture on the GPU, after the show that no longer draws it.
 static void *Swatch(Controls *state)
 {
     if (state->swatch == nullptr || strcmp(state->swatchOf, state->tint) != 0)
@@ -789,8 +788,9 @@ static void DescribeOptions(Controls *controls)
 
         // a section's heading shows and hides what is below it, at a click, which UI_SECTION writes into the bool, as UI_TOGGLE does
         // a colour element is a swatch, which a click opens in a picker, and a field of its code; UI_COLOR writes the colour a press in
-        // the picker ends on, or a typed code
-        UI_SECTION(&controls->colors, "Colour", .id = "colors")
+        // the picker ends on, or a typed code. The heading is a label, which holds pictures a line high beside its words: here the tint's
+        // swatch, an image of draw as UI_PICTURE takes, so a closed section shows the tint too
+        UI_SECTION(&controls->colors, "Colour", .id = "colors", .spans = UI_LABEL({.text = "Colour "}, {.picture = controls->swatch}))
         {
             UI_ROW(.style = &LABELED)
             {

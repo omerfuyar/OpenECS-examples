@@ -304,7 +304,6 @@ static void BoardEvent(void *data, const ECSPanelEvent *event)
             continue;
         }
 
-        // a picture that ui showed has a handle in Lua, so the block frees it now, while ui no longer shows it, before Lua's collector would
         if (block->picture != nullptr)
         {
             DRAW.FreeImage(block->picture);
@@ -427,7 +426,8 @@ static void BoardMenu(void *user, const ECSValue *item, f64 x, f64 y)
 
 /// @brief A show's picture of what it gets. draw's NewImage makes an image of pixels in memory, and UI_PICTURE shows it as UI_IMAGE shows an image
 /// file; when the value changes, SetImagePixels gives the image new pixels, which ui draws at its next show, as it notices the image's new version.
-/// With fill, it is as wide as the block, as its widest row, and as tall as its square shape gives.
+/// ui only borrows the image, so the block keeps it while its picture is hidden, and frees it when it goes. With fill, it is as wide as the block, as
+/// its widest row, and as tall as its square shape gives.
 static void Picture(Block *block, f64 value)
 {
     f64 scaled = value * 25.5 + 0.5;

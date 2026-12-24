@@ -1,7 +1,7 @@
 -- the listener hears the ticker's ticks, also with a subscription it renews at each, counts its own panel opening, and hears its own event,
 -- which carries a handle and bytes, and the event after it, whose handler frees a handle; it and a C plugin hear the log through ecs.logged;
--- the C panel draws again at each heard_c.poked, which its type's redrawOn names; and heard_c.marked lends an object of the C plugin's, which
--- lives until Lua lets it go, and which no one gets once it is gone
+-- the C panel draws again at each heard_c.poked, which its type's redrawOn names; and heard_c.marked carries an object of the C plugin's: one
+-- that lives until Lua lets it go, one that the plugin lends and keeps, and one that no one gets, as it is gone already
 return {
   preset = "preset.lua",
   run = function(test)
@@ -44,10 +44,10 @@ return {
     test.wait()
     test.match(test.panel(2).state.drawn, drawn + 1, "the draws after heard_c.poked, once the plugin reloaded")
 
-    -- an event lends an object of the C plugin's, which lives as long as Lua keeps its handle, and is destroyed once when Lua lets it go
+    -- an event gives Lua an object of the C plugin's, which lives as long as Lua keeps its handle, and is destroyed once when Lua lets it go
     test.call("heard_c.send", 7)
     test.wait()
-    test.match({ test.call("listener.marked"), test.call("heard_c.marks") }, { "7", 1 }, "the mark that the event lent")
+    test.match({ test.call("listener.marked"), test.call("heard_c.marks") }, { "7", 1 }, "the mark that the event gave")
     test.call("listener.unmark")
     test.match({ test.call("listener.marked"), test.call("heard_c.marks") }, { "", 0 }, "the mark, once Lua let it go")
 
@@ -65,5 +65,38 @@ return {
     test.match(pcall(test.call, "listener.marked"), false, "a use of a handle whose object is gone")
     test.match(test.misuses(), { "bad argument #1 to 'number' (the object of this handle is gone)" }, "what the core says of it")
     test.match(test.call("heard_c.marks"), 0, "every mark is gone")
+    test.call("listener.unmark")
+
+    -- a mark that the event lends stays the plugin's: it is there when Lua let its handle go, and Lua's handle is gone once the plugin frees it
+    test.call("heard_c.lend", 9)
+    test.wait()
+    test.match(test.call("listener.marked"), "9", "the lent mark")
+    test.call("listener.unmark")
+    test.match(test.call("heard_c.marks"), 1, "the lent mark, once Lua let it go")
+    test.call("heard_c.free")
+    test.match(test.call("heard_c.marks"), 0, "the lent mark, once its plugin freed it")
+
+    -- an event that waits still carries a lent mark, though Lua's collector takes the last handle of it meanwhile
+    test.call("heard_c.lend", 10)
+    test.wait()
+    test.call("listener.again")
+    test.wait()
+    test.match({ test.call("listener.marked"), test.call("heard_c.marks") }, { "10", 1 }, "a mark that was lent and is given")
+    test.call("listener.unmark")
+    test.match(test.call("heard_c.marks"), 0, "a given mark, once Lua let it go")
+
+    -- the same while Lua still keeps the handle that the plugin lent: the mark is Lua's from then on
+    test.call("heard_c.lend", 11)
+    test.wait()
+    test.call("heard_c.give")
+    test.wait()
+    test.match({ test.call("listener.marked"), test.call("heard_c.marks") }, { "11 11", 1 }, "one mark, lent and then given")
+    test.call("listener.unmark")
+    test.match(test.call("heard_c.marks"), 0, "the mark, once Lua let both go")
+
+    -- the program ends while Lua keeps the handle of a lent mark, which the plugin frees
+    test.call("heard_c.lend", 12)
+    test.wait()
+    test.match(test.call("listener.marked"), "12", "a mark that is lent when the program ends")
   end,
 }

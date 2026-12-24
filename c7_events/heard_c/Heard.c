@@ -1,6 +1,7 @@
 // A panel in C that hears the log: the core emits each line logged, by any plugin or the core, as the event ecs.logged.
 // Its panels draw again whenever the plugin's own event heard_c.poked is emitted, without a list of them.
-// Its event heard_c.marked carries an object of the plugin's, by a handle, also one that is gone before the event is delivered.
+// Its event heard_c.marked carries an object of the plugin's, by a handle: one that it gives to Lua, one that it lends and keeps, and one that is
+// gone before the event is delivered.
 
 #include "OpenECS.h"
 
@@ -19,7 +20,7 @@ static i64 HEARD = 0;        // this plugin's own warnings that the event brough
 static i64 ECHOED = 0;       // the lines that the handler logged itself, which the event leaves out
 static i64 DRAWN = 0;        // how often a panel drew, which heard_c.poked makes it do again
 static i64 MARKS = 0;        // the marks that there are
-static Mark *LENT = nullptr; // the mark of the last heard_c.marked, while there is one
+static Mark *LAST = nullptr; // the mark of the last heard_c.marked, while there is one
 
 // ecs.logged's value is a table: time, level ("debug", "info", "warn" or "error"), plugin ("ecs" for the core) and message
 static void Logged(void *data, const char *name, const ECSValue *value)
@@ -93,7 +94,7 @@ static void PanelDraw(void *state, ECSSurface *surface, f64 seconds)
 // the handle type's Destroy: the core calls it once for a mark, when Lua's last handle of it is collected, or when ECSHandle_Free frees it
 static void MarkDestroy(void *mark)
 {
-    LENT = LENT == mark ? nullptr : LENT;
+    LAST = LAST == mark ? nullptr : LAST;
     MARKS--;
     free(mark);
 }
@@ -109,60 +110,94 @@ static i32 MarkCount(void)
     return (i32)MARKS;
 }
 
-// frees the last mark while its handles still are: the core, told so, gives none of them to anyone from now on
+// frees the last mark while its handles still are: the core, told so, gives none of them to anyone from now on. A lent mark is freed so too, as
+// Lua does not own it
 static void MarkFree(void)
 {
-    if (LENT != nullptr)
+    if (LAST != nullptr)
     {
-        ECSHandle_Free(PLUGIN, "mark", LENT); // it calls MarkDestroy
+        ECSHandle_Free(PLUGIN, "mark", LAST); // it calls MarkDestroy
     }
 }
 
 // the same for a plugin that frees its object in a way of its own: ECSHandle_Forget does not call MarkDestroy
 static void MarkForget(void)
 {
-    if (LENT != nullptr)
+    if (LAST != nullptr)
     {
-        Mark *mark = LENT;
-        LENT = nullptr;
+        Mark *mark = LAST;
+        LAST = nullptr;
         ECSHandle_Forget(mark);
         MARKS--;
         free(mark);
     }
 }
 
-// emits heard_c.marked with a new mark; the subscribers hear it once this function, and whoever called it, has returned
-static void MarkSend(i32 number)
+// makes a mark, the last one from now on
+static bool MarkMake(i32 number)
 {
     Mark *mark = malloc(sizeof(Mark));
-    ECSValue *value = nullptr;
-    ECSValue *field = nullptr;
 
     if (mark == nullptr)
     {
-        return;
+        return false;
     }
 
     *mark = (Mark){.number = number};
     MARKS++;
-    LENT = mark;
+    LAST = mark;
+    return true;
+}
+
+// emits heard_c.marked with the last mark; the subscribers hear it once this function, and whoever called it, has returned
+static void MarkEmit(bool lend)
+{
+    ECSValue *value = nullptr;
+    ECSValue *field = nullptr;
 
     if (ECSValue_Create(&value))
     {
-        MarkDestroy(mark);
         return;
     }
 
+    // Lua owns a mark that ECSValue_SetHandle gives it, by the handle that it gets: the mark goes once Lua lets its handle go. One that
+    // ECSValue_LendHandle lends stays the plugin's, which frees it
     ECSValue_SetTable(value);
+    SHUResult result = ECSValue_SetTableField(value, "mark", &field);
+    result = result ? result : (lend ? ECSValue_LendHandle(field, "heard_c.mark", LAST) : ECSValue_SetHandle(field, "heard_c.mark", LAST));
+    result = result ? result : ECSEvent_Emit(PLUGIN, "heard_c.marked", value);
 
-    // the value does not own the mark: Lua does, by the handle that it gets, and a mark that no one hears of is the plugin's still
-    if (ECSValue_SetTableField(value, "mark", &field) || ECSValue_SetHandle(field, "heard_c.mark", mark) || ECSEvent_Emit(PLUGIN, "heard_c.marked", value))
+    if (result)
     {
         ECS_LogWarn(PLUGIN, "Cannot emit heard_c.marked.");
-        MarkDestroy(mark);
     }
 
     ECSValue_Destroy(&value);
+}
+
+static void MarkSend(i32 number)
+{
+    if (MarkMake(number))
+    {
+        MarkEmit(false);
+    }
+}
+
+static void MarkLend(i32 number)
+{
+    if (MarkMake(number))
+    {
+        MarkEmit(true);
+    }
+}
+
+// gives Lua the mark that the plugin lent it before: it is Lua's from now on
+static void MarkGive(void)
+{
+    if (LAST != nullptr)
+    {
+        MarkEmit(false);
+    }
 }
 
 // a mark that is gone before its event is delivered: the event's value holds none then, in place of a pointer to what was freed
@@ -180,6 +215,13 @@ static void MarkSendGone(bool forget)
     }
 }
 
+// a mark that is still lent when the plugin goes is the plugin's to free
+static void Destroy(void *data)
+{
+    (void)data;
+    MarkFree();
+}
+
 static void Poke(void)
 {
     // the panels hear nothing of it themselves: their type's redrawOn names the event, so the core draws them again
@@ -192,6 +234,9 @@ static void Poke(void)
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     PLUGIN = plugin;
+
+    const ECSPluginDesc desc = {.Destroy = Destroy};
+    SHU_ReturnResult(ECSPlugin_Register(plugin, &desc));
 
     // the core's events need no dependency; the subscription lasts as long as the plugin
     ECSSubscription subscription = nullptr;
@@ -214,12 +259,15 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
 
     SHU_ReturnResult(ECSPanelType_Register(plugin, &heard));
     SHU_ReturnResult(ECSEvent_Declare(plugin, "poked", "Asks every Heard in C panel to draw again"));
-    SHU_ReturnResult(ECSEvent_Declare(plugin, "marked", "Lends a mark: { mark = its handle }, or an empty table when the mark is gone already"));
+    SHU_ReturnResult(ECSEvent_Declare(plugin, "marked", "Carries a mark: { mark = its handle }, or an empty table when the mark is gone already"));
     SHU_ReturnResult(ECSHandle_RegisterType(plugin, "mark", MarkDestroy));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "number", (ECSFunction)MarkNumber, "int(handle<heard_c.mark> mark)", "Gives a mark's number"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "marks", (ECSFunction)MarkCount, "int()", "Tells how many marks there are"));
-    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "send", (ECSFunction)MarkSend, "void(int number)", "Lend a new mark with heard_c.marked"));
-    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "sendGone", (ECSFunction)MarkSendGone, "void(bool forget)", "Lend a mark that is gone before heard_c.marked is delivered"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "send", (ECSFunction)MarkSend, "void(int number)", "Give Lua a new mark with heard_c.marked"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "sendGone", (ECSFunction)MarkSendGone, "void(bool forget)", "Send a mark that is gone before heard_c.marked is delivered"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "lend", (ECSFunction)MarkLend, "void(int number)", "Lend Lua a new mark with heard_c.marked, and keep it"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "give", (ECSFunction)MarkGive, "void()", "Give Lua the lent mark with heard_c.marked"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "free", (ECSFunction)MarkFree, "void()", "Free the last mark"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "forget", (ECSFunction)MarkForget, "void()", "Free the last mark while Lua holds it"));
     return ECSService_RegisterFunction(plugin, "poke", (ECSFunction)Poke, "void()", "Draw every Heard in C panel again");
 }

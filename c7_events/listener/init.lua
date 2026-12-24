@@ -48,8 +48,9 @@ ecs.event.subscribe("listener.noted", function()
   noted += 1
 end)
 
--- an event of a C plugin lends an object of its own by a handle, which Lua may keep: the object lives until Lua lets the last handle go. One
--- that the plugin freed while the event waited is not there, in place of a handle that nothing stands behind
+-- an event of a C plugin carries an object of its own by a handle, which Lua may keep. One that the plugin gives lives until Lua lets the last
+-- handle go, and one that it lends until the plugin frees it. One that the plugin freed while the event waited is not there, in place of a handle
+-- that nothing stands behind
 local marks, missing = {}, 0
 
 ecs.event.subscribe("heard_c.marked", function(_, value)
@@ -76,6 +77,16 @@ ecs.service.register({
     sig = "void()",
     doc = "Let the kept marks go",
     fn = function()
+      marks = {}
+      collectgarbage()
+    end,
+  },
+  -- the event that carries the mark again is delivered once this function has returned, so it waits while the collector takes the handle
+  again = {
+    sig = "void()",
+    doc = "Let the kept marks go while an event gives the last one again",
+    fn = function()
+      heard.give()
       marks = {}
       collectgarbage()
     end,
