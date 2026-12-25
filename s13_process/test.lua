@@ -16,7 +16,7 @@ return {
       runCode = 5 }, "what the programs wrote, and their exit codes")
 
     -- a started program's input, written and closed; a killed program; and one that cannot start
-    test.match(state(), { sortedLater = { "c", "d" }, sortCode = 0, killed = true, missing = true }, "input, kill and a missing program")
+    test.match(state(), { sortedLater = { "c", "d" }, sortCode = 0, killed = true, missing = "no program 'openecs-no-such-program' is on the PATH" }, "input, kill and a missing program")
 
     -- a launched program runs on after a garbage collection, and writes its file; a launched program that cannot start gives false and why
     test.match(state().launched, true, "launch starts the program")
@@ -29,7 +29,7 @@ return {
     end, 10, "the launched program ran to its end")
     os.remove(state().launchedFile)
     local launched, why = test.call("process.launch", { "openecs-no-such-program" }, "", {})
-    test.match({ launched, type(why) }, { nil, "string" }, "launch of a missing program")
+    test.match({ launched == nil, why }, { true, "no program 'openecs-no-such-program' is on the PATH" }, "launch of a missing program")
 
     -- openPath and reveal hand a file or a folder to the system's own programs, which a test does not start: a path that is not there fails,
     -- with why, as a function that fails outside its caller does (OpenECS DESIGN 10.8)

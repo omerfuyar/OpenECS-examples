@@ -103,7 +103,7 @@ function Runner.create(panel)
 
   -- a program that cannot start gives nothing and why
   local missing, why = process.start({ "openecs-no-such-program" }, "", {})
-  state.missing = missing == nil and type(why) == "string" and why ~= ""
+  state.missing = missing == nil and why
 
   state.timer = ecs.timer.start(0.05, true, function()
     state:poll()
@@ -144,6 +144,18 @@ function Runner:saveState()
   return { sorted = self.sorted, greeting = self.greeting, counted = self.counted, lines = self.lines, errors = self.errors, code = self.code, sortedLater = self.sortedLater,
     sortCode = self.sortCode, killed = self.killed, missing = self.missing, runCode = self.runCode, launched = self.launched, launchedFile = LAUNCHED }
 end
+
+-- the script greet, in the folder my programs, calls it with the arguments that it got, so a test sees what a script hands on
+ecs.service.register({
+  join = {
+    sig = "string(string first, string second)",
+    doc = "Gives two texts, each in square brackets",
+    outside = true,
+    fn = function(first, second)
+      return ("[%s][%s]"):format(first, second)
+    end,
+  },
+})
 
 ecs.panel.registerType({
   name = "panel",

@@ -1,6 +1,6 @@
 -- OpenECS runs itself on a test that fails, failing.lua: it exits with 1, and says why and where
 return {
-  preset = "preset_failing.lua",
+  preset = "preset_nested.lua",
   run = function(test)
     local folder = test.call("fs.folder", "executable")
     local program = folder .. (jit.os == "Windows" and "OpenECS.exe" or "OpenECS")

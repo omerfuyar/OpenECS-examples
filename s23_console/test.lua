@@ -159,6 +159,27 @@ return {
     test.match(test.call("console.entries")[1].level, "info", "an empty level is info")
     test.click(log.x + log.width - 34, log.y + 16)
 
+    -- a code editor that does not start: the console says why, once, and the system opens the file, which is not there here, so no program
+    -- starts; an empty command leaves the file to the system without a word on the code editor
+    test.setSetting("console.editor", "openecs-no-such-program {file}")
+    test.call("console.open", "no-such-file.lua", 3)
+    test.call("console.open", "no-such-file.lua", 4)
+    test.setSetting("console.editor", "")
+    test.call("console.open", "no-such-file.lua", 5)
+    local said = {}
+    for _, entry in ipairs(test.call("console.entries")) do
+      if entry.text:find("^The ") then
+        said[#said + 1] = entry.level .. ": " .. entry.text:gsub("'/?[^']*no%-such%-file", "'no-such-file")
+      end
+    end
+    local missing = "error: The system did not open the file either: 'no-such-file.lua' is not there"
+    test.match(said, {
+      "warn: The code editor did not start: no program 'openecs-no-such-program' is on the PATH. The setting console.editor names its command.",
+      missing, missing, missing,
+    }, "why the code editor did not start, said once")
+    test.setSetting("console.editor", nil)
+    test.click(log.x + log.width - 34, log.y + 16)
+
     -- a plugin in C gives an entry links as one in Lua does: a double click on the entry, which names no file, goes to the first, whose link
     -- holds a robot's number, and the plugin's C function gets it
     test.call("runner_c.add")

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Hands its arguments to a program, as the scripts of npm do: here to OpenECS, which gives them to the runner's function join.
+here=$(dirname "$0")
+exec "$here/../../../OpenECS" --preset "$here/../preset.lua" --call runner.join "$@"
