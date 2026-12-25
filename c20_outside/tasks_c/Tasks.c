@@ -341,8 +341,9 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "setDue", (ECSFunction)TasksSetDue, "void(int number, struct<tasks_c.date> due, out string error)", "Says by which day a task is to be done\n@param number The task's number"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "list", (ECSFunction)TasksList, "value<tasks.Task[]>()", "Gives the tasks"));
 
-    // its work ends after it returned, so a last done gives what it gives
-    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "save", (ECSFunction)TasksSave, "void(string path, keep fn<void(int count, string error)> done)", "Writes the tasks into a file, each on a line\n@param path The file's path\n@param done Gets the number of tasks"));
+    // its work ends after it returned, so a last done gives what it gives. string<path> says that a text is a path: whatever is outside writes one from the
+    // folder that it is in, as a script does, and the function gets a full path
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "save", (ECSFunction)TasksSave, "void(string<path> path, keep fn<void(int count, string error)> done)", "Writes the tasks into a file, each on a line\n@param path The file's path\n@param done Gets the number of tasks"));
 
     // not offered below: a key or another plugin runs it, and nothing outside does
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "clear", (ECSFunction)TasksClear, "void()", "Removes every task"));

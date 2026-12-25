@@ -21,7 +21,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c17_misuses`: mistakes in what a plugin gives the core, from Lua and from C, and what the core says of each; a panel that fails, with the card in its place; and a panel that makes a mistake as another plugin opens it.
 - `c18_pointer_lock`: a view that the mouse turns while the pointer is locked to its panel, in Lua and in C, and everything that gives the pointer back.
 - `c19_headless`: a tool that counts the words of files, in a panel, and without windows, where a script gets them on standard output, in Lua and in C; and what says why it does not open without windows.
-- `c20_outside`: a to-do list whose functions are offered outside the tool, in Lua and in C, and a panel that calls them, as a server for another program would.
+- `c20_outside`: a to-do list whose functions are offered outside the tool, in Lua and in C: a script calls them from the command line, and a panel, as a server for another program would.
 - `s1_terminal`: textgrid.
 - `s2_media`: the loaders image and audio, with draw and mixer; and small pictures of files read in the background, from Lua and from C.
 - `s3_network`: net, over TCP and UDP, a connection watched so its answer is taken as it arrives, and what net says of connections that fail.

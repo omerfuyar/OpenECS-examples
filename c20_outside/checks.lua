@@ -29,7 +29,7 @@ return function(test, tasks, remote)
       results = { { name = "result", type = "int", description = "The task's number" } } },
     { name = tasks .. ".list", description = "Gives the tasks", parameters = {}, results = { { name = "result", type = "value", luaType = "tasks.Task[]" } } },
     { name = tasks .. ".save", description = "Writes the tasks into a file, each on a line",
-      parameters = { { name = "path", type = "string", description = "The file's path" } }, results = { { name = "count", type = "int" } } },
+      parameters = { { name = "path", type = "string", path = true, description = "The file's path" } }, results = { { name = "count", type = "int" } } },
     { name = tasks .. ".setDue", description = "Says by which day a task is to be done",
       parameters = {
         { name = "number", type = "int", description = "The task's number" },
@@ -88,7 +88,8 @@ return function(test, tasks, remote)
   local count, why = call("save", { path = folder .. "gone/saved.txt" })
   test.match({ count == nil, type(why) }, { true, "string" }, "a file in a folder that is not there")
 
-  -- a plugin that calls the function as any other gets the same: what the work gave, or nil and why it failed (OpenECS DESIGN 10.8)
+  -- a plugin that calls the function as any other gets the same: what the work gave, or nil and why it failed (OpenECS DESIGN 10.8); only a path from
+  -- outside is made full, so the failure names it as this call gives it
   local got = {}
 
   for i, name in ipairs({ "saved.txt", "gone/saved.txt" }) do
@@ -100,7 +101,7 @@ return function(test, tasks, remote)
   test.waitUntil(function() return got[1] and got[2] end, 10, "the calls of save as a service")
   os.remove(path)
   test.match({ got[1][1], got[1][2], got[1][3] == nil }, { 2, 2, true }, "the end of work")
-  test.match({ got[2][1], got[2][2] == nil, got[2][3] }, { 2, true, why }, "the end of work that failed")
+  test.match({ got[2][1], got[2][2] == nil, got[2][3] }, { 2, true, why and why:sub(why:find(folder, 1, true) or 1) }, "the end of work that failed")
 
   test.match(test.panel(1).fault, nil, "the list's panel")
   test.match(test.errors(), {}, "the errors")

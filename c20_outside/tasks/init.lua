@@ -140,9 +140,10 @@ ecs.service.register({
     fn = function() return tasks end,
   },
 
-  -- its work ends after it returned, so a last done gives what it gives
+  -- its work ends after it returned, so a last done gives what it gives. string<path> says that a text is a path: whatever is outside writes one from the
+  -- folder that it is in, as a script does, and the function gets a full path
   save = {
-    sig = "void(string path, keep fn<void(int count, string error)> done)",
+    sig = "void(string<path> path, keep fn<void(int count, string error)> done)",
     doc = "Writes the tasks into a file, each on a line\n@param path The file's path\n@param done Gets the number of tasks",
     outside = true,
     fn = save,
