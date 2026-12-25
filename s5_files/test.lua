@@ -130,8 +130,11 @@ return {
     local x, y = tile(2)
     test.click(x, y)
     test.match(notes(), { chosen = "apples.txt", opened = "" }, "a click chooses the file")
+    -- a file that a plugin opens itself opens there, also when the user chose a program for its ending
+    test.setSetting("process.programs", { txt = "openecs-no-such-program" })
     test.click(x, y)
     test.match(notes(), { chosen = "apples.txt", opened = "apples.txt" }, "a double click opens the file")
+    test.setSetting("process.programs", nil)
 
     -- a double click on a folder's tile shows it in the grid and chooses it in the tree, with the folders above it open
     test.click(tile(1))

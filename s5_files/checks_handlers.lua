@@ -50,6 +50,14 @@ return function(test, plugin)
   test.click(tile(2))
   test.match(seen(), { opened = "bread.txt" }, plugin .. " opens a file")
 
+  -- the program that the user chose for the ending goes before the tool, and the panel shows why it does not start
+  test.setSetting("process.programs", { txt = "openecs-no-such-program" })
+  test.click(tile(3))
+  test.click(tile(3))
+  test.match({ seen().opened, state().message }, { "bread.txt", "cheese.txt did not open: no program 'openecs-no-such-program' is on the PATH" },
+    "the user's program goes before " .. plugin)
+  test.setSetting("process.programs", nil)
+
   -- Rename goes through the tool, whose cover follows its file, and the panel shows why the tool refuses a name
   local function rename(name)
     test.key("F2")
