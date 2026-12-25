@@ -5,7 +5,7 @@ return {
   name = "history",
   version = "0.1.0",
   app = { id = "openecs.example.history", name = "History" },
-  hint = "Ctrl+Z and Ctrl+Y undo and redo the tally's changes; the History panel lists them, and a click on one goes back to it",
+  hint = "{history.undo} and {history.redo} undo and redo the tally's changes; the History panel lists them, and a click on one goes back to it",
   depends = { tally = "0.1", history = "0.1" },
   pluginsDir = ".",
   workspaces = {

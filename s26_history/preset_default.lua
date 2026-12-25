@@ -6,7 +6,7 @@ return {
   name = "history_default",
   version = "0.1.0",
   app = { id = "openecs.example.history_default", name = "A default history" },
-  hint = "Ctrl+Z in the note undoes the tool's default history, the C tally's; in a tally, it undoes that tally's own",
+  hint = "{history.undo} in the note undoes the tool's default history, the C tally's; in a tally, it undoes that tally's own",
   depends = { tally = "0.1", tally_c = "0.1", history = "0.1" },
   pluginsDir = ".",
   workspaces = {

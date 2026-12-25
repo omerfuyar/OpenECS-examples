@@ -6,7 +6,7 @@ return {
   name = "history_both",
   version = "0.1.0",
   app = { id = "openecs.example.history_both", name = "Two histories" },
-  hint = "Ctrl+Z undoes the focused tally's changes only; the History panel shows the focused tally's history",
+  hint = "{history.undo} undoes the focused tally's changes only; the History panel shows the focused tally's history",
   depends = { tally = "0.1", tally_c = "0.1", history = "0.1" },
   pluginsDir = ".",
   workspaces = {

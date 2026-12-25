@@ -5,7 +5,8 @@ return {
   name = "keys",
   version = "0.1.0",
   app = { id = "openecs.example.keys", name = "Keys" },
-  hint = "Up and Down step the number, and Shift+Up and Shift+Down too; Ctrl+0, or Alt+W, then Z, resets every panel",
+  -- a function in braces shows as the key that runs it now, the one that the menus show too: here the preset's own keys, below
+  hint = "{stepper.up} and {stepper.down} step the number, {stepper.back} sets it back, and {stepper.resetAll} resets every panel",
   depends = { stepper = "0.1", rival = "0.1" },
   pluginsDir = ".",
   -- a keys table: keys for the whole tool run any function by name; prefix adds keys after the core prefix (Alt+W);

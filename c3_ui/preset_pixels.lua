@@ -6,7 +6,7 @@ return {
   name = "ui-pixels",
   version = "0.1.0",
   app = { id = "openecs.example.ui", name = "Controls" },
-  hint = "The same controls as preset.lua, drawn into pixels, as the setting ui.gpu is off; Alt+W, then 2 shows them in C",
+  hint = "The same controls as preset.lua, drawn into pixels, as the setting ui.gpu is off; {ecs.workspace.switch2} shows them in C",
   depends = { button = "0.1", button_c = "0.1" },
   pluginsDir = ".",
   settings = { ["ui.gpu"] = false },

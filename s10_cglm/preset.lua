@@ -5,7 +5,7 @@ return {
   name = "cglm",
   version = "0.1.0",
   app = { id = "openecs.example.cglm", name = "Cube" },
-  hint = "Drag the cube to turn it; Alt+W, then 2 shows the same cube in C",
+  hint = "Drag the cube to turn it; {ecs.workspace.switch2} shows the same cube in C",
   depends = { cube = "0.1", cube_c = "0.1" },
   pluginsDir = ".",
   workspaces = {

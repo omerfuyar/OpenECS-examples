@@ -1,0 +1,54 @@
+// A counter with no panel, whose keys for the whole tool are the stepper's too: two plugins that bind one key for the whole tool are an error,
+// and neither runs until the preset or the user's settings bind the key, as preset.lua does for Ctrl+Q. In C, as keys work there as in Lua.
+
+#include "OpenECS.h"
+
+static struct
+{
+    ECSPlugin plugin;
+    i32 counted;
+} RIVAL = {0};
+
+static void RivalCount(void)
+{
+    RIVAL.counted++;
+}
+
+static i32 RivalCounted(void)
+{
+    return RIVAL.counted;
+}
+
+/// @brief Takes a key for its own function, in the user's settings, whose keys win over the preset's and the plugins', or lets go of it again. The list
+/// of keys, Alt+W, then K, changes keys in the same way.
+static void RivalTake(const char *key, bool taken)
+{
+    // a function's name binds the key; nil, which a new value holds, takes the user's binding away
+    ECSValue *function = nullptr;
+
+    if (ECSValue_Create(&function) || (taken && ECSValue_SetString(function, "rival.count")) || ECSKey_Set(nullptr, key, function))
+    {
+        ECS_LogWarn(RIVAL.plugin, "The key is not changed.");
+    }
+
+    ECSValue_Destroy(&function);
+}
+
+/// @brief Gives a text as a panel or a message would show it: with the key of each function that it names in braces.
+static const char *RivalSay(const char *text)
+{
+    return ECSKey_GetText(text);
+}
+
+SHUResult ECSPlugin_Init(ECSPlugin plugin)
+{
+    RIVAL.plugin = plugin;
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "count", (ECSFunction)RivalCount, "void()", "Count once"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "counted", (ECSFunction)RivalCounted, "int()", "How many times it counted"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "take", (ECSFunction)RivalTake, "void(string key, bool taken)", "Take a key for counting, or let go of it"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "say", (ECSFunction)RivalSay, "string(string text)", "Say a text, with the keys of the functions that it names"));
+
+    // nullptr binds a key for the whole tool, below the preset and the user's settings; only to the plugin's own functions
+    SHU_ReturnResult(ECSKey_Bind(plugin, nullptr, "Ctrl+R", "rival.count"));
+    return ECSKey_Bind(plugin, nullptr, "Ctrl+Q", "rival.count");
+}

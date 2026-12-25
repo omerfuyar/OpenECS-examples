@@ -72,7 +72,7 @@ return {
     -- a right click opens the entry's menu, whose Copy copies it
     test.call("runner.forget")
     test.click(log.x + 400, log.y + 102, 3)
-    assert(test.menu(), "a right click opens a menu")
+    test.match(test.menu(), { { label = "Go to" }, { label = "Copy", keys = "Ctrl+C" } }, "a right click opens a menu, with the key of console.copy")
     test.choose("Copy")
     test.match(state(), { clipboard = "Running main.lua\nstarted" }, "the menu's Copy copies the entry")
 

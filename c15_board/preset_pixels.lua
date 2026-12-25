@@ -6,7 +6,7 @@ return {
   name = "board-pixels",
   version = "0.1.0",
   app = { id = "openecs.example.board", name = "Board" },
-  hint = "The same board as preset.lua, drawn into pixels, as the setting ui.gpu is off; Alt+W, then 2 shows it in C",
+  hint = "The same board as preset.lua, drawn into pixels, as the setting ui.gpu is off; {ecs.workspace.switch2} shows it in C",
   depends = { board = "0.1", board_c = "0.1" },
   pluginsDir = ".",
   settings = { ["ui.gpu"] = false },
