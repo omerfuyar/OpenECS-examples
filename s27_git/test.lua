@@ -72,7 +72,7 @@ return {
       test.key("Ctrl+A")
       test.text(text)
     end
-    -- the tabs, Changes, Incoming, History and Branches: a click on the first, then Right to the others
+    -- the tabs, Changes, Remote, History and Branches: a click on the first, then Right to the others
     local function tab(number)
       local box, rect = test.rect(gitPanel), state().rects.tabs
       test.click(box.x + rect.x + 8, box.y + rect.y + rect.height / 2)
@@ -569,9 +569,25 @@ return {
     test.key("Return")
     idle()
     test.match(state().config["example.thing"], "two", "a value changes in place")
-    click("removeConfig:example.thing")
-    idle()
+    clickAndAnswer("removeConfig:example.thing", { title = "Remove example.thing", buttons = { "Remove", "Cancel" } })
     test.match(state().config["example.thing"], nil, "Remove takes it away")
+
+    -- an emptied value takes its key away too, after the same question; Cancel keeps both
+    typeInto("configKey", "example.other")
+    typeInto("configValue", "three")
+    click("addConfig")
+    idle()
+    for _, key in ipairs({ "Escape", "Return" }) do
+      typeInto("configValue:example.other", "")
+      test.key("Return")
+      test.waitUntil(function()
+        return test.dialog() ~= nil
+      end, 20, "the question of an emptied value")
+      test.match(test.dialog().title, "Remove example.other", "the question of an emptied value")
+      test.key(key)
+      idle()
+      test.match(state().config["example.other"], key == "Escape" and "three" or nil, key .. " after an emptied value")
+    end
 
     -- submodules: one that git added shows with its state; Update sets up one that is not; Remove takes it away with its folder and its
     -- copy of the repository. git refuses to copy a local repository into a submodule unless it is told to, so the test adds it with its own git
