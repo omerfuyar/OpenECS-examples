@@ -34,10 +34,6 @@ return {
       "fruit/dropped note.txt", "fruit/apples.txt", "box/inside.txt", "box", "zebra crossing on a very long road.txt" }) do
       test.call("fs.remove", folder .. name)
     end
-    if trash then
-      test.call("fs.remove", trash)
-    end
-
     local files = idOf("files.tree")
     local panel = test.rect(files)
     local function state()

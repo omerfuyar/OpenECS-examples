@@ -48,10 +48,13 @@ return {
     local folder = test.call("tally.folder")
     test.match(test.call("counter.folder"), folder, "the data folder from C and from Lua")
     test.match(folder:sub(-#"/tools/openecs.example.services/data/"), "/tools/openecs.example.services/data/", "the tool's data folder")
+    -- each run of a test has a home that no other has, which starts empty and goes at quit, so the file that an earlier run left is not there
+    test.match(folder:match("(%x+)/data/OpenECS/tools/") ~= nil, true, "the test's own home: " .. folder)
+    test.match(io.open(folder .. "kept.txt", "rb"), nil, "nothing is kept from an earlier test")
     local file = assert(io.open(folder .. "kept.txt", "wb"))
     file:write("kept")
     file:close()
-    test.match(os.remove(folder .. "kept.txt"), true, "a file written in the data folder")
+    test.match(io.open(folder .. "kept.txt", "rb") ~= nil, true, "a file written in the data folder")
 
     -- the counter keeps tally's function, and C calls it at each change; while tally is disabled, the call runs nothing, so the counter counts
     -- and nothing fails. Enabled again, tally gives its function anew, beside the old one, which stays silent, so its panels follow
