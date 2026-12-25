@@ -1,4 +1,4 @@
-// Offered functions in C that give back what they get, of every type that comes from outside, and that end in each way, for test_types.lua.
+// Offered functions in C that give back what they get, of every type that comes from outside, and that end in each way, for test_types.lua and test_call.lua.
 
 #include "OpenECS.h"
 
@@ -36,6 +36,12 @@ static const char *EchoMeasure(const char *text, const ECSValue *suffix, i32 *re
     *retLength = (i32)strlen(ECHO.text);
     *retHalf = (EchoPoint){(f32)*retLength / 2.0f, 0.5f, {1, 2}};
     return ECHO.text;
+}
+
+// the bytes are the caller's, who still has them once the function returns
+static SHUSlice EchoBytes(SHUSlice bytes)
+{
+    return bytes;
 }
 
 static void EchoFinish(const char *way, EchoFinishFunction Done, const char **retError)
@@ -84,10 +90,12 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSStruct_Register(plugin, "point", "float x, float y, int marks[2]"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "back", (ECSFunction)EchoBack, "void(" ECHO_TYPES ", keep fn<void(" ECHO_TYPES ", string error)> done)", "Gives back what it gets, of every type"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "measure", (ECSFunction)EchoMeasure, "string(string text, value<string?> suffix, out int length, out struct<echo_c.point> half)", "Gives a result and two outputs\n@param text Any text\n@param suffix What follows it\n@return The text with its suffix"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "bytes", (ECSFunction)EchoBytes, "buffer(buffer bytes)", "Gives back bytes"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "finish", (ECSFunction)EchoFinish, "void(string way, keep fn<void(string way, string error)> done, out string error)", "Ends its call in a way"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "answer", (ECSFunction)EchoAnswer, "void()", "Ends the call that waits"));
 
     SHU_ReturnResult(ECSService_OfferOutside(plugin, "back"));
     SHU_ReturnResult(ECSService_OfferOutside(plugin, "measure"));
+    SHU_ReturnResult(ECSService_OfferOutside(plugin, "bytes"));
     return ECSService_OfferOutside(plugin, "finish");
 }

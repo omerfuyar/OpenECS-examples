@@ -1,4 +1,6 @@
 -- Run it with: OpenECS --preset examples/c20_outside/preset.lua
+-- A script calls the functions that it offers with --call, which opens no window: OpenECS --preset examples/c20_outside/preset.lua --call tasks.add "Buy milk"
+-- and --services in its place lists them.
 ---@type ecs.Preset
 return {
   format = 5,
