@@ -35,6 +35,8 @@ local ICON_COLOR = "#E5C07B"
 local FILE_ICONS = { "folder", "folderPackage", "file", "fileText", "fileCode", "fileData", "fileNode", "fileSound", "fileFont", "fileShader", "fileSettings" }
 const ITEM_COUNT = 40
 local TAGS = { "Lua", "C", "SDL", "Clay", "libffi", "stb" }
+-- the days of a plan, whose hours are wider than the panel
+local DAYS = { "Mon", "Tue", "Wed", "Thu" }
 
 -- the Table tab's columns and rows; the panel sorts the rows, and the table shows them in its order
 local COLUMNS = { { id = "name", title = "Fruit" }, { id = "price", title = "Price" }, { id = "stock", title = "In stock" } }
@@ -113,7 +115,7 @@ local IDS = { "title", "button", "twice", "tab", "sound", "volume", "size", "fru
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner", "innerFirst",
-  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story" }
+  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
 local WRAPPED = "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z"
@@ -320,6 +322,17 @@ function Controls:view(surface)
 
   for i, text in ipairs(TAGS) do
     tags[i] = ui.button(text, { id = "tag:" .. i })
+  end
+
+  local days = {}
+  for day, name in ipairs(DAYS) do
+    local row = { ui.text(name, { width = 40 }) }
+
+    for hour = 1, 12 do
+      row[#row + 1] = ui.button(("%02d:00"):format(hour + 7), { id = ("hour:%d:%d"):format(day, hour), onClick = function() self.hour = day .. ":" .. hour end })
+    end
+
+    days[day] = ui.row({ gap = 4 }, row)
   end
 
   for i, name in ipairs(BAR_ICONS) do
@@ -557,12 +570,17 @@ function Controls:view(surface)
       -- a field with wrap holds several lines, which Shift+Return starts, as its tooltip says after its own text, and is as tall as they are;
       -- with maxLines, it is at most that many lines tall, and scrolls while it is edited. What stands beside it is centred on its first line,
       -- and the scroll element around it keeps the cursor in view
-      ui.scroll({ id = "remarks", height = 72, gap = 6 }, {
-        ui.property("Remark", {}, {
-          ui.field(self.remark, { id = "remark", maxLines = 3, placeholder = "A few lines", tooltip = "What to remember", onChange = set("remark") }),
-          ui.button("Clear", { id = "remarkClear", slot = "end", onClick = function() self.remark = "" end }),
+      ui.row({ gap = 8 }, {
+        ui.scroll({ id = "remarks", height = 72, gap = 6 }, {
+          ui.property("Remark", {}, {
+            ui.field(self.remark, { id = "remark", maxLines = 3, placeholder = "A few lines", tooltip = "What to remember", onChange = set("remark") }),
+            ui.button("Clear", { id = "remarkClear", slot = "end", onClick = function() self.remark = "" end }),
+          }),
+          ui.property("Story", {}, { ui.field(self.story, { id = "story", wrap = true, onChange = set("story") }) }),
         }),
-        ui.property("Story", {}, { ui.field(self.story, { id = "story", wrap = true, onChange = set("story") }) }),
+        -- with horizontal = true, a scroll element scrolls sideways too, so its rows are as wide as they need: Shift and the wheel, a
+        -- sideways swipe or the bar at its bottom shows the hours that do not fit
+        ui.scroll({ id = "plan", horizontal = true, width = 320, height = 72, grow = 0, gap = 4 }, days),
       }),
     -- a section with fold = false is a box whose heading does not fold
     }) or ui.section("Options", { id = "options", fold = false }, {
@@ -753,6 +771,7 @@ function Controls:testState()
     colors = self.colors,
     cleared = self.cleared,
     fixed = self.fixed,
+    hour = self.hour,
     rects = rects(self.panel, self.scale)
   }
 end
