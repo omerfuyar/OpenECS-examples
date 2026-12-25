@@ -1029,7 +1029,56 @@ return function(test, number, title)
   local menu = test.menu().rect
   test.match({ math.abs(menu.x - x) < 0.5, math.abs(menu.y - y) < 0.5 }, { true, true }, "the menu at the pointer")
   test.click(menu.x + 10, menu.y + 10)
-  test.match(state().renamed, "readme", "the node's menu's entry")
+  test.wait()
+
+  -- the node that the entry renames shows a field in its row, which has the keys, with the whole name selected; Escape leaves the name, a name
+  -- typed there is taken with Return, and the tree has the keys again
+  test.match({ state().renaming, state().rects["tree:readme:name"] ~= nil }, { "readme", true }, "the node's menu's entry shows a field in its row")
+  test.text("LICENSE")
+  test.key("Escape")
+  test.wait()
+  test.match({ state().renaming == nil, state().renamed == nil, state().rects["tree:readme:name"] == nil }, { true, true, true }, "Escape leaves the name as it was")
+  local function rename(name)
+    test.click(x, y, 3)
+    test.choose("Rename")
+    test.wait()
+    test.text(name)
+    test.key("Return")
+    test.wait()
+    test.match({ state().renaming == nil, state().renamed, state().newName }, { true, "readme", name }, "Return takes the name")
+  end
+  rename("NOTES.md")
+  test.key("Up")
+  test.match(state().node, "lib", "the tree has the keys again")
+  rename("README.md")
+
+  -- a press elsewhere leaves a name that did not change
+  test.click(x, y, 3)
+  test.choose("Rename")
+  test.wait()
+  test.click(at("cut"))
+  test.wait()
+  test.match({ state().renaming == nil, state().newName }, { true, "README.md" }, "a press elsewhere leaves the name")
+
+  -- the picture's field: Escape and a press elsewhere leave it as it was; with Tab it gets the keys with the name selected up to its ending, so what
+  -- is typed keeps the ending, and a press elsewhere takes the changed text, as Return does
+  test.click(at("picture"))
+  test.text("x")
+  test.key("Escape")
+  test.wait()
+  test.match({ state().picture, state().left }, { "holiday.png", 1 }, "Escape leaves the text as it was")
+  test.click(at("picture"))
+  test.click(at("cut"))
+  test.wait()
+  test.match({ state().picture, state().left }, { "holiday.png", 2 }, "a press elsewhere leaves an unchanged text")
+  test.click(at("picture"))
+  test.key("Shift+Tab")
+  test.key("Tab")
+  test.wait()
+  test.text("trip")
+  test.click(at("cut"))
+  test.wait()
+  test.match({ state().picture, state().left }, { "trip.png", 3 }, "a press elsewhere takes a changed text")
 
   -- typing into an open menu searches it (OpenECS DESIGN 6.8): the menu shows the search at its top, and in one list the entries of every level
   -- whose labels hold it, whatever its case, those that start with it first, then those that only their place holds, each with the submenus

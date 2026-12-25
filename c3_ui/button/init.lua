@@ -76,6 +76,8 @@ local function index(nodes, parent)
 end
 
 index(NODES, nil)
+-- the nodes that show while lib is closed, whose labels a rename changes, with their labels before it
+local NAMED = { src = "src", main = "main.c", lib = "lib", readme = "README.md" }
 
 -- whether a node is the one with an id, or one of its parents
 local function holds(node, id)
@@ -95,8 +97,12 @@ local Controls = {}
 Controls.__index = Controls
 
 -- the tree's nodes: a node's marks are short labels at the end of its row, on or off; README.md has a star, and a padlock that
--- shows locked or open, which the panel keeps
+-- shows locked or open, which the panel keeps; the node that was renamed last has its new name
 function Controls:nodesOf()
+  for id, label in pairs(NAMED) do
+    NODE_OF[id].label = self.renamed == id and self.newName or label
+  end
+
   NODES[2].marks = {
     { id = "star", label = "Star", on = self.starred == true, tooltip = "A click stars the file, or takes the star off" },
     { id = "lock", label = { ui.icon(self.locked and "lock" or "lockOpen") }, on = self.locked == true, tooltip = "A click locks the file, or unlocks it" },
@@ -115,7 +121,7 @@ local IDS = { "title", "button", "twice", "tab", "sound", "volume", "size", "fru
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner", "innerFirst",
-  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12" }
+  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
 local WRAPPED = "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z"
@@ -254,6 +260,8 @@ local START = {
   code = "",
   remark = "",
   story = "",
+  picture = "holiday.png", -- a file's name, and how often its field was left as it was
+  left = 0,
   file = "",
   node = "readme",
   nodes = { "readme" },
@@ -531,12 +539,28 @@ function Controls:view(surface)
           onMenu = function(id)
             self.menuNode = id
             self.panel:openMenu({
-              { label = "Rename", onClick = function() self.renamed = id end },
+              -- the menu runs its entry outside the panel's own events, after which ui draws, so the panel asks for a draw
+              { label = "Rename", onClick = function()
+                self.renaming = id
+                self.panel:redraw()
+              end },
               { label = "Mark as", entries = {
                 { label = "Done", onClick = function() self.marked = "done" end },
                 { label = "Draft", onClick = function() self.marked = "draft" end },
               } },
             })
+          end,
+          -- the node that renaming names shows a field in place of its label, which gets the keys with the name selected; onRename gets the name, or
+          -- nil when the user left it as it was, and gives false to keep typing
+          renaming = self.renaming,
+          onRename = function(id, name)
+            if name == "" then
+              return false
+            elseif name then
+              self.renamed, self.newName = id, name
+            end
+
+            self.renaming = nil
           end,
           -- a press on a node and a move of the pointer drag what onDrag gives, as data of the core's drag and drop
           onDrag = function(id)
@@ -558,7 +582,19 @@ function Controls:view(surface)
         }),
       -- a row with wrap = true puts the children that do not fit the rest of a line on the next line, as a toolbar does in a narrow panel;
       -- this one is in a narrow column, so its buttons take two lines
-      ui.column({ width = 160 }, { ui.row({ wrap = true, gap = 4 }, tags) }),
+      ui.row({ gap = 8 }, {
+        ui.column({ width = 160 }, { ui.row({ wrap = true, gap = 4 }, tags) }),
+        -- selectTo selects the start of a field's text once Tab or ui.edit gives it the keys, here a file's name without its ending, which most
+        -- renames keep; onCancel runs when the user leaves the field without a new text, with Escape or by going elsewhere
+        ui.text("Picture"),
+        ui.field(self.picture, {
+          id = "picture",
+          width = 160,
+          selectTo = #self.picture:gsub("%.[^.]*$", ""),
+          onSubmit = set("picture"),
+          onCancel = function() self.left += 1 end,
+        }),
+      }),
       -- a text with maxLines wraps, and shows at most that many lines; the last one ends with an ellipsis when more follow, as a long
       -- file's name does under its icon. Spans do the same
       ui.column({ width = 160 }, {
@@ -721,7 +757,11 @@ function Controls:testState()
     volumeDragging = self.volumeDragging,
     countDragging = self.countDragging,
     dropped = self.dropped,
+    renaming = self.renaming,
     renamed = self.renamed,
+    newName = self.newName,
+    picture = self.picture,
+    left = self.left,
     marked = self.marked,
     size = SIZES[self.size],
     fruit = FRUITS[self.fruit],

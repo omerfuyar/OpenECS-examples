@@ -181,7 +181,8 @@ return {
     test.wait(0.5)
 
     -- the switch in the top row hides the tree, so the grid takes the whole panel; the saved state keeps it, and files.toggleTree shows it
-    test.click(panel.x + 15, panel.y + 20)
+    local switch = state().bar.folders
+    test.click(panel.x + switch.x + 8, panel.y + switch.y + switch.height / 2)
     test.match(state(), { treeShown = false }, "the switch hides the tree")
     test.click(tile(2, -170))
     test.match(notes(), { chosen = "apples.txt" }, "the grid takes the tree's room")
@@ -203,7 +204,7 @@ return {
     waitForTile("banana.txt", false)
 
     -- a right click beside the tiles opens the menu of New: a folder, the tool's note, or a file; the note's entry asks for a name in a
-    -- field above the files, which has the keys, and Return makes it with the tool's make
+    -- tile of its own, whose field has the keys, and Return makes it with the tool's make
     test.click(besideTiles[1], besideTiles[2], 3)
     test.choose("New") test.choose("Note")
     -- the field shows, and takes the keys, at the panel's next draw

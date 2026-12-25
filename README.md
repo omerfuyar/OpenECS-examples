@@ -4,7 +4,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 
 - `c1_hello`: a preset and a panel in Lua.
 - `c2_native`: the same panel in C, a native plugin.
-- `c3_ui`: ui's controls, among them a field of several lines, a scroll element that scrolls sideways, a popup of ui's elements whose rows show tooltips and drag onto the panel, and menus of the panel that the core shows, in Lua and in C, on the GPU; `preset_pixels.lua` draws them into pixels, and `preset_narrow.lua` shows them in narrow panels, where a row without the room goes on to a next line.
+- `c3_ui`: ui's controls, among them a field of several lines, a tree whose nodes are renamed in their rows, a scroll element that scrolls sideways, a popup of ui's elements whose rows show tooltips and drag onto the panel, and menus of the panel that the core shows, in Lua and in C, on the GPU; `preset_pixels.lua` draws them into pixels, and `preset_narrow.lua` shows them in narrow panels, where a row without the room goes on to a next line.
 - `c4_settings`: settings, from Lua and from C, their layers, for every tool or for one, and their limits, and the warning for a value that a setting does not take.
 - `c5_services`: services, functions that plugins share.
 - `c6_keys`: keys that a plugin binds, for its panels, after the prefix and for the whole tool, the same key from two plugins, which neither runs until the preset binds it, a panel type's items in its menu, and texts that name functions in braces and show the keys that run them now, as the user's keyboard labels them.
@@ -26,7 +26,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s2_media`: the loaders image and audio, with draw and mixer; and small pictures of files read in the background, from Lua and from C.
 - `s3_network`: net, over TCP and UDP, a connection watched so its answer is taken as it arrives, and what net says of connections that fail.
 - `s4_model`: gltf, with draw's lines.
-- `s5_files`: the files panel, and what a tool does with its files, from Lua and from C; fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
+- `s5_files`: the files panel, where names are typed in a file's tile, and what a tool does with its files, from Lua and from C; fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
 - `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.
 - `s7_first_party`: the first-party plugins: the settings window, the panel list, the plugin list, the themes and the launcher, also at a first start, without a tool, and with a tool whose preset is in another folder.
 - `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips, sharp and smooth textures, and styled text.
