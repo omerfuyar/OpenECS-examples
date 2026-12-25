@@ -18,9 +18,18 @@ return {
     local tally = test.panel(1).test
     test.match({ tally.level, tally.history.position }, { 0.5, 0 }, "a click on the last row undoes every record")
 
-    -- Clear in the History panel's bar removes every record of the history it shows
+    -- Clear in the History panel's bar asks, then removes every record of the history it shows
     list = test.panel(2).test
-    test.click(box.x + list.clear.x + list.clear.width / 2, box.y + list.clear.y + list.clear.height / 2)
+    local function clear(key)
+      test.click(box.x + list.clear.x + list.clear.width / 2, box.y + list.clear.y + list.clear.height / 2)
+      test.waitUntil(function() return test.dialog() ~= nil end, 5, "Clear's question")
+      test.match(test.dialog(), { title = "Clear the history", message = "Forget the change in tally?\nIt cannot be undone or redone after this.",
+        buttons = { "Clear", "Cancel" } }, "Clear's question")
+      test.key(key)
+    end
+    clear("Escape")
+    test.match(#test.panel(1).test.history.records, 1, "Cancel keeps the record")
+    clear("Return")
     test.match({ #test.panel(1).test.history.records, test.panel(2).test.rows }, { 0, { "Before every change" } }, "Clear removes every record")
 
     -- a change whose undo fails is reported, and the history is cleared, as its records may no longer match the panel's values

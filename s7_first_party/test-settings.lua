@@ -21,6 +21,19 @@ return {
     -- in the open window too, and the list has the keys, so Up chooses the setting above
     test.call("settings.show", "ecs.focus")
     test.match(window(test).test, { selected = "ecs.focus", inView = true }, "the open window at ecs.focus")
+
+    -- a setting shows its name in words, whose tooltip is the name that a preset gives it; capitals beside each other are one word
+    for name, words in pairs({ ["ecs.fontSize"] = "Font size", ["ecs.colorTextDim"] = "Color text dim", ["ecs.vsync"] = "Vsync", ["shapes.folder"] = "Folder" }) do
+      test.call("settings.show", name)
+      test.wait()
+      local shown, id = window(test)
+      test.match(shown.test, { selected = name, name = words }, "the name of " .. name)
+      local box, row = test.rect(id), shown.test.row
+      test.move(box.x + row.x + 20, box.y + row.y + 14)
+      test.waitUntil(function() return test.tooltip() ~= nil end, 4, "the tooltip of " .. name)
+      test.match(test.tooltip().text, name, "the tooltip of " .. name)
+    end
+
     test.call("settings.show", "shapes.color")
     test.match(window(test).test, { selected = "shapes.color", inView = true }, "back at shapes.color")
     test.key("Up")
