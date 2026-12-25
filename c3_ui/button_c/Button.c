@@ -42,6 +42,8 @@ static const char *const BAR_ICON_IDS[] = {"icon:move", "icon:turn", "icon:scale
 #define ITEM_COUNT 40
 static const char *const TAGS[] = {"Lua", "C", "SDL", "Clay", "libffi", "stb"};
 static const char *const TAG_IDS[] = {"tag:1", "tag:2", "tag:3", "tag:4", "tag:5", "tag:6"};
+// the days of a plan, whose hours are wider than the panel
+static const char *const DAYS[] = {"Mon", "Tue", "Wed", "Thu"};
 // a curve's point's blend as Lua names it, nullptr for the curve's own
 static const char *const BLENDS[] = {nullptr, "smooth", "linear", "steps"};
 
@@ -63,7 +65,7 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 static const char *const IDS[] = {"title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans",
-                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story"};
+                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
                                 "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. "
@@ -124,6 +126,7 @@ typedef struct Controls
     bool colors;       // whether the Colour section is open
     bool cleared;      // whether the Notes section's Clear was clicked
     bool fixed;        // whether the warning's Fix was clicked
+    char hour[16];     // the plan's hour last clicked, its day and its hour, such as "1:12"
     void *swatch;      // the tint's swatch, an image of draw
     char swatchOf[10]; // the tint the swatch is of
     struct
@@ -379,6 +382,28 @@ static void TreeMenu(void *user, const ECSValue *item, f64 x, f64 y)
     (void)ECS_Check(UI_PLUGIN.plugin, result == SHUResult_Ok, "The tree's menu does not open: %s", SHUResult_String(result));
 }
 
+/// @brief Describes a day of the plan, from 1: its hours in a row, each a button.
+static void DescribeDay(Controls *controls, i32 day)
+{
+    UI_ROW(.gap = 4)
+    {
+        UI_TEXT(DAYS[day - 1], .width = 40);
+
+        for (i32 hour = 1; hour <= 12; hour++)
+        {
+            char label[16];
+            char id[32];
+            snprintf(label, sizeof(label), "%02d:00", hour + 7);
+            snprintf(id, sizeof(id), "hour:%d:%d", day, hour);
+
+            if (UI_BUTTON(label, .id = id))
+            {
+                snprintf(controls->hour, sizeof(controls->hour), "%d:%d", day, hour);
+            }
+        }
+    }
+}
+
 // a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one
 static void DescribeTree(Controls *controls)
 {
@@ -501,21 +526,34 @@ static void DescribeTree(Controls *controls)
         // a field with wrap holds several lines, which Shift+Return starts, as its tooltip says after its own text, and is as tall as they are;
         // with maxLines, it is at most that many lines tall, and scrolls while it is edited. What stands beside it is centred on its first line,
         // and the scroll element around it keeps the cursor in view
-        UI_SCROLL(.id = "remarks", .height = 72, .gap = 6)
+        UI_ROW(.gap = 8)
         {
-            UI_PROPERTY("Remark")
+            UI_SCROLL(.id = "remarks", .height = 72, .gap = 6)
             {
-                if (UI_BUTTON("Clear", .id = "remarkClear", .slot = "end"))
+                UI_PROPERTY("Remark")
                 {
-                    controls->remark[0] = '\0';
+                    if (UI_BUTTON("Clear", .id = "remarkClear", .slot = "end"))
+                    {
+                        controls->remark[0] = '\0';
+                    }
+
+                    UI_FIELD(controls->remark, sizeof(controls->remark), .id = "remark", .maxLines = 3, .placeholder = "A few lines", .tooltip = "What to remember");
                 }
 
-                UI_FIELD(controls->remark, sizeof(controls->remark), .id = "remark", .maxLines = 3, .placeholder = "A few lines", .tooltip = "What to remember");
+                UI_PROPERTY("Story")
+                {
+                    UI_FIELD(controls->story, sizeof(controls->story), .id = "story", .wrap = true);
+                }
             }
 
-            UI_PROPERTY("Story")
+            // with horizontal = true, a scroll element scrolls sideways too, so its rows are as wide as they need: Shift and the wheel, a sideways
+            // swipe or the bar at its bottom shows the hours that do not fit
+            UI_SCROLL(.id = "plan", .horizontal = true, .width = 320, .height = 72, .grow = UI_FIXED, .gap = 4)
             {
-                UI_FIELD(controls->story, sizeof(controls->story), .id = "story", .wrap = true);
+                for (i32 day = 1; day <= (i32)COUNT(DAYS); day++)
+                {
+                    DescribeDay(controls, day);
+                }
             }
         }
     }
@@ -1129,6 +1167,7 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     SHU_ReturnResult(SetBool(retTestState, "colors", state->colors));
     SHU_ReturnResult(SetBool(retTestState, "cleared", state->cleared));
     SHU_ReturnResult(SetBool(retTestState, "fixed", state->fixed));
+    SHU_ReturnResult(SetString(retTestState, "hour", state->hour[0] != '\0' ? state->hour : nullptr));
     SHU_ReturnResult(SetString(retTestState, "node", state->node));
     SHU_ReturnResult(SetString(retTestState, "opened", state->opened));
     // anchored names the list's item that it keeps in place while it is scrolled away from its start, and anchorMoved, before range,

@@ -727,6 +727,60 @@ return function(test, number, title)
   test.key("Ctrl+Home")
   test.match(math.abs(state().rects.story.y - view.y) < 1, true, "the first line in view")
   test.key("Escape")
+
+  -- a scroll element that scrolls sideways: its hours are as wide as they need, and it has a bar for each way, which take their room from it
+  local plan, first, last = state().rects.plan, state().rects["hour:1:1"], state().rects["hour:1:12"]
+  test.match({ last.x > plan.x + plan.width, state().rects["hour:4:1"].y + 10 > plan.y + plan.height }, { true, true }, "hours past the right and below")
+
+  -- how far its first hour moved left and up since the start
+  local function moved()
+    local now = state().rects["hour:1:1"]
+    return { left = first.x - now.x, up = first.y - now.y }
+  end
+
+  -- the wheel alone scrolls it down, and with Shift across; the hours that come into view are clicked where they show
+  local planX, planY = at("plan", 0.5, 0.3)
+  test.wheel(planX, planY, -1)
+  local down = moved()
+  test.match({ down.left, down.up > 0 }, { 0, true }, "the wheel scrolls the plan down")
+  test.wheel(planX, planY, 1)
+  test.wheel(planX, planY, -1, "Shift")
+  local across = moved()
+  test.match({ across.left > 0, across.up }, { true, 0 }, "Shift and the wheel scroll the plan across")
+  test.wheel(planX, planY, -50, "Shift")
+  local farthest = moved().left
+  local shown = state().rects["hour:1:12"]
+  test.match({ shown.x + shown.width <= plan.x + plan.width, shown.x > plan.x }, { true, true }, "the last hour in view")
+  test.click(at("hour:1:12"))
+  test.match(state().hour, "1:12", "a click on the last hour")
+  test.wheel(planX, planY, -1, "Shift")
+  test.match(moved().left, farthest, "no farther than the last hour")
+
+  -- the bar at the bottom: a press at its left end goes back to the start, and a drag of its thumb moves the hours with it
+  local barX, barY = panel.x + plan.x + 4, panel.y + plan.y + plan.height - 3
+  test.click(barX, barY)
+  test.match(moved().left, 0, "a press at the left of the bar")
+  test.press(barX, barY)
+  test.move(barX + plan.width / 4, barY)
+  local dragged = moved().left
+  test.move(barX + 2 * plan.width, barY)
+  test.match({ dragged > 0, dragged < farthest, moved().left }, { true, true, farthest }, "a drag of the bar's thumb")
+  test.release(barX + 2 * plan.width, barY)
+
+  -- the content does not take a press on the bar over it, and Tab brings the element that it goes to into view, across too
+  test.match(state().hour, "1:12", "the presses on the bar click no hour")
+  test.click(at("hour:1:12"))
+  test.key("Tab")
+  local tabbed = state().rects["hour:1:12"]
+  test.match({ moved().left < farthest, tabbed.x > plan.x }, { true, true }, "Tab scrolls to the next day's first hour")
+  test.key("Shift+Tab")
+  test.match(moved().left, farthest, "Shift+Tab scrolls back to the last hour")
+  test.key("Left")
+  test.match(moved().left < farthest, true, "Left scrolls the plan")
+  test.key("Right")
+  test.match(moved().left, farthest, "Right scrolls it back")
+  test.key("Escape")
+  test.wheel(planX, planY, 50, "Shift")
   -- with maxHeight = 110, the tree is as tall as its rows, here src and readme, until they need more
   local tree, first, second = state().rects.tree, state().rects["tree:src"], state().rects["tree:readme:star"]
   test.match({ tree.height < 110, tree.y + tree.height >= second.y + second.height, tree.height < 3 * first.height }, { true, true, true }, "a tree as tall as its rows")

@@ -38,8 +38,9 @@ return {
       problem("ui.number", 1, { id = "lines", maxLines = 2 }):find("A number holds one line", 1, true) ~= nil,
       problem("ui.search", "", { wrap = true }):find("A search holds one line", 1, true) ~= nil,
       problem("ui.field", "", { id = "lines", maxLines = 0 }):find("maxLines is a number of lines, 1 or more", 1, true) ~= nil,
-    }, { true, true, true, true }, "the misuses of a field's lines")
-    test.match(#test.misuses(), 10, "the misuses, each once")
+      problem("ui.list", { id = "aside", horizontal = true }, {}):find("A list does not scroll sideways", 1, true) ~= nil,
+    }, { true, true, true, true, true }, "the misuses of a field's lines, and of a list that would scroll sideways")
+    test.match(#test.misuses(), 11, "the misuses, each once")
 
     -- a number field shows the number that it is given, also one that its limits or its step leave out, as a file may hold one
     local function shown(value)
