@@ -82,17 +82,14 @@ return {
     local width, height, whyNot = test.call("image.size", "examples/s2_media/test.lua")
     test.match({ width == nil, height == nil, whyNot:find("Cannot read the image", 1, true) == 1 }, { true, true, true }, "why a file has no size")
 
-    -- a thumbnail that is stopped is not given
-    local stopped = 0
-    test.call("image.stopThumbnail", (assert(test.call("image.loadThumbnail", strip, 16, function()
-      stopped += 1
-    end))))
+    -- a thumbnail that is stopped is not given: media raises an error if it is. It asks and stops at once, as a thumbnail that is read has no handle
+    test.call("media.stop", strip)
     read("last", strip, 16)
     test.waitUntil(function()
       return got.last
     end, 5, "the thumbnail asked for after the stopped one")
     test.wait(0.1)
-    test.match(stopped, 0, "the stopped thumbnail")
+    test.match(test.errors(), {}, "the stopped thumbnail")
 
     -- thumbnail_c, in C, asks for the same file at two sizes, and each comes to its own place
     test.match({ test.call("thumbnail_c.add", strip, 16), test.call("thumbnail_c.add", strip, 100) }, { 1, 2 }, "the places of two thumbnails in C")
