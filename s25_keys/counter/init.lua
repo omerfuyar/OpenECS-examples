@@ -25,16 +25,14 @@ end)
 -- the plugin's own event: each panel of its type draws again when it comes
 ecs.event.declare("counted", "The count went up: the new count")
 
+local function countMore()
+  count += 1
+  ecs.event.emit("counter.counted", count)
+end
+
 -- a function that takes no arguments, or the focused panel, can be bound to a key; the key list lists it with its description
 ecs.service.register({
-  count = {
-    sig = "void()",
-    doc = "Count one more",
-    fn = function()
-      count += 1
-      ecs.event.emit("counter.counted", count)
-    end,
-  },
+  count = { sig = "void()", doc = "Count one more", fn = countMore },
 })
 
 -- a plugin gives its own functions a key after the core prefix, Alt+W, then C
@@ -69,11 +67,15 @@ function Counter:testState()
     end
   end
 
-  return { whyNot = whyNot, keys = keys, ended = ended, layers = layers }
+  return { whyNot = whyNot, keys = keys, ended = ended, layers = layers, rects = { count = ui.rect(self.panel, "count") } }
 end
 
 function Counter:view()
-  return ui.text(("Counted %d times"):format(count), { textScale = 1.5 })
+  return ui.column({ padding = 12, gap = 8, align = "start" }, {
+    ui.text(("Counted %d times"):format(count), { textScale = 1.5 }),
+    -- the function in braces is the key that runs it now, which the button's tooltip shows, whatever the user made of the keys
+    ui.button("Count", { id = "count", tooltip = "Count one more", keys = "{counter.count}", onClick = countMore }),
+  })
 end
 
 ecs.panel.registerType(ui.panelType({

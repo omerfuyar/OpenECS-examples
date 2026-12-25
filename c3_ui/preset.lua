@@ -5,7 +5,7 @@ return {
   name = "ui",
   version = "0.1.0",
   app = { id = "openecs.example.ui", name = "Controls" },
-  hint = "Click the controls, or press Tab to move between them; the About and Table tabs show a tree and a table, and Alt+W, then 2 the same controls in C",
+  hint = "Click the controls, or press Tab to move between them; the About and Table tabs show a tree and a table, and {ecs.workspace.switch2} the same controls in C",
   depends = { button = "0.1", button_c = "0.1" },
   pluginsDir = ".",
   -- tall enough for every control at ecs.scale 1.25, as test_scale.lua clicks them

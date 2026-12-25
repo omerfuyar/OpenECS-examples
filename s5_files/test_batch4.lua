@@ -177,7 +177,13 @@ return {
     openTile(2) -- other/
     test.match(state(), { dir = "sub/other/", canBack = true, canForward = false }, "entering other/ drops stale forward history")
 
-    -- Toolbar Back button click.
+    -- Toolbar Back button click; its tooltip names the key of files.back, the first of the two that run it, and the search's the key of ui.find.
+    test.move(barAt("search"))
+    test.wait(0.8)
+    test.match(test.tooltip(), { text = "Filter by typed words", keys = "Ctrl+F" }, "the search's tooltip")
+    test.move(barAt("back"))
+    test.wait(0.8)
+    test.match(test.tooltip(), { text = "Back", keys = "Alt+Left" }, "the Back button's tooltip")
     test.click(barAt("back"))
     test.match(state(), { dir = "sub/", canBack = true, canForward = true }, "toolbar Back button navigates to sub/")
     test.click(barAt("forward"))

@@ -5,7 +5,7 @@ return {
   name = "gpu",
   version = "0.1.0",
   app = { id = "openecs.example.gpu", name = "GPU" },
-  hint = "The panels draw with the GPU, in Lua and in C; pop one out with Alt+W, then P, and it keeps drawing in its own window",
+  hint = "The panels draw with the GPU, in Lua and in C; pop one out with {ecs.layout.popOut}, and it keeps drawing in its own window",
   depends = { lights = "0.1", lights_c = "0.1", shapes = "0.1", shapes_c = "0.1" },
   pluginsDir = ".",
   workspaces = {

@@ -42,6 +42,19 @@ return {
 
     test.match(press("Ctrl+J"), 1, "the preset's key counts")
 
+    -- the hint and the button's tooltip show the key that runs the function now, the one after the prefix before one for the whole tool
+    local function hinted()
+      return test.hint():match("^(.-) counts;")
+    end
+    local function tooltip()
+      local panel, button = test.rect(counter), test.panel(counter).test.rects.count
+      test.move(list.x + 5, list.y + 5) -- off the button, where the last call left the pointer, as a click moves none
+      test.move(panel.x + button.x + button.width / 2, panel.y + button.y + button.height / 2)
+      test.wait(0.8)
+      return test.tooltip()
+    end
+    test.match({ hinted(), tooltip() }, { "Alt+W, C", { text = "Count one more", keys = "Alt+W, C" } }, "the key in the texts")
+
     -- a click on the key, then a key press, binds the new key and takes the old one away
     search("ctrl+j")
     test.click(key, row)
@@ -209,6 +222,14 @@ return {
     search("ctrl+f")
     test.click(alone, row)
     test.match(press("Ctrl+F"), 1, "the key that the user chose counts")
+
+    -- without the key after the prefix, the texts show the user's first key for the whole tool, which wins over the preset's Ctrl+;
+    search("after the prefix counter.count")
+    test.click(at("remove:prefix:C"))
+    test.match({ hinted(), tooltip() }, { "Ctrl+K", { text = "Count one more", keys = "Ctrl+K" } }, "another key in the texts")
+    search("false after the prefix")
+    test.click(at("reset:prefix:C"))
+    test.match({ hinted(), tooltip() }, { "Alt+W, C", { keys = "Alt+W, C" } }, "the plugin's key again")
 
     -- a workspace's number after the prefix goes to that workspace and makes it when there is none: an empty one goes when another is shown,
     -- and one with a panel moved to it stays

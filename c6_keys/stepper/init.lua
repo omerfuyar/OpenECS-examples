@@ -30,12 +30,10 @@ function Stepper:destroy()
   steppers[self.panel] = nil
 end
 
--- the key that sets the panel's number back, a character that not every keyboard types by itself: there it is the key at the place of a US
--- keyboard's /, and ecs.key.label gives the key as the user's keyboard labels it, to show it
-local BACK_KEY = "Ctrl+/"
-
 function Stepper:draw(surface)
-  self.hint = ecs.key.label(BACK_KEY) .. " sets it back"
+  -- a text names a function in braces, and ecs.key.text gives it the key that runs the function now, as the user's keyboard labels it: the
+  -- preset and the user may move each key. When a key changes, the core draws every panel again
+  self.hint = ecs.key.text("{stepper.back} sets it back")
   surface:fill(0, 0, surface.width, surface.height, "panel")
   draw.text(surface, draw.font("ui"), tostring(self.value), 24, 24, 48, "text")
   draw.text(surface, draw.font("ui"), self.hint, 24, 88, 13, "textDim")
@@ -89,7 +87,8 @@ ecs.service.register({
 -- the preset's keys and the user's settings win over these defaults, as preset.lua shows
 ecs.key.bind("stepper.panel", "Up", "stepper.up")
 ecs.key.bind("stepper.panel", "Down", "stepper.down")
-ecs.key.bind("stepper.panel", BACK_KEY, "stepper.back")
+-- not every keyboard types / by itself: there, it is the key at the place of a US keyboard's /
+ecs.key.bind("stepper.panel", "Ctrl+/", "stepper.back")
 
 -- nil as the scope binds a key for the whole tool, which works whichever panel has the focus; the plugin's panel types' keys win over it
 ecs.key.bind(nil, "Ctrl+9", "stepper.resetAll")

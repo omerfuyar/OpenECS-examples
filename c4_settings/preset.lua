@@ -5,7 +5,7 @@ return {
   name = "settings",
   version = "0.1.0",
   app = { id = "openecs.example.settings", name = "Settings" },
-  hint = "Alt+W, then , opens the settings: change the greeting's name, colour and size, and the panel follows. N greets the next guest, and Shift+N keeps them",
+  hint = "{settings.open} opens the settings: change the greeting's name, colour and size, and the panel follows. {guests_c.greetNext} greets the next guest, and {guests_c.keep} keeps them",
   depends = { greeter = "0.1", guests_c = "0.1" },
   pluginsDir = ".",
   keys = { N = "guests_c.greetNext", ["Shift+N"] = "guests_c.keep" },

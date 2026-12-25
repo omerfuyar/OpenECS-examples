@@ -5,7 +5,7 @@ return {
   name = "keys",
   version = "0.1.0",
   app = { id = "openecs.example.keys", name = "Keys" },
-  hint = "Ctrl+J, or Alt+W, then C, counts; the key list changes, removes and adds keys in your settings, and Alt+W, then K opens it in any tool",
+  hint = "{counter.count} counts; the key list changes, removes and adds keys in your settings, and {keys.open} opens it in any tool",
   depends = { counter = "0.1", keys = "0.1" },
   pluginsDir = ".",
   -- the preset binds keys for the whole tool; the user's settings, which the key list writes, win over them. A keyboard that does not type ; by
