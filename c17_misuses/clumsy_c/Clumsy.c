@@ -21,6 +21,18 @@ static SHUResult ClumsyCreate(ECSPanel panel, const ECSValue *savedState, u32 ve
     return SHUResult_Ok;
 }
 
+// makes a mistake as it opens
+static SHUResult ClumsyCreateBroken(ECSPanel panel, const ECSValue *savedState, u32 version, void **retState)
+{
+    ECSWorkspace_Switch(12);
+    return ClumsyCreate(panel, savedState, version, retState);
+}
+
+static void ClumsyDestroyBroken(void *state)
+{
+    (void)state;
+}
+
 static void ClumsyDestroy(void *state)
 {
     (void)state;
@@ -83,6 +95,7 @@ static void ClumsyMistake(void)
     ClumsyExpect("a setting of no type", ECSSetting_Declare(PLUGIN, &unknown));
     ClumsyExpect("a choice of nothing", ECSSetting_Declare(PLUGIN, &choice));
     ClumsyExpect("a second setting of a name", ECSSetting_Declare(PLUGIN, &grid));
+    ClumsyExpect("a function that is offered before it is registered", ECSService_OfferOutside(PLUGIN, "count"));
 
     // functions that give no SHUResult give nothing
     ECSWorkspace_Switch(11);
@@ -97,6 +110,13 @@ static void ClumsyMakeMistakes(void)
 {
     ClumsyForget();
     ClumsyMistake();
+}
+
+// the mistake of the panel that opens is the panel's alone, so this function, and the Lua code that calls it, go on
+static bool ClumsyOpenBroken(void)
+{
+    ECSPanel panel = nullptr;
+    return !ECSLayout_Open(PLUGIN, &panel, "clumsy_c.broken", nullptr, nullptr, ECSZone_Right);
 }
 
 // runs on a worker thread, where only the functions that say Thread-safe may be called; ECS_RunOnMainThread runs the others where they belong
@@ -163,8 +183,11 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSSetting_Declare(plugin, &grid));
     const ECSPanelTypeDesc view = {.name = "view", .title = "Clumsy in C", .Create = ClumsyCreate, .Destroy = ClumsyDestroy, .Draw = ClumsyDraw};
     SHU_ReturnResult(ECSPanelType_Register(plugin, &view));
+    const ECSPanelTypeDesc broken = {.name = "broken", .title = "Broken", .Create = ClumsyCreateBroken, .Destroy = ClumsyDestroyBroken, .Draw = ClumsyDraw};
+    SHU_ReturnResult(ECSPanelType_Register(plugin, &broken));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "makeMistakes", (ECSFunction)ClumsyMakeMistakes, "void()", "Make every mistake, which disables the plugin"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "workElsewhere", (ECSFunction)ClumsyWorkElsewhere, "void()", "Count the workspaces on another thread, which disables the plugin"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "workUntilQuit", (ECSFunction)ClumsyWorkUntilQuit, "void()", "Work on another thread until the panel closes, then count the workspaces there"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "openBroken", (ECSFunction)ClumsyOpenBroken, "bool()", "Open a panel that makes a mistake as it opens\n@return Whether it is there"));
     return ECSService_RegisterFunction(plugin, "isWorking", (ECSFunction)ClumsyIsWorking, "bool()", "Whether the work until the panel closes has started");
 }

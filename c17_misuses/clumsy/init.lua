@@ -3,6 +3,7 @@
 -- once. Once the callback returns, the core disables the plugin all the same, and its panel shows why.
 
 local ecs = require("ecs")
+local clumsy_c = require("clumsy_c")
 
 ---@diagnostic disable: assign-type-mismatch, missing-fields, param-type-mismatch -- an editor with LuaLS finds these mistakes as they are typed
 
@@ -51,6 +52,9 @@ local MISTAKES = {
   function() ecs.menu.add("File", { "clumsy.makeMistakes", side = "left" }) end,
   function() ecs.menu.add("File", { "clumsy.makeMistakes", label = 5 }) end,
   function() ecs.service.register({ move = { sig = "void()" } }) end,
+  -- functions offered outside the tool, where nobody has a panel, or knows what a text without a name is
+  function() ecs.service.register({ close = { sig = "void(handle<ecs.panel> panel)", fn = function() end, outside = true } }) end,
+  function() ecs.service.register({ write = { sig = "void(string)", fn = function() end, outside = true } }) end,
   function() ecs.worker.start({ file = 5 }) end,
   function() ecs.dialog.show({ filters = { { name = "Images" } } }, function() end) end,
   function() ecs.dialog.showMessage("Mistakes", "Make another?", { "Yes", 2 }) end,
@@ -79,6 +83,14 @@ ecs.service.register({
           ecs.log.error(("The core takes mistake %d for nothing."):format(number))
         end
       end
+    end,
+  },
+  openBroken = {
+    sig = "bool()",
+    doc = "Open a panel of the C plugin that makes a mistake as it opens\n@return Whether the panel is there",
+    fn = function()
+      local opened = clumsy_c.openBroken()
+      return opened -- the panel's mistake is its own, so this code goes on
     end,
   },
   -- a failure is not a mistake, as no plugin can know what the clipboard holds, or whether the user works in its panel: the call gives nil and why, and the plugin goes on
