@@ -32,7 +32,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips, sharp and smooth textures, and styled text.
 - `s9_gpu_model`: a glTF model on the GPU with its own shaders. Drag to turn it.
 - `s10_cglm`: cglm's vectors, matrices and quaternions, in Lua and in C. Drag to turn the cube.
-- `s11_parse`: parse's JSON, TOML, INI, .env, CSV and XML, written and read back.
+- `s11_parse`: parse's JSON, TOML, INI, .env, CSV and XML, written and read back, and base64.
 - `s12_compress`: gzip, zlib, deflate, zstd and zip archives.
 - `s13_process`: running programs, found on the `PATH` or by a path, with their input, output and errors, a script, `my programs/greet`, and OpenECS itself, on a test that fails; opening and showing a path that is not there.
 - `s14_gamepad`: gamepads, and a virtual one that the keyboard drives.
@@ -49,6 +49,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s25_keys`: the key list, by the plugin that each key belongs to, which changes, removes and adds keys, as the user's keyboard labels them, and resolves two plugins' clash with Use this one.
 - `s26_history`: history's undo and redo, and the History panel.
 - `s27_git`: the Git panel on a repository that its test makes: the changes as a tree, commits, pushes, pulls, branches and conflicts, `.gitignore`, the repository's settings and submodules, the files panel's marks, and a tool's handlers in C.
+- `s28_mcp`: a picture that an AI agent paints and looks at: functions, in Lua and in C, and files, which mcp serves; its tests talk to it as an agent does.
 
 Each example holds a preset, `preset.lua`, its plugins and its tests. The examples are the tests of OpenECS and its standard plugins too: each test checks what its example shows. OpenECS ships the examples in `examples/`, next to the program. Run one with `--fresh`, so it starts from its preset directly:
 

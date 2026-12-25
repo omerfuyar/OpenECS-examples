@@ -49,6 +49,18 @@ return {
     test.key("S")
     test.match(state().saved, true, "the picture written and read again")
 
+    -- encode gives the bytes of such a file, which decode reads: a picture of a red and a half transparent blue pixel, and one that no JPG keeps clear
+    local pixels = string.char(0, 0, 255, 255, 255, 0, 0, 128)
+    local picture = test.call("draw.newImage", 2, 1, pixels)
+
+    for format, start in pairs({ png = "\x89PNG", bmp = "BM", tga = "\0\0", jpg = "\xff\xd8\xff", JPEG = "\xff\xd8\xff" }) do
+      local bytes = assert(test.call("image.encode", picture, format))
+      local width, height = test.call("draw.imageSize", assert(test.call("image.decode", bytes, 1)))
+      test.match({ bytes:sub(1, #start), width, height }, { start, 2, 1 }, "the picture as " .. format)
+    end
+
+    test.match(test.call("draw.imagePixels", test.call("image.decode", test.call("image.encode", picture, "png"), 1)), pixels, "the picture's pixels as a PNG file's")
+
     -- thumbnails are read in the background: a larger picture is made smaller, its pixels blended by their alpha, a smaller one keeps its size, and
     -- an SVG file is drawn as large as asked. The strip is 64 by 32 pixels: columns of white, and of a black that is clear and leaves no trace
     local strip = "examples/s2_media/media/ignore.strip.png"

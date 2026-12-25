@@ -48,5 +48,18 @@ return {
         },
       },
     }, "the panels' texts")
+
+    -- base64 holds any bytes in a text; every length is there, as three bytes make four characters
+    for bytes, text in pairs({ [""] = "", ["\0"] = "AA==", ["\xff\xfe"] = "//4=", ["Rün"] = "UsO8bg==", ["\xfb\xef\xbe"] = "++++" }) do
+      test.match({ test.call("parse.base64.write", bytes), (test.call("parse.base64.read", text)) }, { text, bytes }, "base64 of " .. text)
+    end
+
+    -- line breaks, the alphabet of URLs, and a text without its padding are read too; what is no base64 says why
+    test.match({ (test.call("parse.base64.read", " UsO8\nbg\n")), (test.call("parse.base64.read", "__4")) }, { "Rün", "\xff\xfe" }, "other forms of base64")
+
+    for text, why in pairs({ ["AB*C"] = "base64: character 3 is not one of its own", ["AA=A"] = "base64: character 4 is not one of its own",
+      ["AAAAA"] = "base64: the text is cut off", ["AA="] = "base64: the text is cut off", ["A==="] = "base64: the text is cut off" }) do
+      test.match({ test.call("parse.base64.read", text) == nil, select(2, test.call("parse.base64.read", text)) }, { true, why }, "no base64: " .. text)
+    end
   end,
 }

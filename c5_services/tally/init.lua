@@ -106,6 +106,15 @@ ecs.service.register({
     end,
   },
 
+  -- the tool's name and version, which its preset gives; counter.tool gives the same in C
+  tool = {
+    sig = "string()",
+    doc = "Gives the tool's name and version",
+    fn = function()
+      return ("%s %s"):format(ecs.app.name, ecs.app.version)
+    end,
+  },
+
   -- the program's folder, as Lua gets it, after a web page is opened, which a test only logs; counter.program does the same in C
   program = {
     sig = "string()",
