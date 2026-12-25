@@ -50,6 +50,16 @@ return {
     end
     test.match({ hinted(), tooltip() }, { "Alt+W, C", { text = "Count one more", keys = "Alt+W, C" } }, "the key in the texts")
 
+    -- a section's keys are sorted, with their numbers by size
+    local function order()
+      local found = {}
+      for _, key in ipairs(test.panel(listId).test.keys) do
+        found[#found + 1] = key:match("^F%d+$")
+      end
+      return found
+    end
+    test.match(order(), { "F2", "F10" }, "F2 before F10")
+
     -- a click on the key, then a key press, binds the new key and takes the old one away
     search("ctrl+j")
     test.click(at("key:"))

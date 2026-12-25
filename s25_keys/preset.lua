@@ -10,7 +10,7 @@ return {
   pluginsDir = ".",
   -- the preset binds keys for the whole tool; the user's settings, which the key list writes, win over them. A keyboard that does not type ; by
   -- itself, as a German one, has the key at its place instead, and the key list shows it as that keyboard labels it
-  keys = { ["Ctrl+J"] = "counter.count", ["Ctrl+;"] = "counter.count" },
+  keys = { ["Ctrl+J"] = "counter.count", ["Ctrl+;"] = "counter.count", F10 = "counter.count", F2 = "counter.count" },
   -- the title bar's menus: the counter adds its function to Counter, which shows its description and its keys
   menus = { "File", "Counter", "Panel" },
   workspaces = {

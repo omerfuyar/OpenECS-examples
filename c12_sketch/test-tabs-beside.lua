@@ -56,5 +56,21 @@ return {
       test.wheel(long.x + 50, rowY, -1)
     end
     test.match({ groups()[1].shown, fades() }, { 16, { true, false } }, "the fades at the last tab")
+
+    -- the row keeps the shown tab in view when it gets narrower: the ninth stays whole between the fades, and the last one at the end
+    local function narrow(by)
+      local group = groups()[1]
+      local id = group.panels[group.shown].id
+      local now = test.rect(id)
+      local edge = now.x + now.width + 2
+      test.drag(edge, now.y + 200, edge - by, now.y + 200)
+      long = test.rect(id)
+      return long.width < now.width - by / 2
+    end
+    test.match({ narrow(60), fades() }, { true, { true, false } }, "the last tab in a narrower row")
+    for i = 1, 7 do
+      test.wheel(long.x + 50, rowY, 1)
+    end
+    test.match({ groups()[1].shown, narrow(60), fades() }, { 9, true, { true, true } }, "a tab in the middle of a narrower row")
   end,
 }
