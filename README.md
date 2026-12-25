@@ -9,7 +9,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c5_services`: services, functions that plugins share.
 - `c6_keys`: keys that a plugin binds, for its panels, after the prefix and for the whole tool, the same key from two plugins, which neither runs until the preset binds it, a panel type's items in its menu, and texts that name functions in braces and show the keys that run them now, as the user's keyboard labels them.
 - `c7_events`: events, from Lua and from C.
-- `c8_state`: a panel's saved state, which the session keeps.
+- `c8_state`: a panel's saved state, which the session keeps. `preset_opened.lua` shows a panel of the tools that you opened, in Lua and in C.
 - `c9_drag_drop`: drag and drop between panels, and files from a file manager.
 - `c10_text_input`: typed text and input methods.
 - `c11_popups`: popups, a menu and its submenu, and a finder that a field in the title bar opens and that takes typing, in Lua and in C; the title bar's menus that the preset names, filled by the plugin's items in groups, with a submenu made when it opens and a label and a state that functions give.
@@ -28,7 +28,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s4_model`: gltf, with draw's lines.
 - `s5_files`: the files panel, where names are typed in a file's tile, and what a tool does with its files, from Lua and from C; fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
 - `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.
-- `s7_first_party`: the first-party plugins: the settings window, the panel list, the plugin list, the themes and the launcher, also at a first start, without a tool, and with a tool whose preset is in another folder.
+- `s7_first_party`: the first-party plugins: the settings window, the panel list, the plugin list, the themes and the launcher, also at a first start, without a tool, and with tools opened from other folders.
 - `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips, sharp and smooth textures, and styled text.
 - `s9_gpu_model`: a glTF model on the GPU with its own shaders. Drag to turn it.
 - `s10_cglm`: cglm's vectors, matrices and quaternions, in Lua and in C. Drag to turn the cube.
