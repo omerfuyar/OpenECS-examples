@@ -112,7 +112,7 @@ local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "ite
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
-  "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner", "innerFirst",
+  "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner", "innerFirst",
   "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them

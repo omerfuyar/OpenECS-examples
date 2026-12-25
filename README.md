@@ -17,7 +17,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c13_workers`: workers, Lua scripts on threads of their own, here four that count primes at once while the panel stays free.
 - `c14_structs`: structs, plain data of a C plugin that Lua uses as cdata of its own type, with fields, methods and operators.
 - `c15_board`: a board of blocks and wires, built with ui's board in Lua and in C: choosing, moving, wiring and zooming, a frame that moves with the blocks inside it, and a refused wire that says why by the pointer.
-- `c16_components`: a component of ui's elements shown twice, in Lua and in C: ids kept apart by a scope, each counter's state kept by ui, a section that builds its body only while open, `disabled` passed down, a drop on a property, and a panel type's `afterShow` and `beforeEvent`.
+- `c16_components`: a component of ui's elements shown twice, in Lua and in C: ids kept apart by a scope, each counter's state kept by ui, a section that builds its body only while open, `disabled` passed down, a drop on a property, and a panel type's `afterShow` and `beforeEvent`; `preset_careless.lua` adds a panel that does not tell ui that it closes.
 - `c17_misuses`: mistakes in what a plugin gives the core, from Lua and from C, and what the core says of each; a panel that fails, with the card in its place; and a panel that makes a mistake as another plugin opens it.
 - `c18_pointer_lock`: a view that the mouse turns while the pointer is locked to its panel, in Lua and in C, and everything that gives the pointer back.
 - `c19_headless`: a tool that counts the words of files, in a panel, and without windows, where a script gets them on standard output, in Lua and in C; and what says why it does not open without windows.

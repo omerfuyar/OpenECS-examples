@@ -187,6 +187,14 @@ end
 
 -- the test stops the example's plugins while each waits for a thumbnail, as a user may disable a plugin at any time: the function that this
 -- one gives does not run then, and nothing is left of the picture that it would have got (OpenECS DESIGN 10.4)
+local disabled = false
+
+ecs.plugin.register({
+  destroy = function()
+    disabled = true
+  end,
+})
+
 ecs.service.register({
   stop = {
     sig = "void(string path)",
@@ -205,9 +213,13 @@ ecs.service.register({
     sig = "void()",
     doc = "Disable the example's plugins while they wait for a thumbnail",
     fn = function()
-      image.loadThumbnail(PICTURE, 16, function()
-        error("a disabled plugin got a thumbnail")
-      end)
+      -- the plugins stop once this pass of the loop ends: more pictures than the workers read until then, as each has another size
+      for side = 16, 64 do
+        image.loadThumbnail(PICTURE, side, function()
+          assert(not disabled, "a disabled plugin got a thumbnail")
+        end)
+      end
+
       ecs.plugins.disable("thumbnail_c")
       ecs.plugins.disable("media")
     end,
