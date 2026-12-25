@@ -1,4 +1,5 @@
--- a tab row with more tabs than it shows: the tabs scrolled out of it reach over the groups beside it, and take no press there
+-- a tab row with more tabs than it shows: it fades at the edge that hides tabs, and the tabs scrolled out of it reach over the groups beside
+-- it, and take no press there
 return {
   preset = "preset-tabs.lua",
   run = function(test)
@@ -27,5 +28,24 @@ return {
     local rect = test.rect(alone)
     test.drag(rect.x + 60, rect.y + 22, rect.x + 100, rect.y + 100)
     test.match({ groups()[1].shown or 1, #test.panel(alone).state.strokes }, { 1, 1 }, "a press on the panel beside")
+
+    -- whether the long row fades into its own colour at its left and its right edge: only where it hides tabs
+    local long = test.rect(1)
+    local rowY = long.y - 6
+    local function fades()
+      local color = test.setting("ecs.colorTabRow"):sub(1, 7):upper()
+      return { test.pixel(long.x + 1, rowY) == color, test.pixel(long.x + long.width - 2, rowY) == color }
+    end
+
+    test.match(fades(), { false, true }, "the fades at the first tab")
+    -- the wheel goes through the tabs; one in the middle shows whole between both fades, and the last one at the row's end
+    for i = 1, 8 do
+      test.wheel(long.x + 50, rowY, -1)
+    end
+    test.match({ groups()[1].shown, fades() }, { 9, { true, true } }, "the fades at a tab in the middle")
+    for i = 1, 7 do
+      test.wheel(long.x + 50, rowY, -1)
+    end
+    test.match({ groups()[1].shown, fades() }, { 16, { true, false } }, "the fades at the last tab")
   end,
 }

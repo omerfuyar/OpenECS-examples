@@ -1,5 +1,5 @@
 -- the controls in narrow panels, in Lua and in C alike: a tooltip goes past its panel's edge, two numbers of a property keep their digits, and
--- a row goes on to a next line where a control has no room beside the others
+-- a row goes on to a next line where a control has no room beside the others; tabs that do not fit fade at the edge that hides them
 
 return {
   preset = "preset_narrow.lua",
@@ -31,6 +31,28 @@ return {
       local panel, rects = test.rect(number), test.panel(number).test.rects
       local fruit, find = rects.fruit, rects.find
       test.match({ find.y >= fruit.y + fruit.height, find.x + find.width <= panel.width }, { true, true }, "the button beside a dropdown in panel " .. number)
+    end
+
+    -- tabs that do not fit fade into the panel at the edge that hides some, as the line under them shows, and the chosen one shows whole with the
+    -- start of the next beside it, so clicks go through all of them
+    for number = 1, 2 do
+      local panel, row = test.rect(number), test.panel(number).test.rects.tab
+
+      local function fadesAt(across)
+        local color = test.pixel(panel.x + row.x + across, panel.y + row.y + row.height - 1)
+        local ground = test.setting("ecs.colorPanel")
+        return math.abs(tonumber(color:sub(2, 3), 16) - tonumber(ground:sub(2, 3), 16)) < 4
+      end
+
+      for i, step in ipairs({ { nil, "Options", false, true }, { 0.9, "About", true, true }, { 0.95, "Table", true, false }, { 0.3, "About", true, true },
+        { 0.05, "Options", false, true } }) do
+        if step[1] then
+          test.click(panel.x + row.x + row.width * step[1], panel.y + row.y + row.height / 2)
+        end
+
+        test.match({ test.panel(number).test.tab, fadesAt(1), fadesAt(row.width - 1) }, { step[2], step[3], step[4] },
+          ("the tabs of panel %d at step %d"):format(number, i))
+      end
     end
 
     -- what a number's field shows, as the colours of its points, with the pointer away from it
