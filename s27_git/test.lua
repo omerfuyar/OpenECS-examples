@@ -633,7 +633,8 @@ return {
     refresh()
     tab(2)
     click("fetch")
-    test.match(state().busy, "Fetching", "a long command shows")
+    -- the panel may read the repository first, as the changes above reach its watch late on some systems
+    test.waitUntil(function() return state().busy == "Fetching" end, 20, "a long command shows")
     click("cancel")
     idle()
     test.match({ state().busy, state().notice }, { nil, "Fetching was stopped." }, "Cancel stops it")
