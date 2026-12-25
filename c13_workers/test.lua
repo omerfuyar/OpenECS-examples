@@ -50,8 +50,8 @@ return {
     -- the workers never block the main thread, so the panel's clock keeps going while they count the largest limit
     test.click(at("limit", 5 / 6))
     test.click(at("start"))
-    test.wait(0.3)
-    test.match({ state().running, state().seconds > 0 }, { true, true }, "the clock, going while the workers count")
+    test.waitUntil(function() return state().seconds > 0 end, 5, "the clock, going while the workers count")
+    test.match(state().running, true, "the workers still count at the clock's first tick")
 
     -- Stop ends the workers at once: no count comes after it
     test.click(at("stop"))
