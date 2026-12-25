@@ -32,9 +32,18 @@ return {
     -- whether the long row fades into its own colour at its left and its right edge: only where it hides tabs
     local long = test.rect(1)
     local rowY = long.y - 6
+    local function isRow(x)
+      -- the fade is not quite whole beside the edge, so a letter there, which a font puts where it likes, still shows a little
+      local seen, row = test.pixel(x, rowY), test.setting("ecs.colorTabRow")
+      for i = 2, 6, 2 do
+        if math.abs(tonumber(seen:sub(i, i + 1), 16) - tonumber(row:sub(i, i + 1), 16)) > 16 then
+          return false
+        end
+      end
+      return true
+    end
     local function fades()
-      local color = test.setting("ecs.colorTabRow"):sub(1, 7):upper()
-      return { test.pixel(long.x + 1, rowY) == color, test.pixel(long.x + long.width - 2, rowY) == color }
+      return { isRow(long.x + 1), isRow(long.x + long.width - 2) }
     end
 
     test.match(fades(), { false, true }, "the fades at the first tab")
