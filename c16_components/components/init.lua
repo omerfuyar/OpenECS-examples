@@ -115,3 +115,28 @@ ecs.panel.registerType(ui.panelType({
   beforeEvent = Components.beforeEvent,
   testState = Components.testState,
 }))
+
+-- a panel type of the plugin's own, whose functions call ui.show and ui.event as ui.panelType's do. Its destroy should call ui.forget too: it has
+-- none, so the test sees that a panel that ui still knows after it closed harms nothing
+ecs.panel.registerType({
+  name = "careless",
+  title = "Careless",
+  create = function(panel)
+    return { panel = panel, file = "" }
+  end,
+  draw = function(self, surface)
+    ui.show(self.panel, surface, ui.path(self.file, {
+      id = "file",
+      onSubmit = function(path)
+        self.file = path
+        self.panel:redraw()
+      end,
+    }))
+  end,
+  event = function(self, event)
+    ui.event(self.panel, event)
+  end,
+  testState = function(self)
+    return { file = self.file, browse = ui.rect(self.panel, "file:browse") }
+  end,
+})
