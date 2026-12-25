@@ -53,6 +53,12 @@ return function(test, plugin)
   test.click(tile(1))
   rename("avocado.txt")
   test.match({ exists("apple.txt"), exists("avocado.txt"), seen().cover }, { false, true, "avocado.txt" }, plugin .. " renames its cover")
+
+  -- the tool names no history, so history's own holds the rename, and Ctrl+Z and Ctrl+Y take it back and make it again, through the tool
+  test.key("Ctrl+Z")
+  test.match({ exists("apple.txt"), exists("avocado.txt"), seen().cover }, { true, false, "apple.txt" }, "Ctrl+Z takes the rename back")
+  test.key("Ctrl+Y")
+  test.match({ exists("avocado.txt"), seen().cover }, { true, "avocado.txt" }, "Ctrl+Y makes it again")
   rename("avocado.png")
   test.match({ exists("avocado.txt"), seen().cover, state().message }, { true, "avocado.txt", "The cover is a text, so its name ends with .txt." },
     "the panel shows why " .. plugin .. " refuses a name")

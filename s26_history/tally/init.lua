@@ -67,18 +67,30 @@ function Tally:testState()
   return { count = self.count, level = self.level, history = history.state(h), rects = rects }
 end
 
--- a panel that keeps no history of its own: Ctrl+Z and Ctrl+Y in it act on the tool's default history, which tally_c names, and its buttons
--- name another one, or none with nil
+-- a panel that keeps no history of its own: its changes go into the tool's default history, which Ctrl+Z and Ctrl+Y act on in it. tally_c
+-- names that one, and the note's buttons name another one, or none with nil, and then history opens its own
 local Note = {}
 Note.__index = Note
 
 function Note.create(panel)
-  return setmetatable({ panel = panel }, Note)
+  return setmetatable({ panel = panel, stars = 0 }, Note)
+end
+
+-- the default history is asked for at each change, as a plugin may have named another one since the last
+function Note:star()
+  local function set(stars)
+    self.stars = stars
+    self.panel:redraw()
+  end
+
+  history.change(history.getDefault(), "Star", "", self.stars, self.stars + 1, set, nil)
 end
 
 function Note:view()
   return ui.column({ style = STYLES.view, gap = 8 }, {
     ui.text("This panel keeps no history: Ctrl+Z here undoes the tool's default one.", { style = STYLES.note, wrap = true }),
+    ui.text("Stars: " .. self.stars),
+    ui.button("Add a star", { id = "star", onClick = function() self:star() end }),
     ui.button("Default: tally", { id = "tally", onClick = function() history.useDefault(h) end }),
     ui.button("No default", { id = "none", onClick = function()
       history.useDefault(nil)
@@ -86,9 +98,9 @@ function Note:view()
   })
 end
 
--- not read back; the test reads where the buttons are, in layout units, here
+-- not read back; the test reads the stars, and where the buttons are, in layout units, here
 function Note:testState()
-  return { rects = { tally = ui.rect(self.panel, "tally"), none = ui.rect(self.panel, "none") } }
+  return { stars = self.stars, rects = { star = ui.rect(self.panel, "star"), tally = ui.rect(self.panel, "tally"), none = ui.rect(self.panel, "none") } }
 end
 
 ecs.panel.registerType(ui.panelType({
