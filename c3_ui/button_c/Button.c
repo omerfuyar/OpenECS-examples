@@ -65,7 +65,7 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 static const char *const IDS[] = {"title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans",
-                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12"};
+                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
                                 "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. "
@@ -136,10 +136,15 @@ typedef struct Controls
         char on[16];   // the node it landed on
     } dropped;
     char menuNode[16]; // the node a right click gave to the tree's onMenu
-    char renamed[16];  // the node whose menu's Rename was clicked
-    char marked[8];    // what the menu's submenu Mark as marked the node as: done or draft
-    ECSPopup finder;   // the finder's popup while it is open, or nullptr
-    char query[32];    // the finder's field
+    char renaming[16]; // the node whose name is typed in its row, after its menu's Rename, or empty
+    char renamed[16];  // the node that was renamed last, and its new name
+    char newName[32];
+    char picture[32]; // a file's name, what its field holds, and how often that was left as it was
+    char typed[32];
+    i32 left;
+    char marked[8];  // what the menu's submenu Mark as marked the node as: done or draft
+    ECSPopup finder; // the finder's popup while it is open, or nullptr
+    char query[32];  // the finder's field
 } Controls;
 
 static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 version, void **retState)
@@ -154,7 +159,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true, .picture = "holiday.png", .typed = "holiday.png"};
     *retState = state;
 
     // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
@@ -353,7 +358,9 @@ static void TreeDrop(void *user, const UiDrop *drop)
 static void TreeRename(void *user)
 {
     Controls *controls = user;
-    snprintf(controls->renamed, sizeof(controls->renamed), "%s", controls->menuNode);
+    snprintf(controls->renaming, sizeof(controls->renaming), "%s", controls->menuNode);
+    // the menu runs its entry outside the panel's own events, after which ui draws, so the panel asks for a draw
+    ECSPanel_Redraw(controls->panel);
 }
 
 static void TreeMarkDone(void *user)
@@ -404,6 +411,19 @@ static void DescribeDay(Controls *controls, i32 day)
     }
 }
 
+/// @brief The label of a node of the tree, or the name that the user gave it.
+static const char *NameOf(const Controls *controls, const char *id, const char *label)
+{
+    return strcmp(controls->renamed, id) == 0 ? controls->newName : label;
+}
+
+/// @brief How many bytes of a file's name are before its ending.
+static i32 StemLength(const char *name)
+{
+    const char *ending = strrchr(name, '.');
+    return (i32)(ending != nullptr ? (usz)(ending - name) : strlen(name));
+}
+
 // a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one
 static void DescribeTree(Controls *controls)
 {
@@ -424,13 +444,13 @@ static void DescribeTree(Controls *controls)
         }
     }
 
-    const UiTreeNode src[] = {{.id = "main", .label = "main.c"}, {.id = "lib", .label = "lib", .children = lib, .open = &controls->libOpen}, {0}};
+    const UiTreeNode src[] = {{.id = "main", .label = NameOf(controls, "main", "main.c")}, {.id = "lib", .label = NameOf(controls, "lib", "lib"), .children = lib, .open = &controls->libOpen}, {0}};
     // a node's marks are short labels at the end of its row, on or off; README.md has a star, and a padlock that shows locked or open,
     // which UI_TREE turns in the panel's bools
     const UiTreeMark marks[] = {{.id = "star", .label = "Star", .on = &controls->starred, .tooltip = "A click stars the file, or takes the star off"},
                                 {.id = "lock", .spans = UI_LABEL({.icon = controls->locked ? "lock" : "lockOpen"}), .on = &controls->locked, .tooltip = "A click locks the file, or unlocks it"},
                                 {0}};
-    const UiTreeNode nodes[] = {{.id = "src", .label = "src", .children = src, .open = &controls->srcOpen}, {.id = "readme", .label = "README.md", .marks = marks}, {0}};
+    const UiTreeNode nodes[] = {{.id = "src", .label = NameOf(controls, "src", "src"), .children = src, .open = &controls->srcOpen}, {.id = "readme", .label = NameOf(controls, "readme", "README.md"), .marks = marks}, {0}};
 
     UI_COLUMN(.gap = 8)
     {
@@ -487,9 +507,9 @@ static void DescribeTree(Controls *controls)
         }
 
         // C functions in the props give what ui asks at once, such as where a dragged node may land, and get what the user did, with the props'
-        // user, the panel's state
+        // user, the panel's state. The node that .renaming names shows a field in place of its label, which gets the keys with the name selected
         UI_TREE(&controls->node, nodes, .id = "tree", .maxHeight = 110, .grow = UI_FIXED, .border = "frame", .user = controls, .onOpen = true,
-                .onDrag = TreeDrag, .onDragOver = TreeDragOver, .onDrop = TreeDrop, .onMenu = TreeMenu);
+                .renaming = controls->renaming[0] != '\0' ? controls->renaming : nullptr, .onDrag = TreeDrag, .onDragOver = TreeDragOver, .onDrop = TreeDrop, .onMenu = TreeMenu);
 
         // a double click on a node, or Return, opens it (OpenECS-std DESIGN 5)
         const char *opened = UI_OPENED_NODE("tree", nodes);
@@ -499,16 +519,51 @@ static void DescribeTree(Controls *controls)
             controls->opened = opened;
         }
 
+        // once the user is done with a name, UI_RENAMED gives it, empty when it was left as it was; the tree shows it at the next draw
+        char name[32];
+
+        if (UI_RENAMED("tree", name, sizeof(name)))
+        {
+            if (name[0] != '\0')
+            {
+                snprintf(controls->renamed, sizeof(controls->renamed), "%s", controls->renaming);
+                snprintf(controls->newName, sizeof(controls->newName), "%s", name);
+            }
+
+            controls->renaming[0] = '\0';
+            ECSPanel_Redraw(controls->panel);
+        }
+
         // a row with wrap = true puts the children that do not fit the rest of a line on the next line, as a toolbar does in a narrow panel;
         // this one is in a narrow column, so its buttons take two lines
-        UI_COLUMN(.width = 160)
+        UI_ROW(.gap = 8)
         {
-            UI_ROW(.wrap = true, .gap = 4)
+            UI_COLUMN(.width = 160)
             {
-                for (usz i = 0; i < COUNT(TAGS); i++)
+                UI_ROW(.wrap = true, .gap = 4)
                 {
-                    (void)UI_BUTTON(TAGS[i], .id = TAG_IDS[i]);
+                    for (usz i = 0; i < COUNT(TAGS); i++)
+                    {
+                        (void)UI_BUTTON(TAGS[i], .id = TAG_IDS[i]);
+                    }
                 }
+            }
+
+            // selectTo selects the start of a field's text once Tab or edit gives it the keys, here a file's name without its ending, which most
+            // renames keep. With onCancel = true, every edit ends in UI_SUBMITTED or in UI_CANCELLED, which says that the user left the field without a
+            // new text, with Escape or by going elsewhere
+            UI_TEXT("Picture");
+            UI_FIELD(controls->typed, sizeof(controls->typed), .id = "picture", .width = 160, .selectTo = StemLength(controls->typed), .onCancel = true);
+
+            if (UI_SUBMITTED("picture"))
+            {
+                snprintf(controls->picture, sizeof(controls->picture), "%s", controls->typed);
+            }
+            else if (UI_CANCELLED("picture"))
+            {
+                snprintf(controls->typed, sizeof(controls->typed), "%s", controls->picture);
+                controls->left++;
+                ECSPanel_Redraw(controls->panel);
             }
         }
 
@@ -1179,6 +1234,10 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     SHU_ReturnResult(SetBool(retTestState, "ascending", state->ascending));
 
     SHU_ReturnResult(SetString(retTestState, "menuNode", state->menuNode[0] != '\0' ? state->menuNode : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "renaming", state->renaming[0] != '\0' ? state->renaming : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "newName", state->newName[0] != '\0' ? state->newName : nullptr));
+    SHU_ReturnResult(SetString(retTestState, "picture", state->picture));
+    SHU_ReturnResult(SetNumber(retTestState, "left", state->left));
     SHU_ReturnResult(SetString(retTestState, "renamed", state->renamed[0] != '\0' ? state->renamed : nullptr));
     SHU_ReturnResult(SetString(retTestState, "marked", state->marked[0] != '\0' ? state->marked : nullptr));
 
