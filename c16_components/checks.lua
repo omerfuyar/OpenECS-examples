@@ -30,12 +30,28 @@ return function(test, number, count)
   test.click(at("second.add"))
   test.match(count("second"), 2, "the button takes clicks again")
 
-  -- a counter that a draw no longer shows loses its state, so it starts again at 0 when it comes back
-  test.click(at("second"))
-  test.match(state().rects["second.add"], nil, "the second counter is hidden")
-  test.click(at("second"))
-  test.match(count("second"), 0, "a counter that came back starts again")
-  test.match(count("first"), 2, "the other counter keeps its number")
+  -- folding only hides: a counter in a section inside another goes on from its number, whichever of the two was closed, and however often the panel
+  -- was drawn meanwhile
+  for place, id in ipairs({ "more:heading", "deeper:heading" }) do
+    test.click(at("third.add"))
+    test.click(at(id))
+    test.match(state().rects["third.add"], nil, "the closed section " .. place .. " hides the third counter")
+    test.click(at("locked"))
+    test.click(at("locked"))
+    test.match(count("third"), place, "the third counter keeps its number in the closed section " .. place)
+    test.click(at(id))
+    test.match({ state().rects["third.add"] ~= nil, count("third") }, { true, place }, "the third counter goes on from its number")
+  end
+
+  -- a counter that a draw no longer shows loses its state, so it starts again at 0 when it comes back; so does one in a closed section, as the
+  -- section goes too
+  test.click(at("more:heading"))
+  test.click(at("others"))
+  test.match(state().rects["second.add"], nil, "the other counters are hidden")
+  test.click(at("others"))
+  test.click(at("more:heading"))
+  test.match({ count("second"), count("third") }, { 0, 0 }, "the counters that came back start again")
+  test.match(count("first"), 2, "the first counter keeps its number")
 
   -- a drop anywhere on a property's row reaches its onDrop, on the label too; onDragOver refuses two files, so they land nowhere
   local x, y = at("file", 0.1)

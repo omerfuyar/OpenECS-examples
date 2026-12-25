@@ -1,5 +1,5 @@
 // The counters of the components plugin, in C: a component is a function that describes elements with ui's macros, which a panel calls as
-// often as it likes. UI_SCOPE keeps the ids of its elements apart, so both counters have an "add" button, and UI_SAVED_STATE keeps each
+// often as it likes. UI_SCOPE keeps the ids of its elements apart, so every counter has an "add" button, and UI_SAVED_STATE keeps each
 // counter's number in the panel, so the plugin keeps no table of counters; the macros that take an id, such as UI_BUTTON, take it in the scope.
 
 #include "ui.h" // ui's functions and macros; it includes OpenECS.h
@@ -22,18 +22,18 @@ typedef struct Count
 typedef struct Components
 {
     ECSPanel panel;
-    bool second;
+    bool others;
     bool locked;
     char file[256];
-    i32 counts[2]; // the counters' numbers at the last draw
+    i32 counts[3]; // the counters' numbers at the last draw
     i32 before;
     f64 scale;
 } Components;
 
-static const char *const NAMES[] = {"first", "second"};
+static const char *const NAMES[] = {"first", "second", "third"};
 
 /// @brief A counter: a section of a number and a button, in a scope of its name. Its state lives while a draw describes it, so a counter that
-/// goes and comes back starts again at 0.
+/// goes and comes back starts again at 0. A closed section's children are described too, so folding only hides a counter.
 static void Counter(Components *components, usz index)
 {
     UI_SCOPE(NAMES[index])
@@ -80,10 +80,11 @@ static void ComponentsView(void *data, ECSSurface *surface)
     Components *components = data;
     components->scale = surface->scale;
     components->counts[1] = 0;
+    components->counts[2] = 0;
 
     UI_COLUMN(.style = &UI_PLUGIN.styles.view, .grow = 1)
     {
-        UI_TOGGLE(&components->second, .id = "second", .label = "Show the second counter");
+        UI_TOGGLE(&components->others, .id = "others", .label = "Show the other counters");
         UI_TOGGLE(&components->locked, .id = "locked", .label = "Lock the counters");
 
         // disabled passes down to every element inside, so the counters' buttons are locked too
@@ -91,9 +92,18 @@ static void ComponentsView(void *data, ECSSurface *surface)
         {
             Counter(components, 0);
 
-            if (components->second)
+            if (components->others)
             {
                 Counter(components, 1);
+
+                // the counter goes on from its number when both sections are open again
+                UI_SECTION(nullptr, "More", .id = "more")
+                {
+                    UI_SECTION(nullptr, "Deeper", .id = "deeper")
+                    {
+                        Counter(components, 2);
+                    }
+                }
             }
         }
 
@@ -160,7 +170,7 @@ static SHUResult ComponentsCreate(ECSPanel panel, const ECSValue *savedState, u3
         return SHUResult_ErrAllocation;
     }
 
-    *components = (Components){.panel = panel, .second = true, .scale = 1.0};
+    *components = (Components){.panel = panel, .others = true, .scale = 1.0};
     // files dropped from another application arrive as file-list, which the panel accepts
     static const char *const TYPES[] = {"file-list"};
     SHU_ReturnResult(ECSPanel_AcceptDrops(panel, TYPES, COUNT(TYPES)));
@@ -207,7 +217,7 @@ static SHUResult SaveRect(const Components *components, ECSValue *rects, const c
 // the rectangles, as the Lua plugin saves them, the counters' numbers, the dropped file and the keys that came before ui, for the test
 static SHUResult ComponentsTestState(void *data, ECSValue *retTestState)
 {
-    static const char *const IDS[] = {"second", "locked", "first.card:heading", "first.add", "first.count", "second.card:heading", "second.add", "file", "shown", "plain", "short", "long", "longer"};
+    static const char *const IDS[] = {"others", "locked", "first.card:heading", "first.add", "first.count", "second.card:heading", "second.add", "more:heading", "deeper:heading", "third.add", "file", "shown", "plain", "short", "long", "longer"};
     Components *components = data;
     ECSValue *rects = nullptr, *counts = nullptr, *file = nullptr;
     ECSValue_SetTable(retTestState);
@@ -221,8 +231,12 @@ static SHUResult ComponentsTestState(void *data, ECSValue *retTestState)
 
     SHU_ReturnResult(ECSValue_SetTableField(retTestState, "counts", &counts));
     ECSValue_SetTable(counts);
-    SHU_ReturnResult(SetNumber(counts, "first", components->counts[0]));
-    SHU_ReturnResult(SetNumber(counts, "second", components->counts[1]));
+
+    for (usz i = 0; i < COUNT(components->counts); i++)
+    {
+        SHU_ReturnResult(SetNumber(counts, NAMES[i], components->counts[i]));
+    }
+
     SHU_ReturnResult(ECSValue_SetTableField(retTestState, "file", &file));
     SHU_ReturnResult(ECSValue_SetString(file, components->file));
     return SetNumber(retTestState, "before", components->before);

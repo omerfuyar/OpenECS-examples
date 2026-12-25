@@ -19,7 +19,7 @@ return {
     test.match(test.session().workspaces[1].windows[1].panels[1].state.ui.states["first.count"].value, 6, "the Lua counter goes on from its saved number")
 
     test.call("ecs.workspace.switch2")
-    test.waitUntil(function() return state(2).rects and state(2).rects.second end, 2, "the C panel's first show")
+    test.waitUntil(function() return state(2).rects and state(2).rects.others end, 2, "the C panel's first show")
     test.match(state(2).counts.first, 7, "the C counter's bytes are given back")
   end,
 }

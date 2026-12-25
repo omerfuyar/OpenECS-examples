@@ -60,7 +60,7 @@ typedef struct FruitRow
 static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple", 1.2, 40, "1.2", "40"}, {"Banana", 0.8, 25, "0.8", "25"}};
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
+static const char *const IDS[] = {"title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans",
                                   "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story"};
@@ -498,9 +498,9 @@ static void DescribeTree(Controls *controls)
             (void)UI_SPANS(cutSpans, COUNT(cutSpans), .id = "cutSpans", .maxLines = 2);
         }
 
-        // a field with wrap holds several lines, which Shift+Return starts, and is as tall as they are; with maxLines, it is at most that many
-        // lines tall, and scrolls while it is edited. What stands beside it is centred on its first line, and the scroll element around it
-        // keeps the cursor in view
+        // a field with wrap holds several lines, which Shift+Return starts, as its tooltip says after its own text, and is as tall as they are;
+        // with maxLines, it is at most that many lines tall, and scrolls while it is edited. What stands beside it is centred on its first line,
+        // and the scroll element around it keeps the cursor in view
         UI_SCROLL(.id = "remarks", .height = 72, .gap = 6)
         {
             UI_PROPERTY("Remark")
@@ -510,7 +510,7 @@ static void DescribeTree(Controls *controls)
                     controls->remark[0] = '\0';
                 }
 
-                UI_FIELD(controls->remark, sizeof(controls->remark), .id = "remark", .maxLines = 3, .placeholder = "A few lines");
+                UI_FIELD(controls->remark, sizeof(controls->remark), .id = "remark", .maxLines = 3, .placeholder = "A few lines", .tooltip = "What to remember");
             }
 
             UI_PROPERTY("Story")
@@ -826,7 +826,9 @@ static void ControlsView(void *data, ECSSurface *surface)
         // an image of draw, made in memory, fits its width and height keeping its shape, as an image file does: two pixels by one fill the width
         UI_ROW(.gap = 8, .align = "center")
         {
-            UI_TEXT(clicked, .style = &UI_PLUGIN.styles.title);
+            // a title is larger than the text, and a note smaller, by the textScale of ui's styles, so both keep their size beside the text when
+            // the user changes ecs.fontSize
+            UI_TEXT(clicked, .id = "title", .style = &UI_PLUGIN.styles.title);
 
             // a clickable row is a control: near the panel's top edge, ui tells the core where it is, so the core's grip does not cover it; cursor
             // gives the pointer another shape over it, here the hand
@@ -1014,6 +1016,15 @@ static SHUResult SaveRects(const Controls *controls, ECSValue *retRects)
     return SHUResult_Ok;
 }
 
+/// @brief Saves how large ui draws its texts, which a panel that draws text itself asks for.
+static SHUResult SaveTextSizes(ECSValue *retSizes)
+{
+    ECSValue_SetTable(retSizes);
+    SHU_ReturnResult(SetNumber(retSizes, "text", UI_PLUGIN.functions.textSize(1.0)));
+    SHU_ReturnResult(SetNumber(retSizes, "title", UI_PLUGIN.functions.textSize(UI_PLUGIN.styles.title.textScale)));
+    return SetNumber(retSizes, "note", UI_PLUGIN.functions.textSize(UI_PLUGIN.styles.note.textScale));
+}
+
 // the values and the rectangles are saved, so the test can read them
 /// @brief What a test reads of the panel; the panel reads nothing back when it opens again, so it saves nothing, and the session keeps none of
 /// this (OpenECS DESIGN 4.1).
@@ -1022,6 +1033,9 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     Controls *state = data;
     ECSValue_SetTable(retTestState);
     SHU_ReturnResult(SetString(retTestState, "surface", state->gpu ? "gpu" : "pixels"));
+    ECSValue *sizes = nullptr;
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "textSizes", &sizes));
+    SHU_ReturnResult(SaveTextSizes(sizes));
 
     // the pointer's shape that ui gave the panel, two arrows across over the number, and the hand over the swatch (OpenECS DESIGN 4)
     const char *shapes[ECSCursor_Count] = {[ECSCursor_Default] = "default", [ECSCursor_Pointer] = "pointer", [ECSCursor_ResizeX] = "resizeX"};

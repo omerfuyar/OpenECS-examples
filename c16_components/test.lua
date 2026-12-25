@@ -104,7 +104,9 @@ return {
       local states = saved().ui and saved().ui.states or {}
       return states[name .. ".count"] and states[name .. ".count"].value or 0
     end)
-    test.match(state().unmounted, { "second" }, "onUnmount runs when the second counter goes")
+    local unmounted = state().unmounted
+    table.sort(unmounted)
+    test.match(unmounted, { "second", "third" }, "onUnmount runs once for each counter that goes, and not when a section hides one")
 
     -- a closed section builds nothing: its body function is called again only once it opens
     test.click(at("first.card:heading"))
@@ -116,5 +118,17 @@ return {
     test.click(at("first.card:heading"))
     test.match(state().built.first > built, true, "an opened section builds its body")
     test.match(saved().ui.states["first.count"].value, 2, "the first counter kept its number while closed")
+
+    -- a tree in a component, in a section's body: it shows its first names, and once it is scrolled to its end, its last ones
+    local function own(id)
+      return state().ownRects["names.tree" .. id]
+    end
+
+    test.match({ own(":name1") ~= nil, own(":name100") == nil }, { true, true }, "the first names")
+    local tree = own("")
+    for _ = 1, 40 do
+      test.wheel(panel.x + tree.x + 20, panel.y + tree.y + 20, -3)
+    end
+    test.match({ own(":name1") == nil, own(":name100") ~= nil }, { true, true }, "the last names")
   end,
 }

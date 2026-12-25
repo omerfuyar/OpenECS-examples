@@ -14,8 +14,8 @@ return {
     end
 
     -- the same elements have the same places in both panels, before anything is clicked
-    test.waitUntil(function() return own(2).rects and own(2).rects.second end, 2, "the C panel's first show")
-    test.match(own(1).rects.second ~= nil, true, "the Lua panel's places")
+    test.waitUntil(function() return own(2).rects and own(2).rects.others end, 2, "the C panel's first show")
+    test.match(own(1).rects.others ~= nil, true, "the Lua panel's places")
     test.match(own(2).rects, own(1).rects, "the elements' places in C and in Lua")
     checks(test, 2, function(name)
       return own(2).counts[name]

@@ -1,5 +1,5 @@
 -- A component: a plain function that gives ui's elements, which a panel shows as often as it likes. Here a counter, a section with a number
--- and a button, is shown twice. ui.scope keeps the ids of its elements apart, so both have an "add" button; ui.state keeps each counter's
+-- and a button, is shown three times. ui.scope keeps the ids of its elements apart, so both have an "add" button; ui.state keeps each counter's
 -- number in the panel, so the component needs no table of its own in the panel's state; and ui.redraw draws the panel again from a callback,
 -- so the component needs no panel passed to it.
 
@@ -12,7 +12,8 @@ local built, unmounted = {}, {}
 -- a counter: a section whose body is a function, which ui calls only while the section is open, so a closed counter builds nothing
 local function counter(name)
   return ui.scope(name, function()
-    -- the counter's state is the same table at each draw; it goes when a draw no longer shows the counter, and persist saves it with the panel
+    -- the counter's state is the same table at each draw; it goes when a draw no longer shows the counter, but folding a section around it only
+    -- hides it; persist saves it with the panel
     local count = ui.state("count", { value = 0 }, {
       persist = true,
       onUnmount = function()
@@ -36,24 +37,47 @@ local function counter(name)
   end)
 end
 
+local NAMES = {}
+
+for i = 1, 100 do
+  NAMES[i] = { id = "name" .. i, label = "Name " .. i }
+end
+
+-- a component that holds a tree, which ui builds the rows in view of: it finds them in the scope and in the section's body that the tree is made in
+local function names()
+  return ui.scope("names", function()
+    return ui.section("Names", { id = "card" }, function()
+      return { ui.tree(NAMES, { id = "tree", height = 60 }) }
+    end)
+  end)
+end
+
 local Components = {}
 Components.__index = Components
 
 function Components.create(panel)
   -- files dropped from another application arrive as file-list, which the panel accepts
   panel:acceptDrops({ "file-list" })
-  return setmetatable({ panel = panel, second = true, locked = false, file = "", before = 0, rects = {}, scale = 1 }, Components)
+  return setmetatable({ panel = panel, others = true, locked = false, file = "", before = 0, rects = {}, scale = 1 }, Components)
 end
 
 function Components:view(surface)
   self.scale = surface.scale
   return ui.column({ style = ui.styles().view, grow = 1 }, {
-    ui.toggle(self.second, { id = "second", label = "Show the second counter", onChange = function(on) self.second = on end }),
+    ui.toggle(self.others, { id = "others", label = "Show the other counters", onChange = function(on) self.others = on end }),
     ui.toggle(self.locked, { id = "locked", label = "Lock the counters", onChange = function(on) self.locked = on end }),
     -- disabled passes down to every element inside, so the counters' buttons are locked too, even those that a section builds later
     ui.column({ id = "counters", disabled = self.locked, gap = 8 }, {
       counter("first"),
-      self.second and counter("second"),
+      self.others and counter("second"),
+      -- the bodies of these sections are not built while one is closed, and the counter goes on from its number when both are open again
+      self.others and ui.section("More", { id = "more" }, function()
+        return {
+          ui.section("Deeper", { id = "deeper" }, function()
+            return { counter("third") }
+          end),
+        }
+      end),
     }),
     -- a property takes a drop anywhere on its row; onDragOver says whether one may land: one file only. A control of the component's own
     -- that sets fills grows in the property as a field does
@@ -75,23 +99,30 @@ function Components:view(surface)
       ui.property("Radial acceleration", { id = "long" }, { ui.text("2") }),
       ui.property("Radial acceleration of every particle at its birth", { id = "longer" }, { ui.text("3") }),
     }),
+    names(),
   })
 end
 
 -- after each show the layout is known, so the panel keeps the rectangles that the test reads
-local IDS = { "second", "locked", "first.card:heading", "first.add", "first.count", "second.card:heading", "second.add", "file", "shown", "plain",
-  "short", "long", "longer" }
+local IDS = { "others", "locked", "first.card:heading", "first.add", "first.count", "second.card:heading", "second.add", "more:heading",
+  "deeper:heading", "third.add", "file", "shown", "plain", "short", "long", "longer" }
+
+-- the elements that only this plugin shows, not the C one
+local OWN_IDS = { "names.tree", "names.tree:name1", "names.tree:name100" }
 
 function Components:afterShow()
-  self.rects = {}
+  local function rects(ids)
+    local found = {}
 
-  for _, id in ipairs(IDS) do
-    local rect = ui.rect(self.panel, id)
-
-    if rect then
-      self.rects[id] = { x = rect.x * self.scale, y = rect.y * self.scale, width = rect.width * self.scale, height = rect.height * self.scale }
+    for _, id in ipairs(ids) do
+      local rect = ui.rect(self.panel, id)
+      found[id] = rect and { x = rect.x * self.scale, y = rect.y * self.scale, width = rect.width * self.scale, height = rect.height * self.scale }
     end
+
+    return found
   end
+
+  self.rects, self.ownRects = rects(IDS), rects(OWN_IDS)
 end
 
 -- each event comes here before ui: F2 is taken, so ui never sees it
@@ -103,7 +134,7 @@ function Components:beforeEvent(event)
 end
 
 function Components:testState()
-  return { rects = self.rects, built = built, unmounted = unmounted, file = self.file, before = self.before }
+  return { rects = self.rects, ownRects = self.ownRects, built = built, unmounted = unmounted, file = self.file, before = self.before }
 end
 
 ecs.panel.registerType(ui.panelType({

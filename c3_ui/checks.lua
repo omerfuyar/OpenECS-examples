@@ -54,6 +54,16 @@ return function(test, number, title)
   test.move(at("button"))
   test.match(state().cursor, "default", "the pointer over the button")
 
+  -- the title and the notes grow with the user's font size, by the textScale of their styles, so they keep their size beside the text
+  local usual = state()
+  test.setSetting("ecs.fontSize", 20)
+  local grown = state()
+  test.setSetting("ecs.fontSize", nil)
+  test.match({ usual.textSizes, grown.textSizes }, { { text = 13, title = 18, note = 12 }, { text = 20, title = 28, note = 18 } }, "the sizes of the texts")
+  local titleGrew, noteGrew = grown.rects.title.height / usual.rects.title.height, grown.rects.beside.height / usual.rects.beside.height
+  test.match({ math.abs(titleGrew - 28 / 18) < 0.1, noteGrew > 1.4 }, { true, true }, "a title and a note that grew with the text")
+  test.match(state().rects, usual.rects, "the sizes at the usual font size again")
+
   test.click(at("button"))
   test.click(at("button"))
   test.click(panel.x + 5, panel.y + 5)
@@ -694,6 +704,15 @@ return function(test, number, title)
   test.key("Return")
   test.wheel(x, y, -9)
   test.match(state().rects.remark.y < top, true, "a field that is not edited lets the wheel pass")
+
+  -- the tooltip of a field of several lines says how to start one, after the field's own text
+  test.wheel(x, y, 9)
+  for id, said in pairs({ remark = "What to remember\nShift+Enter starts a new line", story = "Shift+Enter starts a new line" }) do
+    test.move(at(id, 0.5, 0.2))
+    test.wait(0.8)
+    test.match(test.tooltip(), { text = said }, "the tooltip of the field " .. id)
+  end
+  test.wheel(x, y, -9)
 
   -- the scroll element keeps the cursor in view in a field taller than it: at the field's last line, and then at its first
   local view = state().rects.remarks

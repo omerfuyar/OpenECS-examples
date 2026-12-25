@@ -135,7 +135,7 @@ function Primes:view(surface)
       ui.button("Stop", { id = "stop", onClick = function() stop(self) end }),
     }),
     ui.column({ gap = 6 }, bars),
-    ui.text(status, { size = 16 }),
+    ui.text(status, { textScale = 1.25 }),
   })
 end
 
