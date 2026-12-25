@@ -28,13 +28,13 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s4_model`: gltf, with draw's lines.
 - `s5_files`: the files panel, where names are typed in a file's tile, and what a tool does with its files, from Lua and from C; fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
 - `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.
-- `s7_first_party`: the first-party plugins: the settings window, the panel list, the plugin list, the themes and the launcher, also at a first start, without a tool, and with tools opened from other folders.
+- `s7_first_party`: the first-party plugins: the settings window, also a table and a list with a row for each entry, the panel list, the plugin list, the themes and the launcher, also at a first start, without a tool, and with tools opened from other folders.
 - `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips, sharp and smooth textures, and styled text.
 - `s9_gpu_model`: a glTF model on the GPU with its own shaders. Drag to turn it.
 - `s10_cglm`: cglm's vectors, matrices and quaternions, in Lua and in C. Drag to turn the cube.
 - `s11_parse`: parse's JSON, TOML, INI, .env, CSV and XML, written and read back, and base64.
 - `s12_compress`: gzip, zlib, deflate, zstd and zip archives.
-- `s13_process`: running programs, found on the `PATH` or by a path, with their input, output and errors, a script, `my programs/greet`, and OpenECS itself, on a test that fails; opening and showing a path that is not there.
+- `s13_process`: running programs, found on the `PATH` or by a path, with their input, output and errors, a script, `my programs/greet`, and OpenECS itself, on a test that fails; opening and showing a path that is not there; the user's programs for the endings of files.
 - `s14_gamepad`: gamepads, and a virtual one that the keyboard drives.
 - `s15_hash`: hash's algorithms, on a text and on a file in parts.
 - `s16_sqlite`: a database in memory with sqlite.

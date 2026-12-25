@@ -210,5 +210,80 @@ return {
     test.match(test.setting("ecs.reopenLimit"), 12, "Reset takes this tool's own first")
     click("reset")
     test.match(test.setting("ecs.reopenLimit"), oldReopen, "then the one for every tool")
+
+    -- a table of texts has a row for each entry: Return on the setting is Add, whose new row takes a name, then a value, and then Add has the keys again
+    local function add(...)
+      test.key("Return")
+
+      for _, text in ipairs({ ... }) do
+        test.text(text)
+        test.key("Return")
+      end
+    end
+
+    local function show(name)
+      test.call("settings.show", name)
+      test.wait()
+      test.key("Return")
+    end
+
+    show("shapes.titles")
+    test.text("square")
+    test.key("Return")
+    test.text("Box")
+    test.key("Return")
+    add("frame", "Border")
+    test.match(test.setting("shapes.titles"), { square = "Box", frame = "Border" }, "two entries added with the keys alone")
+    test.match(test.panel(1), { title = "Box, #BF616A" }, "the square's title is the user's")
+
+    -- a name that is there already is refused, and typing goes on; × takes the new row away
+    add("frame", "Second")
+    test.match(window(test).test, { problem = "'frame' is there already", inView = true }, "a name that is taken, with the reason in view")
+    test.match(test.setting("shapes.titles"), { square = "Box", frame = "Border" }, "nothing changed")
+
+    local function clickEntry(name, part)
+      local view, id = window(test)
+      local box, rect = test.rect(id), view.test.entries[name][part]
+      test.click(box.x + rect.x + rect.width / 2, box.y + rect.y + rect.height / 2)
+    end
+
+    clickEntry("new", "remove")
+    test.match({ window(test).test.problem == nil, window(test).test.entries.new.name == nil }, { true, true }, "the new row is gone")
+
+    -- an entry's fields rename it and change its value, leaving a field sets it too, and × removes the entry
+    clickEntry("frame", "name")
+    test.key("Ctrl+A")
+    test.text("circle")
+    clickEntry("square", "value")
+    test.key("Ctrl+A")
+    test.text("Plot")
+    test.key("Return")
+    test.match(test.setting("shapes.titles"), { square = "Plot", circle = "Border" }, "one renamed, and one with another value")
+    clickEntry("square", "value")
+    test.key("Ctrl+A")
+    test.key("Backspace")
+    test.key("Return")
+    test.match({ window(test).test.problem, test.setting("shapes.titles").square }, { "it needs a value", "Plot" }, "an empty value")
+    test.key("Escape")
+    clickEntry("circle", "remove")
+    clickEntry("square", "remove")
+    test.match({ next(test.setting("shapes.titles")) == nil, test.panel(1).title }, { true, "Square, #BF616A" }, "no entry is left")
+
+    -- a list's entries have a value alone, and stay in their order
+    show("shapes.lines")
+    test.text("first")
+    test.key("Return")
+    add("second")
+    add("third")
+    clickEntry(2, "remove")
+    clickEntry(1, "value")
+    test.key("Ctrl+A")
+    test.text("start")
+    test.key("Return")
+    test.match(test.setting("shapes.lines"), { "start", "third" }, "a list's entries")
+
+    -- a value with something else than texts is one field, a Lua table
+    test.setSetting("shapes.lines", { 1, "two" })
+    test.match(window(test).test.entries[1].value == nil, true, "a list with a number has no rows")
   end,
 }

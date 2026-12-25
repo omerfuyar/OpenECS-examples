@@ -1,23 +1,34 @@
--- Two panel types and a setting. The panel list (Alt+W, then .) finds the panel types, and the settings window (Alt+W, then ",") changes the setting.
+-- Two panel types and their settings. The panel list (Alt+W, then .) finds the panel types, and the settings window (Alt+W, then ",") changes the
+-- settings: a colour, a table and a list of texts, whose entries have a row each, and a folder.
 
 local ecs = require("ecs")
 local draw = require("draw")
 
-local shown = {} -- the title of every open panel, by its handle
+local shown = {} -- the name and the title of the shape of every open panel, by its handle
 
--- the settings window lists the setting with its description, and checks what the user types against its type
+-- a panel's tab shows its shape's title, the user's or its own, and the colour, so the user sees the settings change
+local function retitle(panel)
+  local shape = shown[panel]
+  panel.title = (ecs.setting.get("shapes.titles")[shape.name] or shape.title) .. ", " .. ecs.setting.get("shapes.color")
+  panel:redraw()
+end
+
+local function retitleAll()
+  for panel in pairs(shown) do
+    retitle(panel)
+  end
+end
+
+-- the settings window lists each setting with its description, and checks what the user types against its type
 ecs.setting.declare({
   name = "color",
   type = "color",
   description = "Colour of the shapes",
   default = "#A3BE8C",
-  changed = function(color)
-    for panel, title in pairs(shown) do
-      panel.title = title .. ", " .. color
-      panel:redraw()
-    end
-  end,
+  changed = retitleAll,
 })
+ecs.setting.declare({ name = "titles", type = "table", description = "Your own title for a shape, by its name: square or frame", changed = retitleAll })
+ecs.setting.declare({ name = "lines", type = "list", description = "The lines of text above each shape", changed = retitleAll })
 ecs.setting.declare({ name = "folder", type = "folder", description = "Folder for shapes", default = "/tmp/shapes" })
 ecs.setting.declare({ name = "secret", type = "bool", description = "Internal state", default = false, hidden = true })
 
@@ -29,9 +40,8 @@ local function shape(localName, title, category, drawShape)
     title = title,
     category = category,
     create = function(panel)
-      -- the tab shows the colour, so the user sees the setting change
-      shown[panel] = title
-      panel.title = title .. ", " .. ecs.setting.get("shapes.color")
+      shown[panel] = { name = localName, title = title }
+      retitle(panel)
       return { panel = panel }
     end,
     destroy = function(state)
@@ -40,6 +50,7 @@ local function shape(localName, title, category, drawShape)
     draw = function(_, surface)
       surface:fill(0, 0, surface.width, surface.height, "#2E3440")
       drawShape(surface, ecs.setting.get("shapes.color"))
+      draw.text(surface, draw.font("ui"), table.concat(ecs.setting.get("shapes.lines"), "\n"), 12, 12, 14, "#D8DEE9")
     end,
   })
 end
