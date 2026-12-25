@@ -1,6 +1,6 @@
 -- the settings window changes the theme: "system" follows the system, and a theme's name chooses it; the colours follow it
 
-local LIGHT_BACKGROUND = "#A3A3A3"
+local LIGHT_BACKGROUND = "#B7B7B7"
 -- errors and warnings have colours of their own, readable on each theme's panels
 local DARK_ERROR, DARK_WARNING = "#F1777D", "#E5C07B"
 local LIGHT_ERROR, LIGHT_WARNING = "#A1231B", "#7A5200"
@@ -32,6 +32,9 @@ local function checkContrasts(test, theme)
       check(text, background, least)
     end
   end
+  -- the title bar, where the hint and an entry that cannot be used are dim
+  check("Text", "Background", least)
+  check("TextDim", "Background", least)
   check("Text", "Panel", 7)
   for _, background in ipairs({ "TabShown", "Button", "ButtonHover" }) do
     check("Text", background, 4.5)
