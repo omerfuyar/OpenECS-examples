@@ -37,6 +37,14 @@ return function(test, plugin)
   test.click(x, y, 1, "Shift")
   test.match(seen(), { count = 3 }, plugin .. " gets every chosen file")
 
+  -- a file that the panel chose by itself, for files.reveal, is the tool's once it is clicked, though it is chosen already
+  test.call("files.reveal", "bread.txt")
+  test.wait()
+  test.match({ state().selected, seen().count }, { "bread.txt", 3 }, "files.reveal chooses without " .. plugin)
+  test.click(tile(2))
+  test.match(seen(), { chosen = "bread.txt", count = 1 }, plugin .. " gets the chosen file at its click")
+  test.wait(0.6) -- the next press is no double click
+
   -- a double click opens a file whose kind no plugin opens
   test.click(tile(2))
   test.click(tile(2))
