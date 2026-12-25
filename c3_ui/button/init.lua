@@ -108,7 +108,7 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
   "In a field, Home and End move the cursor to its start and end, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste."
 
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
-local IDS = { "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow", "tree:main", "tree:readme:star",
+local IDS = { "title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
@@ -373,7 +373,9 @@ function Controls:view(surface)
   return ui.column({ style = STYLES.view, onMenu = menu }, {
     -- an image of draw, made in memory, fits its width and height keeping its shape, as an image file does: two pixels by one fill the width
     ui.row({ gap = 8, align = "center" }, {
-      ui.text(("Clicked %d times"):format(self.clicks), { style = STYLES.title }),
+      -- a title is larger than the text, and a note smaller, by the textScale of ui's styles, so both keep their size beside the text when the
+      -- user changes ecs.fontSize
+      ui.text(("Clicked %d times"):format(self.clicks), { id = "title", style = STYLES.title }),
       -- a clickable row is a control: near the panel's top edge, ui tells the core where it is, so the core's grip does not cover it; cursor
       -- gives the pointer another shape over it, here the hand
       ui.row({ id = "swatchReset", cursor = "pointer", tooltip = "The tint; a click gives back the first", onClick = function()
@@ -552,12 +554,12 @@ function Controls:view(surface)
         ui.text("Lua\nLua\nC", { id = "cutLines", maxLines = 2 }),
         ui.text({ "Lua\n", { text = "Lua\nC" } }, { id = "cutSpans", maxLines = 2 }),
       }),
-      -- a field with wrap holds several lines, which Shift+Return starts, and is as tall as they are; with maxLines, it is at most that many
-      -- lines tall, and scrolls while it is edited. What stands beside it is centred on its first line, and the scroll element around it
-      -- keeps the cursor in view
+      -- a field with wrap holds several lines, which Shift+Return starts, as its tooltip says after its own text, and is as tall as they are;
+      -- with maxLines, it is at most that many lines tall, and scrolls while it is edited. What stands beside it is centred on its first line,
+      -- and the scroll element around it keeps the cursor in view
       ui.scroll({ id = "remarks", height = 72, gap = 6 }, {
         ui.property("Remark", {}, {
-          ui.field(self.remark, { id = "remark", maxLines = 3, placeholder = "A few lines", onChange = set("remark") }),
+          ui.field(self.remark, { id = "remark", maxLines = 3, placeholder = "A few lines", tooltip = "What to remember", onChange = set("remark") }),
           ui.button("Clear", { id = "remarkClear", slot = "end", onClick = function() self.remark = "" end }),
         }),
         ui.property("Story", {}, { ui.field(self.story, { id = "story", wrap = true, onChange = set("story") }) }),
@@ -688,6 +690,8 @@ function Controls:testState()
   local second = self.finder and ui.rect(self.finder --[[@as ecs.Panel]], "match:2")
   return {
     surface = self.surface,
+    -- how large ui draws its texts, which a panel that draws text itself asks for
+    textSizes = { text = ui.textSize(1), title = ui.textSize(STYLES.title.textScale), note = ui.textSize(STYLES.note.textScale) },
     -- the pointer's shape that ui gave the panel, two arrows across over the number (OpenECS DESIGN 4)
     cursor = self.panel.cursor,
     clicks = self.clicks,

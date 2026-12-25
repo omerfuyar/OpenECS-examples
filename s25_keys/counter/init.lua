@@ -73,7 +73,7 @@ function Counter:testState()
 end
 
 function Counter:view()
-  return ui.text(("Counted %d times"):format(count), { size = 20 })
+  return ui.text(("Counted %d times"):format(count), { textScale = 1.5 })
 end
 
 ecs.panel.registerType(ui.panelType({
