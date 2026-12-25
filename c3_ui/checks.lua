@@ -296,6 +296,14 @@ return function(test, number, title)
   test.move(at("button"))
   test.match(state().cursor, "default", "the pointer off the number")
 
+  -- an element under the pointer lights up, and no longer once the pointer has left the panel
+  test.move(x, y)
+  local unlit = test.pixel(at("button", 0.02, 0.5))
+  test.move(at("button"))
+  local lit = test.pixel(at("button", 0.02, 0.5))
+  test.move(300, 10)
+  test.match({ lit ~= unlit, test.pixel(at("button", 0.02, 0.5)) }, { true, unlit }, "the button once the pointer has left the panel")
+
   -- a drag sideways on the number changes it by a step each unit, kept from 0 to 10, and a tenth of that with Shift
   test.press(x, y)
   test.move(x - 20, y)
@@ -314,6 +322,36 @@ return function(test, number, title)
   test.key("Escape")
   test.release(x + 30, y)
   test.match(state().count, 8, "Escape puts the number back")
+  -- a move past a limit counts for nothing, so the way back changes the number at once
+  local scale = test.setting("ecs.scale")
+  test.press(x, y)
+  test.move(x + 500, y)
+  test.move(x + 500 - 5 * scale, y)
+  test.release(x + 500 - 5 * scale, y)
+  test.match(state().count, 5, "a drag back from the limit")
+  test.drag(x, y, x + 30 * scale, y, "Shift")
+  test.match(state().count, 8, "the number as it was")
+  -- the pointer is held while a number drags, so the drag goes on past the window's edge, and the field shows each number that it gives, also
+  -- where the panel takes the number at the release only, as the panel in Lua does this one
+  local ratioX, ratioY = at("ratio")
+  local function look()
+    local colors = {}
+    for i = 1, 40 do
+      colors[i] = test.pixel(at("ratio", i / 41, 0.5))
+    end
+    return table.concat(colors)
+  end
+  local before, ratio = look(), state().ratio
+  test.press(ratioX, ratioY)
+  test.move(ratioX + 4000, ratioY)
+  test.match(look() ~= before, true, "the field shows the number that the drag gives")
+  test.move(ratioX + 5000, ratioY)
+  test.release(ratioX + 5000, ratioY)
+  test.match(math.abs(state().ratio - ratio - 5000 / scale) < 0.001, true, "a drag past the window's edge")
+  test.press(ratioX, ratioY)
+  test.move(ratioX - 5000, ratioY)
+  test.release(ratioX - 5000, ratioY)
+  test.match(math.abs(state().ratio - ratio) < 0.001, true, "a drag back past the window's other edge")
 
   -- the ratio, 2/3, shows 0.67 at the left of its field, as every field's text, with digits = 2: the right of the field has no text
   local function inked(id, from, to)
