@@ -1,6 +1,6 @@
 -- the tool's default history: Ctrl+Z and Ctrl+Y act on it in a panel without one of its own, a panel's own history wins over it, and the
--- History panel follows the focus to it; nil and closing it take it away. tally_c makes its history the default from C, and the note's
--- buttons call useDefault from Lua
+-- History panel follows the focus to it; nil and closing it take it away, and history opens its own for the changes that come then. tally_c
+-- makes its history the default from C, and the note's buttons call useDefault from Lua
 
 return {
   preset = "preset_default.lua",
@@ -76,5 +76,27 @@ return {
     test.key("Ctrl+Z")
     test.match(#test.misuses(), 0, "nil through a generic call is no misuse")
     test.match(counts(), { 1, 0 }, "and takes the default away")
+
+    -- while no plugin names a default history, history opens its own at the first change that needs it, and the History panel follows to it
+    local function stars()
+      return test.panel(3).test.stars
+    end
+
+    note("star")
+    note("star")
+    list = test.panel(4).test
+    test.match({ stars(), list.shown, list.rows }, { 2, "tool", { "Star", "Star", "Before every change" } }, "the note's stars are in history's own")
+    test.key("Ctrl+Z")
+    test.match(stars(), 1, "Ctrl+Z in the note takes a star back")
+
+    -- one that a plugin names wins over it, and history's own is there again, with its records, when that one is taken away
+    note("tally")
+    test.key("Ctrl+Z")
+    test.match({ stars(), counts(), test.panel(4).test.shown }, { 1, { 0, 0 }, "tally" }, "the tally's history is the default")
+    note("star")
+    test.match(test.panel(1).test.history.records, { { label = "Star" } }, "a star goes into the default history of now")
+    note("none")
+    test.key("Ctrl+Y")
+    test.match({ stars(), counts() }, { 2, { 0, 0 } }, "history's own again, whose undone star comes back")
   end,
 }
