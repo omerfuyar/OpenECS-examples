@@ -106,6 +106,20 @@ return function(test, number, title)
   test.key("Left")
   test.match(state().tab, "Options", "the first tab")
 
+  -- the wheel over the tabs chooses the next one, down or right, a step at a time, and stops at the ends; a touchpad's parts add up to a step
+  local tabX, tabY = at("tab", 0.02)
+  local turned = {}
+
+  for i, turn in ipairs({ -1, -0.5, -0.5, -3, 1, 1, 1 }) do
+    test.wheel(tabX, tabY, turn)
+    turned[i] = state().tab
+  end
+
+  test.match(turned, { "About", "About", "Table", "Table", "About", "Options", "Options" }, "the tabs that the wheel chose")
+  test.wheel(tabX, tabY, -1, "Shift")
+  test.match(state().tab, "About", "the tab that Shift and the wheel chose")
+  test.wheel(tabX, tabY, 1)
+
   -- the panel's own event gets only the keys that ui did not take: the tabs took Right and Left, and no element takes x
   test.match(state().untaken, 0, "the keys that ui took")
   test.key("x")
