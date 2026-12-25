@@ -11,7 +11,7 @@ return {
         list, listId = test.rect(panel.id), panel.id
       end
     end
-    -- the middle of the shown row's button whose id starts with what it is, such as reset:, which the panel's test state places
+    -- the middle of the shown row's key or button whose id starts with what it is, such as reset:, which the panel's test state places
     local function at(kind)
       for id, rect in pairs(test.panel(listId).test.rects) do
         if id:sub(1, #kind) == kind then
@@ -28,18 +28,13 @@ return {
       test.key(key)
       return count() - before
     end
-    -- the search shows one row, so its key and buttons are at the same place each time
+    -- the search shows one row, whose key and buttons at() finds
     local function search(text)
       test.click(list.x + 400, list.y + 20)
       test.key("Ctrl+A")
       test.key("Backspace")
       test.text(text)
     end
-    -- the row's key and buttons are at its right side, so their places are measured from the panel's right edge, whatever its width
-    local right = list.x + list.width
-    local key, alone = list.x + list.width * 0.75, right - 76
-    local row = list.y + 168
-
     test.match(press("Ctrl+J"), 1, "the preset's key counts")
 
     -- the hint and the button's tooltip show the key that runs the function now, the one after the prefix before one for the whole tool
@@ -57,7 +52,7 @@ return {
 
     -- a click on the key, then a key press, binds the new key and takes the old one away
     search("ctrl+j")
-    test.click(key, row)
+    test.click(at("key:"))
     test.key("Ctrl+L")
     test.match({ press("Ctrl+L"), press("Ctrl+J") }, { 1, 0 }, "the new key counts, and the old one does nothing")
 
@@ -81,22 +76,22 @@ return {
     end
     choose(THIS_TOOL)
     search("ctrl+j")
-    test.click(key, row)
+    test.click(at("key:"))
     test.key("Ctrl+L")
     test.match({ press("Ctrl+L"), press("Ctrl+J"), layers() }, { 1, 0, { "tool", "tool" } }, "the new key, for this tool")
 
     -- a change for every tool is for this one too, so its own bindings go: the key moves back to J, for every tool
     choose(EVERY_TOOL)
     search("ctrl+l")
-    test.click(key, row)
+    test.click(at("key:"))
     test.key("Ctrl+J")
     test.match({ press("Ctrl+J"), press("Ctrl+L"), layers() }, { 1, 0, { "user" } }, "the key for every tool")
 
-    -- for this tool alone, a key for every tool has no Reset, and Remove takes it away here; Reset, whatever the bar says, takes this tool's own away
+    -- for this tool alone, a key for every tool has no Reset, and Remove, the cross, takes it away here; Reset, whatever the bar says, takes this tool's own away
     choose(THIS_TOOL)
     search("ctrl+j")
     test.match(pcall(at, "reset:"), false, "no Reset for a key that is for every tool")
-    test.click(alone, row)
+    test.click(at("remove:"))
     test.match({ press("Ctrl+J"), layers() }, { 0, { "tool" } }, "no key in this tool")
     choose(EVERY_TOOL)
     test.click(at("reset:"))
@@ -106,7 +101,7 @@ return {
 
     -- Remove takes the preset's key away with false in the user's settings
     search("ctrl+j")
-    test.click(alone, row)
+    test.click(at("remove:"))
     test.match(press("Ctrl+J"), 0, "Remove takes the key away")
 
     -- a function and a key add a binding: the dropdown opens the core's menu, whose search finds what is typed in every folder, and
@@ -114,7 +109,7 @@ return {
     test.click(list.x + 200, list.y + 84)
     test.text("count")
     test.key("Return")
-    test.click(right - 96, list.y + 84)
+    test.click(list.x + list.width - 96, list.y + 84)
     test.key("Ctrl+K")
     test.match(press("Ctrl+K"), 1, "the added key counts")
 
@@ -125,7 +120,7 @@ return {
     test.key("Right")
     test.match(test.menu()[1], { label = "count", chosen = true }, "inside counter")
     test.key("Return")
-    test.click(right - 96, list.y + 84)
+    test.click(list.x + list.width - 96, list.y + 84)
     test.key("Ctrl+M")
     test.match(press("Ctrl+M"), 1, "the key added from the folder counts")
 
@@ -216,11 +211,11 @@ return {
     test.key("Alt+W")
     test.key("L")
 
-    -- Ctrl+F, which the counter and ui both bind for the whole tool, runs neither; the key list shows both, the counter's section first, and
+    -- Ctrl+F, which the counter and ui both bind for the whole tool, runs neither; the key list shows both, and
     -- Use this one binds the key to the row's function in the user's settings
     test.match(press("Ctrl+F"), 0, "a key that two plugins bind runs neither")
     search("ctrl+f")
-    test.click(alone, row)
+    test.click(at("use::Ctrl+F:counter.count"))
     test.match(press("Ctrl+F"), 1, "the key that the user chose counts")
 
     -- without the key after the prefix, the texts show the user's first key for the whole tool, which wins over the preset's Ctrl+;
