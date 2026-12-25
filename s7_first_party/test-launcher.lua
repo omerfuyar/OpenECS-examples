@@ -1,5 +1,6 @@
 -- a test without a preset starts from the launcher, which lists the presets; here, the ones in user/. A tool keeps one session, its last,
--- so the launcher lists no saved sessions (OpenECS DESIGN 13.4). The tools of a test have no last session, so the presets are by name
+-- so the launcher lists no saved sessions (OpenECS DESIGN 13.4). This test names no folder of tools, so none has a last session, and the
+-- presets are by name; test-tools.lua names one
 
 -- the chosen entry, as the launcher's panel saves it
 local function chosen(test)
@@ -40,9 +41,11 @@ return {
     test.key("Up")
     test.match(chosen(test), { name = "drawing" }, "after the search is cleared")
 
-    -- under the tools, the Folders section holds the folders of OpenECS that there are: in a test, the presets' that it names and the
-    -- program's, as OpenECS's own are not there; Return opens one in the file manager, which a test only logs
+    -- Open a preset… ends the tools, and the Folders section under them holds the folders of OpenECS that there are: in a test, the presets'
+    -- that it names and the program's, as OpenECS's own are not there; Return opens one in the file manager, which a test only logs
     test.key("Down")
+    test.key("Down")
+    test.match(chosen(test), { link = "preset" }, "the way to another tool ends the tools")
     test.key("Down")
     test.match(chosen(test), { folder = "presets" }, "the presets' folder, under the tools")
     test.key("Down")
