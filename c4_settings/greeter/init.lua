@@ -26,7 +26,12 @@ end
 -- its value in effect comes from the highest layer that has one: the default declared here, the preset, the user's settings file for every tool, then
 -- the user's file for this tool alone
 -- declare settings while the plugin loads; a setting's name starts with the plugin's name
-ecs.setting.declare({ name = "name", type = "string", description = "Who to greet", default = "world", changed = changed })
+-- check says which values of its type a setting takes: it gives true, or false or a text that says why not, which the settings window shows under the
+-- field, and the log when a file has the value; the setting stays as it was
+ecs.setting.declare({
+  name = "name", type = "string", description = "Who to greet", default = "world", changed = changed,
+  check = function(name) return name:find("%S") ~= nil or "a greeting needs a name" end,
+})
 ecs.setting.declare({ name = "color", type = "choice", description = "Colour of the greeting", default = "green", choices = { "blue", "green", "red" }, changed = changed })
 -- min and max limit an integer or a number, so no value in a file, and no slip in the settings window, makes the greeting unreadable; step is what the
 -- window changes it by. Any of the three may be left out
@@ -54,10 +59,12 @@ end)
 local ignored = 0
 
 ecs.event.subscribe("ecs.logged", function(_, line)
-  if line.plugin == "ecs" and line.level == "warn" and line.message:find("Setting 'greeter.", 1, true) then
+  if line.plugin == "ecs" and line.level == "warn" and line.message:find("The value of 'greeter.", 1, true) then
     ignored += 1
   end
 end)
+
+local renamed = nil -- what the core said of a name that the setting does not take
 
 -- each panel's state is an object of Greeter, whose functions are methods
 local Greeter = {}
@@ -79,6 +86,7 @@ function Greeter:saveState()
   local folderInfo = ecs.setting.explain("greeter.folder")
   local secretInfo = ecs.setting.explain("greeter.secret")
   local sizeInfo = ecs.setting.explain("greeter.size")
+  local fontInfo = ecs.setting.explain("ecs.font")
   return {
     heard = heard,
     ignored = ignored > 0 and ignored or nil,
@@ -87,6 +95,8 @@ function Greeter:saveState()
     secretHidden = secretInfo and secretInfo.hidden,
     sizeLimits = sizeInfo and { sizeInfo.min, sizeInfo.max, sizeInfo.step },
     sizeLayer = sizeInfo and sizeInfo.layer,
+    fontRefused = fontInfo and fontInfo.refused, -- why the font that a file names is not in effect
+    renamed = renamed,
   }
 end
 
@@ -110,6 +120,9 @@ function Greeter:event(event)
     -- set with nil takes the user's value out of both files, so the value below them applies again: the preset's, a theme's or the default
     ecs.setting.set("greeter.size", nil)
   elseif event.type == "pointerDown" then
+    -- a value that the setting does not take leaves it as it is, and the message says why, as its check does
+    local ok, message = ecs.setting.set("greeter.name", " ")
+    renamed = ok and "renamed" or message
     -- explain tells which layer a value comes from, such as "default", "preset", "user" for every tool or "tool" for this one
     local explanation = assert(ecs.setting.explain("greeter.name"))
     ecs.log.info(("greeter.name is '%s', from the %s layer."):format(explanation.value, explanation.layer))

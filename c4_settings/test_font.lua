@@ -13,6 +13,8 @@ return {
 
     local default, title = width("ui"), titleWidth()
     test.match({ default > 0, width("mono") }, { true, default }, "both of draw's fonts are their default, which is the same file")
+    test.match({ test.setting("ecs.font"), test.setting("draw.monoFont") }, { "resources/JetBrainsMono-Regular.ttf", "resources/JetBrainsMono-Regular.ttf" }, "the values in effect")
+    test.match(test.session().workspaces[1].windows[1].panels[1].state.fontRefused, "'gone.ttf' is not there", "why the preset's font is not in effect")
 
     -- a plugin that asks for a font by its path hears that there is none
     local font, why = test.call("draw.font", "gone.ttf")
@@ -23,9 +25,12 @@ return {
     test.match({ width("ui") < default, titleWidth() < title }, { true, true }, "a proportional font is narrower, in panels and in the title bar")
     test.match(width("mono"), default, "and the monospace font is as it was")
 
-    test.setSetting("ecs.font", "gone.ttf")
+    -- a file that is gone, or that is no font, is refused, so the font stays as it is
+    local roboto = width("ui")
+    test.match((pcall(test.setSetting, "ecs.font", "gone.ttf")), false, "a font that is gone, chosen while the tool runs")
+    test.match((pcall(test.setSetting, "draw.monoFont", "resources/settings.lua")), false, "a file that is no font")
     test.wait()
-    test.match({ width("ui"), titleWidth() }, { default, title }, "a font that is gone, chosen while the tool runs")
+    test.match({ width("ui"), test.setting("ecs.font"), width("mono") }, { roboto, "resources/Roboto-Regular.ttf", default }, "the fonts stay")
     test.match(#test.errors(), 0, "no errors")
   end,
 }

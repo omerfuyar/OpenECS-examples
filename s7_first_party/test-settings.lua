@@ -77,6 +77,24 @@ return {
     test.match(test.panel(1), { title = "Square, #BF616A" }, "the square after the setting changed")
     test.key("Escape")
 
+    -- a value that a setting's own check refuses leaves it as it was, and the row says why; typing goes on, and Escape leaves the field
+    test.call("settings.show", "ecs.font")
+    test.wait()
+    local font = test.setting("ecs.font")
+    test.key("Return")
+    test.key("Ctrl+A")
+    test.text("resources/settings.lua")
+    test.key("Return")
+    test.match({ test.setting("ecs.font"), window(test).test.problem }, { font, "'resources/settings.lua' is no font" }, "a file that is no font")
+    test.key("Ctrl+A")
+    test.text("gone.ttf")
+    test.match(window(test).test.problem == nil, true, "typing takes the reason away")
+    test.key("Return")
+    test.match({ test.setting("ecs.font"), window(test).test.problem }, { font, "'gone.ttf' is not there" }, "a font that is not there")
+    test.key("Escape")
+    test.call("settings.show", "shapes.color")
+    test.wait()
+
     -- integer and number settings use ui.number: Return edits them, invalid text keeps editing without changing the setting, and Return saves
     local oldReopen = test.setting("ecs.reopenLimit")
     test.call("settings.show", "ecs.reopenLimit")

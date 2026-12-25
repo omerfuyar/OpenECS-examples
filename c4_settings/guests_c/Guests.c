@@ -36,6 +36,25 @@ static void GuestsKeep(void)
     }
 }
 
+/// @brief The setting's Check: it takes a list whose items are all names. Why it does not is a text that stays valid until the next call, here a constant.
+static bool GuestsCheck(const ECSValue *value, void *data, const char **retWhy)
+{
+    (void)data;
+
+    for (usz i = 0; i < ECSValue_GetListCount(value); i++)
+    {
+        const char *name = ECSValue_GetString(ECSValue_GetListItem(value, i), "");
+
+        if (name[0] == '\0')
+        {
+            *retWhy = "every guest needs a name";
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /// @brief Makes the names that the setting has by default. A list or a table is a value (ECSValue), and the other types have a field each in
 /// ECSSettingDesc, such as defaultBool.
 static SHUResult GuestsAddNames(ECSValue *names)
@@ -60,7 +79,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     ECSValue *names = nullptr;
     SHU_ReturnResult(ECSValue_Create(&names));
     SHU_ReturnResult(GuestsAddNames(names), ECSValue_Destroy(&names););
-    SHUResult declared = ECSSetting_Declare(plugin, &(ECSSettingDesc){.name = "names", .type = ECSSettingType_List, .description = "Whom N greets, one after another", .defaultValue = names});
+    SHUResult declared = ECSSetting_Declare(plugin, &(ECSSettingDesc){.name = "names", .type = ECSSettingType_List, .description = "Whom N greets, one after another", .defaultValue = names, .Check = GuestsCheck});
     ECSValue_Destroy(&names);
     SHU_ReturnResult(declared);
 

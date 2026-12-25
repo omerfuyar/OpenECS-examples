@@ -32,6 +32,14 @@ return {
     test.match(test.setting("greeter.folder"), "/tmp/other", "the folder setting changes")
     test.setSetting("greeter.folder", nil)
 
+    -- a value that the setting's own check refuses is not set, from Lua and in C, and the one who set it gets why
+    test.match(pcall(test.setSetting, "greeter.name", " "), false, "a name of spaces")
+    test.match(test.setting("greeter.name"), "OpenECS", "a refused name changes nothing")
+    test.click(panel.x + 50, panel.y + 50)
+    test.match(test.session().workspaces[1].windows[1].panels[1].state.renamed, "a greeting needs a name", "why the name is refused")
+    test.match(pcall(test.setSetting, "guests_c.names", { "Ada", 5 }), false, "a guest without a name")
+    test.match(test.setting("guests_c.names"), { "Ada", "Grace", "Katherine" }, "a refused list changes nothing")
+
     -- a size outside the limits is refused, and the value stays; the greatest is taken, and the wheel stops there
     test.match(pcall(test.setSetting, "greeter.size", 97), false, "97 is above the max")
     test.match(pcall(test.setSetting, "greeter.size", 7), false, "7 is below the min")
