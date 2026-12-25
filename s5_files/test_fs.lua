@@ -24,6 +24,12 @@ return {
     test.match(call("read", root .. "a/b/.one.txt.new"), "left", "and leaves it as it was")
     test.match(#call("list", root .. "a/b/", ".one.txt.*new"), 1, "and leaves no hidden file of its own")
     call("remove", root .. "a/b/.one.txt.new")
+    -- a file that is marked read-only goes as any other, with the folder that holds it, as git's objects do
+    test.match({ call("write", root .. "marked/deep/kept.txt", "kept") }, { true }, "a file to mark")
+    os.execute(package.config:sub(1, 1) == "\\" and ('attrib +R "%s"'):format((root .. "marked/deep/kept.txt"):gsub("/", "\\"))
+      or ('chmod a-w "%s"'):format(root .. "marked/deep/kept.txt"))
+    test.match({ call("remove", root .. "marked") }, { true }, "remove takes a read-only file away")
+    test.match(exists(root .. "marked"), false, "and its folder")
     -- readPart gives a part, fewer bytes at the end, and an empty text past it
     test.match(call("readPart", root .. "a/b/one.txt", 4, 2), "tw", "readPart gives a part")
     test.match(call("readPart", root .. "a/b/one.txt", 4, 100), "two", "fewer bytes at the end")
