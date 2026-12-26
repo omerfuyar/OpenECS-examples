@@ -116,7 +116,7 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
   "In a field, Home and End move the cursor to its start and end, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste."
 
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
-local IDS = { "title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow", "tree:main", "tree:readme:star",
+local IDS = { "title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
@@ -246,6 +246,7 @@ local START = {
   listChanges = 0,
   item = 1,
   snack = 1,
+  basket = "Small",
   count = 3,
   ratio = 2 / 3,
   placeX = 128.25,
@@ -646,7 +647,15 @@ function Controls:view(surface)
           ui.button("Find", { id = "find", onClick = function() self:openFinder() end }) }),
       ui.row({ style = LABELED },
         { ui.text("Item"), ui.dropdown(self.item, ITEMS, { id = "item", onChange = set("item") }),
-          ui.dropdown(self.snack, SNACKS, { id = "snack", folders = "/", onChange = set("snack") }) }),
+          ui.dropdown(self.snack, SNACKS, { id = "snack", folders = "/", onChange = set("snack") }),
+          -- a dropdown with onOpen opens a menu of the plugin's own below it, here one whose first entry makes a basket named by the menu's
+          -- search; it shows the chosen one's text
+          ui.dropdown(1, { self.basket }, { id = "basket", onOpen = function(x, y)
+            self.panel:openMenuAt({
+              { label = "New basket", named = true, onClick = function() self.basket = ecs.menu.search() or "" end },
+              { label = "Small", checked = self.basket == "Small", onClick = function() self.basket = "Small" end },
+            }, x, y)
+          end }) }),
       -- a number field takes a number from min to max: Return gives what is typed to onSubmit, and Up and Down change it by step;
       -- onChange gets the number at each edit, with whether a drag sideways gave it second
       -- a property is a label and its controls, at the row's right edge; the label takes two fifths of the row, so every property's controls start at one place.
@@ -777,6 +786,7 @@ function Controls:testState()
     item = ITEMS[self.item],
     itemNumber = self.item,
     snack = SNACKS[self.snack],
+    basket = self.basket,
     count = self.count,
     ratio = self.ratio,
     placeX = self.placeX,

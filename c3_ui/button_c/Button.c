@@ -62,7 +62,7 @@ typedef struct FruitRow
 static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple", 1.2, 40, "1.2", "40"}, {"Banana", 0.8, 25, "0.8", "25"}};
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
+static const char *const IDS[] = {"title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans",
                                   "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12"};
@@ -92,6 +92,7 @@ typedef struct Controls
     i32 listChanges;     // the times a press chose another item of the list
     i32 item;            // the chosen item's number in ITEMS, from 1
     i32 snack;           // the chosen snack's number in SNACKS, from 1
+    char basket[32];     // the basket's name, chosen in the dropdown's own menu
     f64 count;
     f64 ratio;  // a number shown with 2 digits after the point
     f64 placeX; // two numbers that share a property
@@ -159,7 +160,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true, .picture = "holiday.png", .typed = "holiday.png"};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .basket = "Small", .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true, .picture = "holiday.png", .typed = "holiday.png"};
     *retState = state;
 
     // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
@@ -387,6 +388,22 @@ static void TreeMenu(void *user, const ECSValue *item, f64 x, f64 y)
     const ECSMenuEntry entries[] = {{.label = "Rename", .Click = TreeRename, .data = controls}, {.label = "Mark as", .entries = marks, .count = COUNT(marks)}};
     SHUResult result = ECSPanel_OpenMenu(controls->panel, entries, COUNT(entries));
     (void)ECS_Check(UI_PLUGIN.plugin, result == SHUResult_Ok, "The tree's menu does not open: %s", SHUResult_String(result));
+}
+
+// a basket named by the menu's search
+static void NewBasket(void *user)
+{
+    Controls *controls = user;
+    const char *name = ECSMenu_GetSearch();
+    snprintf(controls->basket, sizeof(controls->basket), "%s", name != nullptr ? name : "");
+    ECSPanel_Redraw(controls->panel);
+}
+
+static void SmallBasket(void *user)
+{
+    Controls *controls = user;
+    snprintf(controls->basket, sizeof(controls->basket), "Small");
+    ECSPanel_Redraw(controls->panel);
 }
 
 /// @brief Describes a day of the plan, from 1: its hours in a row, each a button.
@@ -824,6 +841,21 @@ static void DescribeOptions(Controls *controls)
             UI_TEXT("Item");
             UI_DROPDOWN(&controls->item, ITEMS, .id = "item");
             UI_DROPDOWN(&controls->snack, SNACKS, .id = "snack", .folders = "/");
+
+            // a dropdown with onOpen opens a menu of the plugin's own below it, here one whose first entry makes a basket named by the menu's
+            // search; it shows the chosen one's text
+            const char *const basket[] = {controls->basket, nullptr};
+            i32 shown = 1;
+            f32 menuX = 0.0f, menuY = 0.0f;
+            UI_DROPDOWN(&shown, basket, .id = "basket", .onOpen = true);
+
+            if (UI_OPENED_DROPDOWN("basket", &menuX, &menuY))
+            {
+                const ECSMenuEntry entries[] = {{.label = "New basket", .named = true, .Click = NewBasket, .data = controls},
+                                                {.label = "Small", .Click = SmallBasket, .data = controls, .checked = strcmp(controls->basket, "Small") == 0}};
+                SHUResult result = ECSPanel_OpenMenuAt(controls->panel, entries, COUNT(entries), menuX, menuY);
+                (void)ECS_Check(UI_PLUGIN.plugin, result == SHUResult_Ok, "The basket's menu does not open: %s", SHUResult_String(result));
+            }
         }
 
         // a property is a label and its controls, at the row's right edge; the label takes two fifths of the row, so every property's controls start at one place.
@@ -1166,6 +1198,7 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     SHU_ReturnResult(SetString(retTestState, "item", ITEMS[state->item - 1]));
     SHU_ReturnResult(SetNumber(retTestState, "itemNumber", state->item));
     SHU_ReturnResult(SetString(retTestState, "snack", SNACKS[state->snack - 1]));
+    SHU_ReturnResult(SetString(retTestState, "basket", state->basket));
     SHU_ReturnResult(SetNumber(retTestState, "count", state->count));
     SHU_ReturnResult(SetNumber(retTestState, "ratio", state->ratio));
     SHU_ReturnResult(SetNumber(retTestState, "placeX", state->placeX));
