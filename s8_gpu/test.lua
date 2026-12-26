@@ -97,7 +97,7 @@ return {
       assert(regular > 20 and bold > regular * 1.15, ("%s: the bold text covers %d pixels, the regular %d"):format(message, bold, regular))
     end
 
-    -- the panel in Lua draws 16 new numbers at each draw, as the pointer moves over it; past gpu's 1024 kept texts, the oldest go, and the new numbers and the texts that stay still draw
+    -- the panel in Lua draws 16 new numbers at each draw, as the pointer moves over it; the new numbers and the texts that stay both draw
     local shapesPanel = test.rect(3)
     for i = 1, 80 do
       test.move(shapesPanel.x + 20 + i % 2, shapesPanel.y + 20)

@@ -23,7 +23,7 @@ local function dot(size)
     end
   end
 
-  -- nil without a GPU renderer; the panel then draws nothing
+  -- nil without a GPU device; the panel then draws nothing
   return gpu.texture(size, size, pixels)
 end
 

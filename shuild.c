@@ -204,15 +204,15 @@ static void BuildPlugin(const char *path, const char *name)
     }
 
     // the plugin sees only the build's include/ folder, as any plugin's author does: OpenECS's plugin interface, and the standard plugins' headers,
-    // such as ui.h, named from the plugin's folder (OpenECS DESIGN 17.6)
-    char *include = SHU_UtilFormat("../../%sinclude/", CONFIG.output);
+    // such as ui.h, only for names in quotes, as process.h and regex.h are the system's headers too (OpenECS DESIGN 10.10, 17.6)
+    char *include = SHU_UtilFormat("-iquote \"%s\"", SHU_UtilGetPath(SHU_UtilFormat("%sinclude", CONFIG.output)));
     char *output = SHU_UtilFormat("%sbin/examples/%s", CONFIG.output, strncmp(root, "./", 2) ? root : root + 2);
 
     SHU_Module(name, root, SHUModuleType_LibraryDynamic, output)
     {
         SetBuildFlags();
         SHU_ModuleAddSourceFiles("./");
-        SHU_ModuleAddIncludeDirectories(include);
+        SHU_CompilerAddFlags(include);
 
         // a DLL calls OpenECS through its import library, in OpenECS's lib/ (OpenECS DESIGN 17.2); elsewhere the calls are resolved when it is loaded
         if (CONFIG.windows)
