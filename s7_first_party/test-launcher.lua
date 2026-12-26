@@ -52,5 +52,11 @@ return {
     test.match(chosen(test), { folder = "install" }, "the program's folder")
     test.key("Return")
     test.match(chosen(test), { folder = "install" }, "the launcher stays")
+
+    -- a row is one line, which ends with an ellipsis where the panel is too narrow, so its tooltip has the whole path
+    local folders = test.panel(1).test.rects.folders
+    test.move(panel.x + folders.x + 60, panel.y + folders.y + folders.height - 12)
+    test.waitUntil(test.tooltip, 3, "the folder's row has a tooltip")
+    test.match(test.tooltip().text:match("^.*[/\\]$") ~= nil, true, "it is the folder's path")
   end,
 }
