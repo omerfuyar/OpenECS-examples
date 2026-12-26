@@ -11,7 +11,7 @@ local gpu = require("gpu")
 local regular = draw.font("ui")
 local bold = draw.styledFont("ui", "bold")
 
--- a pipeline of its own, which draws one triangle over the whole surface in teal; inside a clip, only the clip shows it. nil without a GPU renderer
+-- a pipeline of its own, which draws one triangle over the whole surface in teal; inside a clip, only the clip shows it. nil without a GPU device
 local cover = gpu.buffer("vertex", ffi.new("float[6]", -1, -1, 3, -1, -1, 3))
 local teal = gpu.pipeline({
   vertex = gpu.shader({ stage = "vertex", glsl = "#version 450\nlayout(location = 0) in vec2 point;\nvoid main() { gl_Position = vec4(point, 0.0, 1.0); }\n" }),
@@ -21,7 +21,7 @@ local teal = gpu.pipeline({
 })
 
 -- a texture of two pixels, red and blue, ARGB with premultiplied alpha in the native byte order: blue, green, red, then alpha. Drawn larger,
--- the one whose filter is "nearest" keeps two sharp halves, as pixel art wants, and the one that keeps "linear" blends them. nil without a GPU renderer
+-- the one whose filter is "nearest" keeps two sharp halves, as pixel art wants, and the one that keeps "linear" blends them. nil without a GPU device
 local PIXELS = string.char(0x6A, 0x61, 0xBF, 0xFF, 0xAC, 0x81, 0x5E, 0xFF)
 local sharp, soft = gpu.texture(2, 1, PIXELS), gpu.texture(2, 1, PIXELS)
 

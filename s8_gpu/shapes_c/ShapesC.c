@@ -13,7 +13,7 @@ static struct
     GpuFunctions gpu;
     void *regular;
     void *bold;
-    void *sharp;         // a texture of two pixels whose filter is "nearest", or nullptr without a GPU renderer
+    void *sharp;         // a texture of two pixels whose filter is "nearest", or nullptr without a GPU device
     void *soft;          // the same pixels, with the filter "linear" that a texture has when made
     ECSSurface *surface; // the surface that the clips' functions draw into, while the panel draws
 } SHAPES = {0};
@@ -101,7 +101,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         return SHUResult_ErrAllocation;
     }
 
-    // two pixels, red and blue, ARGB with premultiplied alpha in the native byte order: blue, green, red, then alpha; without a GPU renderer
+    // two pixels, red and blue, ARGB with premultiplied alpha in the native byte order: blue, green, red, then alpha; without a GPU device
     // there are no textures, and the panel draws the rest
     static const u8 pixels[] = {0x6A, 0x61, 0xBF, 0xFF, 0xAC, 0x81, 0x5E, 0xFF};
     SHAPES.sharp = SHAPES.gpu.texture(2, 1, (SHUSlice){.data = (void *)pixels, .size = sizeof(pixels)}, &error);

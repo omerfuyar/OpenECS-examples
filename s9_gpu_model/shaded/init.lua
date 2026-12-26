@@ -34,7 +34,7 @@ for i = 0, VERTICES - 1 do
   end
 end
 
--- nil without a GPU renderer; the panel then draws only its shapes
+-- nil without a GPU device; the panel then draws only its shapes
 local vertexBuffer = gpu.buffer("vertex", vertices)
 local indexBuffer = gpu.buffer("index", model:indices(1, 1))
 
@@ -146,7 +146,7 @@ function Shaded:draw(surface, seconds)
   if pipeline and vertexBuffer and indexBuffer then
     local modelMatrix = cglm.rotateMake(self.tilt, X) * cglm.rotateMake(self.turn, Y) * cglm.rotateMake(math.rad(60), Z)
     local camera = cglm.translateMake(cglm.vec3(0, 0, -self.distance))
-    -- a perspective that sees down -z from the camera, with depth from 0, near, to 1, far, as SDL's GPU API takes it
+    -- a perspective that sees down -z from the camera, with depth from 0, near, to 1, far, as OpenECS takes it
     local viewProjection = cglm.perspective(math.rad(45), width / height, 0.1, 50) * camera
 
     gpu.draw(surface, pipeline, {
