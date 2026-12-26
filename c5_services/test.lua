@@ -42,8 +42,12 @@ return {
     test.match(test.call("tally.program"):sub(-1):find("[/\\]") ~= nil, true, "a folder ends with a separator")
     -- a test keeps its own folders, so it never runs fresh, from C and from Lua (OpenECS DESIGN 13.6)
     test.match({ test.call("counter.fresh"), test.call("tally.fresh") }, { false, false }, "a test does not run fresh")
-    -- the tool's name and version are its preset's (OpenECS DESIGN 11.3)
-    test.match({ test.call("counter.tool"), test.call("tally.tool") }, { "Services 0.1.0", "Services 0.1.0" }, "the tool's name and version")
+    -- a plugin can tell that a test runs it, and whether the tool has the focus, which the system decides (OpenECS DESIGN 11.3)
+    test.match({ test.call("counter.test"), test.call("tally.test") }, { true, true }, "a test tells that it is one")
+    test.match(test.call("counter.focused"), test.call("tally.focused"), "the focus from C and from Lua")
+    -- the tool's name, version and id are its preset's
+    local tool = "Services 0.1.0 (openecs.example.services)"
+    test.match({ test.call("counter.tool"), test.call("tally.tool") }, { tool, tool }, "the tool's name, version and id")
 
     local folder = test.call("tally.folder")
     test.match(test.call("counter.folder"), folder, "the data folder from C and from Lua")

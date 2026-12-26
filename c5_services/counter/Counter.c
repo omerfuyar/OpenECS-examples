@@ -99,11 +99,23 @@ static bool CounterFresh(void)
     return ECSApp_IsFresh();
 }
 
-// the tool's name and version, which its preset gives
+// whether a test runs the tool, so a plugin leaves the user's own things alone, such as their speakers
+static bool CounterTest(void)
+{
+    return ECSApp_IsTest();
+}
+
+// whether a window of the tool has the keyboard's focus, so what the user does with a device that every program hears, such as a gamepad, is meant for it
+static bool CounterFocused(void)
+{
+    return ECSApp_IsFocused();
+}
+
+// the tool's name, version and id, which its preset gives
 static const char *CounterTool(void)
 {
-    static char tool[64];
-    snprintf(tool, sizeof(tool), "%s %s", ECSApp_GetName(), ECSApp_GetVersion());
+    static char tool[128];
+    snprintf(tool, sizeof(tool), "%s %s (%s)", ECSApp_GetName(), ECSApp_GetVersion(), ECSApp_GetID());
     return tool;
 }
 
@@ -152,7 +164,9 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "folder", (ECSFunction)CounterFolder, "string()", "Gives the tool's data folder"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "program", (ECSFunction)CounterProgram, "string()", "Gives the program's folder, and opens a web page"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "fresh", (ECSFunction)CounterFresh, "bool()", "Tells whether OpenECS runs fresh"));
-    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "tool", (ECSFunction)CounterTool, "string()", "Gives the tool's name and version"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "test", (ECSFunction)CounterTest, "bool()", "Tells whether a test runs the tool"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "focused", (ECSFunction)CounterFocused, "bool()", "Tells whether a window of the tool has the focus"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "tool", (ECSFunction)CounterTool, "string()", "Gives the tool's name, version and id"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "watch", (ECSFunction)CounterWatch, "bool(keep fn<void(string name, int value)> watcher, out string error)", "Calls a function with each change of a counter, until the program exits"));
     return SHUResult_Ok;
 }

@@ -168,7 +168,7 @@ function Pad:saveState()
     triggers[#triggers + 1] = { pad:axis("lefttrigger"), pad:axis("righttrigger") }
   end
 
-  return { pads = names, presses = presses, triggers = triggers }
+  return { pads = names, presses = presses, triggers = triggers, focused = ecs.app.isFocused() }
 end
 
 ecs.panel.registerType({
