@@ -69,6 +69,19 @@ return function(test, plugin)
   write("a/b/deep.txt")
   waitFor({ "a/b/deep.txt:added" }, "a file written two folders down")
 
+  -- what one write changes is told at once, not in parts that fs reads one after the other: nothing more comes of it later
+  test.wait(0.3)
+  look()
+  told["a/b/deep.txt:changed"] = nil
+  local file = assert(io.open(root .. "a/b/deep.txt", "wb"))
+  file:write("Another text, which is longer.\n")
+  file:close()
+  waitFor({ "a/b/deep.txt:changed" }, "a file written in place")
+  local count = #told
+  test.wait(0.3)
+  look()
+  test.match(#told, count, plugin .. ": one write is told at once")
+
   -- a folder that is moved in with files and folders inside it already: each entry inside it is told as added, and it is watched
   local outside = root:sub(1, -2) .. "_outside/"
   test.call("fs.makeFolder", outside .. "inner")
