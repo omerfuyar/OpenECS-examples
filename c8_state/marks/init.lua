@@ -92,7 +92,13 @@ ecs.plugin.register({
   end,
 })
 
--- names the focused panel, so a test gives it a title as long as a path, which the question about unsaved work then holds
 ecs.service.register({
+  -- a tool may keep a session for each of its documents, in files of its own
+  saveSession = { sig = "string(string name, out string error)", doc = "Save the session to a file of the tool's data folder, and give its path", fn = function(name)
+    local path = (ecs.path.data() or "") .. name
+    local saved, why = ecs.session.save(path)
+    return saved and path or nil, why
+  end },
+  -- names the focused panel, so a test gives it a title as long as a path, which the question about unsaved work then holds
   rename = { sig = "void(string title)", doc = "Name the focused panel", fn = function(title) ecs.layout.getFocus().title = title end },
 })
