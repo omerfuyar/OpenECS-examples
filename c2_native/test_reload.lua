@@ -36,13 +36,16 @@ return {
     test.match(test.panel(1), { type = "hello_c.greeting", fault = nil })
     assert(exists(library(".reload-0-")), "hello_c loads from a copy of its library")
 
-    -- writing the library again, as a build does, reloads the plugin from a new copy
+    -- writing the library again, as a build does, reloads the plugin from a new copy. A new file takes the library's place, as a linker's does: another test
+    -- may run from the library now, and writing into it would crash that test. On Windows, which protects a loaded library, it is written in place
     local file = assert(io.open(library(""), "rb"))
     local bytes = file:read("a")
     file:close()
-    file = assert(io.open(library(""), "wb"))
+    local written = windows and library("") or library(".new-")
+    file = assert(io.open(written, "wb"))
     file:write(bytes)
     file:close()
+    assert(windows or os.rename(written, library("")))
 
     -- the core checks the files every second, and reloads a plugin once they stay the same for one check
     test.waitUntil(function() return exists(library(".reload-1-")) end, 10, "the reload loads from a new copy")
