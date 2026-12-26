@@ -14,8 +14,9 @@ local function shell(line)
   return WINDOWS and { "cmd", "/c", line } or { "sh", "-c", line }
 end
 
--- the file that a launched program writes, in the tool's folder
-local LAUNCHED = "s13_launched.txt"
+-- the file that a launched program writes, in the tool's data folder, or in the folder that it runs in when there is none
+local LAUNCHED = "launched.txt"
+local DATA = ecs.path.data() or ""
 
 -- the lines of a text, without the spaces and line breaks around them
 local function lines(text, into)
@@ -97,8 +98,8 @@ function Runner.create(panel)
 
   -- launch starts a program that runs on its own, such as a code editor: it gives no handle, so nothing stops it when the plugin lets go of
   -- it, as a garbage collection would a handle of start; this one waits a moment, then writes a file that the test finds
-  os.remove(LAUNCHED)
-  state.launched = process.launch(shell(WINDOWS and ("ping -n 2 127.0.0.1 >nul && echo done> " .. LAUNCHED) or ("sleep 0.5 && echo done > " .. LAUNCHED)), "", {})
+  os.remove(DATA .. LAUNCHED)
+  state.launched = process.launch(shell(WINDOWS and ("ping -n 2 127.0.0.1 >nul && echo done> " .. LAUNCHED) or ("sleep 0.5 && echo done > " .. LAUNCHED)), DATA, {})
   collectgarbage("collect")
 
   -- a program that cannot start gives nothing and why
@@ -142,7 +143,7 @@ end
 -- what the test reads
 function Runner:saveState()
   return { sorted = self.sorted, greeting = self.greeting, counted = self.counted, lines = self.lines, errors = self.errors, code = self.code, sortedLater = self.sortedLater,
-    sortCode = self.sortCode, killed = self.killed, missing = self.missing, runCode = self.runCode, launched = self.launched, launchedFile = LAUNCHED }
+    sortCode = self.sortCode, killed = self.killed, missing = self.missing, runCode = self.runCode, launched = self.launched, launchedFile = DATA .. LAUNCHED }
 end
 
 -- the script greet, in the folder my programs, calls it with the arguments that it got, so a test sees what a script hands on
