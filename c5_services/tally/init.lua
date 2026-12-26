@@ -106,12 +106,30 @@ ecs.service.register({
     end,
   },
 
-  -- the tool's name and version, which its preset gives; counter.tool gives the same in C
+  -- whether a test runs the tool, so a plugin leaves the user's own things alone; counter.test asks in C
+  test = {
+    sig = "bool()",
+    doc = "Tells whether a test runs the tool",
+    fn = function()
+      return ecs.app.isTest()
+    end,
+  },
+
+  -- whether a window of the tool has the keyboard's focus, so what the user does with a gamepad is meant for it; counter.focused asks in C
+  focused = {
+    sig = "bool()",
+    doc = "Tells whether a window of the tool has the focus",
+    fn = function()
+      return ecs.app.isFocused()
+    end,
+  },
+
+  -- the tool's name, version and id, which its preset gives; counter.tool gives the same in C
   tool = {
     sig = "string()",
-    doc = "Gives the tool's name and version",
+    doc = "Gives the tool's name, version and id",
     fn = function()
-      return ("%s %s"):format(ecs.app.name, ecs.app.version)
+      return ("%s %s (%s)"):format(ecs.app.name, ecs.app.version, ecs.app.id)
     end,
   },
 
