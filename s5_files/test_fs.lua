@@ -24,6 +24,19 @@ return {
     test.match(call("read", root .. "a/b/.one.txt.new"), "left", "and leaves it as it was")
     test.match(#call("list", root .. "a/b/", ".one.txt.*new"), 1, "and leaves no hidden file of its own")
     call("remove", root .. "a/b/.one.txt.new")
+    -- a file that a program reads: Linux gives its name to the new one at once; Windows refuses while the file is open, so write waits a little,
+    -- then says why and leaves the file whole
+    local held = assert(io.open(root .. "a/b/one.txt", "rb"))
+    local wrote, inUse = call("write", root .. "a/b/one.txt", "three")
+    held:close()
+    if package.config:sub(1, 1) == "\\" then
+      test.match({ wrote == nil, (inUse or ""):find("one.txt is open in another program", 1, true) ~= nil }, { true, true }, "write says that a file is in use")
+      test.match(call("read", root .. "a/b/one.txt"), "one\0two", "and leaves it as it was")
+      test.match(call("list", root .. "a/b/", ".one.txt.*new"), {}, "with no hidden file beside it")
+    else
+      test.match({ wrote, inUse }, { true }, "write replaces a file that a program reads")
+    end
+    test.match({ call("write", root .. "a/b/one.txt", "one\0two") }, { true }, "write replaces the file once it is closed")
     -- a file that is marked read-only goes as any other, with the folder that holds it, as git's objects do
     test.match({ call("write", root .. "marked/deep/kept.txt", "kept") }, { true }, "a file to mark")
     os.execute(package.config:sub(1, 1) == "\\" and ('attrib +R "%s"'):format((root .. "marked/deep/kept.txt"):gsub("/", "\\"))
