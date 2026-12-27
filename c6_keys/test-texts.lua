@@ -16,7 +16,7 @@ return {
     test.match(say("{stepper.back} sets it back"), "Ctrl+/ sets it back", "another panel type's key")
 
     -- the user's settings win over every other key: the rival takes the stepper's, for the whole tool, and no key is left to set the number back
-    test.call("rival.take", "Ctrl+/", true)
+    test.call("rival.take", "Ctrl+/", true, false)
     test.match({ test.panel(1).test.hint, test.hint() }, {
       '"Set back to 0" sets it back',
       'Shift+Up and Shift+Down step the number, "Set back to 0" sets it back, and Alt+W, Z resets every panel',
@@ -33,8 +33,14 @@ return {
     test.match({ say("{rival.say} {rival.sing} {} {ecs.prefix {x = 1} }{"), say("no braces") }, { "{rival.say} {rival.sing} {} {ecs.prefix {x = 1} }{", "no braces" }, "other braces")
 
     -- the rival lets go of the key, and the stepper has it again
-    test.call("rival.take", "Ctrl+/", false)
+    test.call("rival.take", "Ctrl+/", false, false)
     test.match({ test.panel(1).test.hint, say("{rival.count} counts") }, { "Ctrl+/ sets it back", "Ctrl+Q counts" }, "the keys of before")
+
+    -- a key for this tool alone wins over the user's for every tool, which holds again once the tool's goes
+    test.call("rival.take", "Ctrl+/", true, true)
+    test.match(say("{rival.count} counts"), "Ctrl+/ counts", "the user's key for this tool")
+    test.call("rival.take", "Ctrl+/", false, true)
+    test.match(say("{rival.count} counts"), "Ctrl+Q counts", "the keys without this tool's")
 
     -- the core prefix is a setting
     test.setSetting("ecs.prefix", "Ctrl+Space")
@@ -45,5 +51,6 @@ return {
     test.layout({ ["/"] = "-", ["-"] = "ß" })
     test.match({ test.hint(), say("({stepper.back})") }, { "Shift+Up and Shift+Down step the number, Ctrl+- sets it back, and Alt+W, Z resets every panel", "(Ctrl+-)" },
       "the keys on a German keyboard")
+    test.match({ test.call("rival.label", "Alt+W, /"), test.call("rival.label", "{stepper.back}") }, { "Alt+W, -", "Ctrl+-" }, "the labels of keys, and of a function's")
   end,
 }

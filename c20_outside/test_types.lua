@@ -72,6 +72,18 @@ return {
     call = start("remote", "echo.wrong")
     test.match(call, { ended = 1, why = "what 'echo.wrong' gave as 'result' is not of the type int" }, "a result of another type")
 
+    -- a done that gives another type is a mistake of the plugin, which the core reports; a reason that is no text ends the call too, and is told so
+    test.misuses()
+    local GOT = "the done of 'echo.finish' got other values than its signature void(string, keep fn<void(string, string)>, out string) says"
+    call = start("remote", "echo.finish", { "wrong" })
+    test.match(call, { ended = 1, why = "what 'echo.finish' gave as 'way' is not of the type string" }, "a done with another type")
+    test.match(test.misuses(), { GOT }, "which is a mistake")
+    call = start("remote", "echo.finish", { "vague" })
+    test.match(call, { ended = 1, why = "'echo.finish' failed, but what it gave as the reason is not a text" }, "a done whose reason is no text")
+    test.match(test.misuses(), { GOT }, "which is a mistake too")
+    call = start("remote", "echo.finish", { "silent" })
+    test.match(call, { ended = 1, why = "'echo.finish' failed, but what it gave as the reason is not a text" }, "a function that says with no text why it does not start")
+
     -- a call whose function's plugin is disabled ends, as does one whose own plugin is; nobody else calls their functions again
     local waiting = { start("remote", "echo_c.finish", { "later" }), start("remote_c", "echo_c.finish", { "later" }) }
     test.call("echo.disable", "echo_c")

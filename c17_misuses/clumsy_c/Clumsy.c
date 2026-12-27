@@ -7,6 +7,8 @@
 #include <time.h>
 
 static ECSPlugin PLUGIN = nullptr;
+static ECSPanel VIEW = nullptr;   // the plugin's panel that is there from the start
+static ECSValue *COUNT = nullptr; // a number that only the main thread may read
 
 static bool WORKING = false;       // the work until the panel closes has started
 static atomic_bool CLOSED = false; // the panel is closed, which the work on another thread reads
@@ -14,11 +16,19 @@ static atomic_bool CLOSED = false; // the panel is closed, which the work on ano
 // the panel is there to show what the core says once the plugin is disabled
 static SHUResult ClumsyCreate(ECSPanel panel, const ECSValue *savedState, u32 version, void **retState)
 {
-    (void)panel;
     (void)savedState;
     (void)version;
+    VIEW = panel;
     *retState = nullptr;
     return SHUResult_Ok;
+}
+
+// the core never tells it the answer, as no dialog opens
+static void ClumsyAnswered(void *data, const char *const *files, usz count)
+{
+    (void)data;
+    (void)files;
+    (void)count;
 }
 
 // makes a mistake as it opens
@@ -81,6 +91,17 @@ static void ClumsyForget(void)
     ClumsyExpect("a plugin without a description", ECSPlugin_Register(PLUGIN, nullptr));
     ClumsyExpect("a file dialog that tells nobody", ECSDialog_Show(PLUGIN, &dialog));
     ClumsyExpect("enabling no plugin", ECSPlugins_Enable(nullptr));
+
+    // one of a list's items is missing
+    const ECSDialogFilter filters[] = {{"Images", nullptr}};
+    const ECSDialogDesc images = {.type = ECSDialogType_OpenFile, .filters = filters, .filterCount = 1, .Done = ClumsyAnswered};
+    const char *const buttons[] = {"Yes", nullptr};
+    const char *const types[] = {nullptr};
+    usz button = 0;
+
+    ClumsyExpect("a filter without endings", ECSDialog_Show(PLUGIN, &images));
+    ClumsyExpect("a button without a label", ECSDialog_ShowMessage("Mistakes", "Make another?", buttons, 2, &button));
+    ClumsyExpect("drops of no type", ECSPanel_AcceptDrops(VIEW, types, 1));
 }
 
 // what is there does not fit
@@ -96,6 +117,7 @@ static void ClumsyMistake(void)
     ECSGpuShader made = nullptr;
 
     ClumsyExpect("a timer that repeats without end at once", ECSTimer_Start(PLUGIN, &timer, 0.0, true, ClumsyTick, nullptr));
+    ClumsyExpect("a file dialog of no type", ECSDialog_Show(PLUGIN, &(ECSDialogDesc){.type = (ECSDialogType)9, .Done = ClumsyAnswered}));
     ClumsyExpect("a setting of no type", ECSSetting_Declare(PLUGIN, &unknown));
     ClumsyExpect("a choice of nothing", ECSSetting_Declare(PLUGIN, &choice));
     ClumsyExpect("a second setting of a name", ECSSetting_Declare(PLUGIN, &grid));
@@ -128,17 +150,21 @@ static bool ClumsyOpenBroken(void)
 // runs on a worker thread, where only the functions that say Thread-safe may be called; ECS_RunOnMainThread runs the others where they belong
 static void ClumsyWork(void *data)
 {
-    (void)data;
+    // a value is the main thread's too: what the work needs of it is read before the work starts, and given as the work's data
+    if (data != nullptr && ECSValue_GetInteger(data, 0) != 0)
+    {
+        ECS_LogError(PLUGIN, "The core reads a value on another thread.");
+    }
 
-    if (ECSWorkspace_GetCount() != 0)
+    if (data == nullptr && ECSWorkspace_GetCount() != 0)
     {
         ECS_LogError(PLUGIN, "The core counts the workspaces on another thread.");
     }
 }
 
-static void ClumsyWorkElsewhere(void)
+static void ClumsyWorkElsewhere(bool value)
 {
-    if (ECS_RunInBackground(PLUGIN, ClumsyWork, nullptr, nullptr))
+    if (ECS_RunInBackground(PLUGIN, ClumsyWork, nullptr, value ? COUNT : nullptr))
     {
         ECS_LogWarn(PLUGIN, "The work does not start.");
     }
@@ -181,9 +207,18 @@ static bool ClumsyIsWorking(void)
     return WORKING;
 }
 
+static void ClumsyFree(void *data)
+{
+    (void)data;
+    ECSValue_Destroy(&COUNT);
+}
+
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     PLUGIN = plugin;
+    SHU_ReturnResult(ECSValue_Create(&COUNT));
+    ECSValue_SetInteger(COUNT, 3);
+    SHU_ReturnResult(ECSPlugin_Register(plugin, &(ECSPluginDesc){.Destroy = ClumsyFree}));
 
     const ECSSettingDesc grid = {.name = "grid", .type = ECSSettingType_Bool, .description = "Nothing reads it; it is there for the second one of its name", .defaultBool = true};
     SHU_ReturnResult(ECSSetting_Declare(plugin, &grid));
@@ -192,7 +227,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     const ECSPanelTypeDesc broken = {.name = "broken", .title = "Broken", .Create = ClumsyCreateBroken, .Destroy = ClumsyDestroyBroken, .Draw = ClumsyDraw};
     SHU_ReturnResult(ECSPanelType_Register(plugin, &broken));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "makeMistakes", (ECSFunction)ClumsyMakeMistakes, "void()", "Make every mistake, which disables the plugin"));
-    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "workElsewhere", (ECSFunction)ClumsyWorkElsewhere, "void()", "Count the workspaces on another thread, which disables the plugin"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "workElsewhere", (ECSFunction)ClumsyWorkElsewhere, "void(bool value)", "Count the workspaces, or read a value, on another thread, which disables the plugin"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "workUntilQuit", (ECSFunction)ClumsyWorkUntilQuit, "void()", "Work on another thread until the panel closes, then count the workspaces there"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "openBroken", (ECSFunction)ClumsyOpenBroken, "bool()", "Open a panel that makes a mistake as it opens\n@return Whether it is there"));
     return ECSService_RegisterFunction(plugin, "isWorking", (ECSFunction)ClumsyIsWorking, "bool()", "Whether the work until the panel closes has started");

@@ -7,13 +7,17 @@ return {
       return test.session().workspaces[1].windows[1].panels[1].state
     end
 
-    -- a system that gives the test's window the focus would let the gamepad be heard either way
+    test.key("Space")
+    test.waitUntil(function() return #state().pads > 0 end, 5, "a gamepad")
+
+    -- a system may give the test's window the focus, as a desktop does, and a tool with the focus hears a gamepad whatever the setting says
     if state().focused then
+      test.setSetting("gamepad.background", false)
+      test.key("A")
+      test.waitUntil(function() return #state().presses > 1 end, 5, "two presses, with the focus")
       return
     end
 
-    test.key("Space")
-    test.waitUntil(function() return #state().pads > 0 end, 5, "a gamepad")
     test.keyEvent("A", true, 0, false)
     test.waitUntil(function() return #state().presses > 0 end, 5, "a press")
 

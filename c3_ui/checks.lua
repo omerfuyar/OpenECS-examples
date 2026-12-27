@@ -842,6 +842,23 @@ return function(test, number, title)
   test.match(moved().left, farthest, "Right scrolls it back")
   test.key("Escape")
   test.wheel(planX, planY, 50, "Shift")
+
+  -- each bar lights under the pointer, and the corner between the two is neither's: a press there scrolls nothing
+  local rightX = panel.x + plan.x + plan.width - 4
+  local function lights(x, y)
+    test.move(panel.x + 5, panel.y + 5)
+    local unlit = test.pixel(x, y)
+    test.move(x, y)
+    return test.pixel(x, y) ~= unlit
+  end
+  test.match({ lights(rightX, panel.y + plan.y + 8), lights(barX + 6, barY), lights(rightX, barY) }, { true, true, false }, "the plan's bars under the pointer")
+  test.click(rightX, barY)
+  test.match(moved(), { left = 0, up = 0 }, "a press on the corner between the bars")
+  -- but it gives the element the keys, as a press in it beside what takes one does
+  test.key("Right")
+  test.match(moved().left > 0, true, "Right scrolls the plan that was pressed")
+  test.key("Left")
+  test.key("Escape")
   -- with maxHeight = 110, the tree is as tall as its rows, here src and readme, until they need more
   local tree, first, second = state().rects.tree, state().rects["tree:src"], state().rects["tree:readme:star"]
   test.match({ tree.height < 110, tree.y + tree.height >= second.y + second.height, tree.height < 3 * first.height }, { true, true, true }, "a tree as tall as its rows")

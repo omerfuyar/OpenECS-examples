@@ -111,6 +111,7 @@ return {
     test.call("ecs.panel.reloadPlugin")
     test.wait(0.2)
     test.match(test.panel(2).type, "heard_c.panel", "the reloaded plugin's panel")
+    test.match(test.session().enabled, nil, "the session names what the user enabled, and not what a reload did")
     assert(test.panel(2).state.drawn < drawn, ("the panel drew %d times before the reload, and says %d after it"):format(drawn, test.panel(2).state.drawn))
 
     -- the plugin's own thread runs until the program ends, and what it sends to the main thread as it ends still runs: a Debug build fails when

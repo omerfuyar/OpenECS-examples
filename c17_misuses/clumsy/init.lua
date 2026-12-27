@@ -55,6 +55,7 @@ local MISTAKES = {
   -- functions offered outside the tool, where nobody has a panel, or knows what a text without a name is
   function() ecs.service.register({ close = { sig = "void(handle<ecs.panel> panel)", fn = function() end, outside = true } }) end,
   function() ecs.service.register({ write = { sig = "void(string)", fn = function() end, outside = true } }) end,
+  function() ecs.service.register({ copy = { sig = "void(string path, string path)", fn = function() end, outside = true } }) end,
   function() ecs.worker.start({ file = 5 }) end,
   function() ecs.dialog.show({ filters = { { name = "Images" } } }, function() end) end,
   function() ecs.dialog.showMessage("Mistakes", "Make another?", { "Yes", 2 }) end,

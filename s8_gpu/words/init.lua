@@ -17,6 +17,11 @@ local function picture(by, surface)
   end
 
   by.text(surface, draw.font("ui"), "Two\nlines", 8, 160, 14, "#A3BE8C99")
+
+  -- rectangles side by side meet, at any scale, as each edge goes to a whole pixel
+  for i = 0, 9 do
+    by.fill(surface, 100 + 7 * i, 160, 7, 21, "#5E81AC")
+  end
 end
 
 ecs.panel.registerType({

@@ -56,7 +56,13 @@ return function(test, plugin)
   test.call("fs.makeFolder", root .. ".hidden")
   test.call("fs.makeFolder", root .. "closed")
   setMode("000", "closed")
-  local closed = not WINDOWS and io.open(root .. "closed") == nil -- root enters every folder
+  local entered = not WINDOWS and io.open(root .. "closed") -- root enters every folder
+  local closed = not WINDOWS and not entered
+
+  if entered then
+    entered:close()
+  end
+
   test.match({ test.call(plugin .. ".start", root) }, { true }, plugin .. " watches the folder")
 
   -- a folder inside that cannot be watched, as nobody may enter it, says once that its changes are lost
@@ -116,6 +122,11 @@ return function(test, plugin)
   -- changes of two files in turn, as the system tells several equal ones once. Linux says how many it keeps, and Windows keeps 64 KiB of them
   local limit = io.open("/proc/sys/fs/inotify/max_queued_events")
   local most = limit and limit:read("*n") or 4000
+
+  if limit then
+    limit:close()
+  end
+
   for i = 1, most + 100 do
     local file = assert(io.open(root .. "a/busy" .. i % 2, "w"))
     file:write("x")

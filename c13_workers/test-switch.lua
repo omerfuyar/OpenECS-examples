@@ -19,8 +19,7 @@ return {
     -- the largest limit, so the workers still count when the plugin goes
     test.click(at("limit", 5 / 6))
     test.click(at("start"))
-    test.wait(0.05)
-    test.match(state().running, true, "the workers count")
+    test.waitUntil(function() return state().running end, 5, "the workers that count")
 
     test.call("switch.disable")
     test.wait(0.3)

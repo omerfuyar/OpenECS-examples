@@ -62,6 +62,7 @@ return {
     -- at the top, the newest entries show as they come
     local clear = console().rects.clear
     test.click(log.x + clear.x + clear.width / 2, log.y + clear.y + clear.height / 2)
+    test.match(console().chosen, nil, "no entry is chosen once they are gone")
     test.call("runner.many")
     test.wait(0.2)
     local list = log.y + 90

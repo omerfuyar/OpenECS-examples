@@ -175,7 +175,7 @@ return {
     local missing = "error: The system did not open the file either: 'no-such-file.lua' is not there"
     test.match(said, {
       "warn: The code editor did not start: no program 'openecs-no-such-program' is on the PATH. The setting console.editor names its command.",
-      missing, missing, missing,
+      missing, missing, "error: The system did not open the file: 'no-such-file.lua' is not there",
     }, "why the code editor did not start, said once")
     test.setSetting("console.editor", nil)
     test.click(log.x + log.width - 34, log.y + 16)

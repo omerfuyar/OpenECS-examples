@@ -40,6 +40,8 @@ return {
     -- own folders are not there in a test
     test.match(test.call("counter.program"), test.call("tally.program"), "the program's folder from C and from Lua")
     test.match(test.call("tally.program"):sub(-1):find("[/\\]") ~= nil, true, "a folder ends with a separator")
+    -- the examples' folder, which this example is in
+    test.match(io.open(test.call("counter.examples") .. "c5_services/preset.lua") ~= nil, true, "the examples' folder from C")
     -- a test keeps its own folders, so it never runs fresh, from C and from Lua (OpenECS DESIGN 13.6)
     test.match({ test.call("counter.fresh"), test.call("tally.fresh") }, { false, false }, "a test does not run fresh")
     -- a plugin can tell that a test runs it, and whether the tool has the focus, which the system decides (OpenECS DESIGN 11.3)

@@ -93,6 +93,13 @@ static const char *CounterProgram(void)
     return folder != nullptr && ECSApp_OpenURL("https://example.org/") == SHUResult_Ok ? folder : "";
 }
 
+// the folder of the examples beside the program, whose presets a tool can offer, or "" when the program is installed without them
+static const char *CounterExamples(void)
+{
+    const char *folder = ECSPath_GetKnown(ECSKnownPath_Examples);
+    return folder != nullptr ? folder : "";
+}
+
 // whether OpenECS runs fresh, with an empty folder that goes at quit (OpenECS DESIGN 13.6); a test never is
 static bool CounterFresh(void)
 {
@@ -163,6 +170,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "get", (ECSFunction)CounterGet, "int(string name)", "Gives a named counter's value"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "folder", (ECSFunction)CounterFolder, "string()", "Gives the tool's data folder"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "program", (ECSFunction)CounterProgram, "string()", "Gives the program's folder, and opens a web page"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "examples", (ECSFunction)CounterExamples, "string()", "Gives the folder of the examples"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "fresh", (ECSFunction)CounterFresh, "bool()", "Tells whether OpenECS runs fresh"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "test", (ECSFunction)CounterTest, "bool()", "Tells whether a test runs the tool"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "focused", (ECSFunction)CounterFocused, "bool()", "Tells whether a window of the tool has the focus"));
