@@ -49,6 +49,12 @@ return {
     test.key("S")
     test.match(state().saved, true, "the picture written and read again")
 
+    -- a path may hold any letters
+    local tune = "examples/s2_media/media/ignore.şarkı ♪.wav"
+    assert(test.call("fs.write", tune, (assert(test.call("fs.read", "examples/s2_media/media/click.wav")))))
+    assert(test.call("audio.load", tune))
+    test.call("fs.remove", tune)
+
     -- encode gives the bytes of such a file, which decode reads: a picture of a red and a half transparent blue pixel, and one that no JPG keeps clear
     local pixels = string.char(0, 0, 255, 255, 255, 0, 0, 128)
     local picture = test.call("draw.newImage", 2, 1, pixels)

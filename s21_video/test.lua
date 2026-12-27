@@ -4,6 +4,13 @@ return {
   run = function(test)
     -- video registers the files it plays as a kind of fs's (OpenECS-std DESIGN 10)
     test.match(test.call("fs.kindOf", "intro.MPG"), { name = "video", label = "Video" }, "video's kind")
+
+    -- a path may hold any letters
+    local other = "examples/s21_video/player/ignore.görüntü ▶.mpg"
+    assert(test.call("fs.write", other, (assert(test.call("fs.read", "examples/s21_video/player/sample.mpg")))))
+    assert(test.call("video.open", other))
+    test.call("fs.remove", other)
+
     local function state()
       return test.session().workspaces[1].windows[1].panels[1].state
     end

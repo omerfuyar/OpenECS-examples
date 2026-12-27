@@ -90,12 +90,18 @@ static void ClumsyMistake(void)
     const ECSSettingDesc unknown = {.name = "color", .type = (ECSSettingType)99};
     const ECSSettingDesc choice = {.name = "look", .type = ECSSettingType_Choice};
     const ECSSettingDesc grid = {.name = "grid", .type = ECSSettingType_Bool};
+    const u32 code[1] = {0};
+    const ECSGpuShaderDesc shader = {.stage = ECSGpuStage_Fragment, .code = ECSGpuShaderCode_Spirv, .bytes = {code, sizeof(code)}, .samplerCount = 2};
+    ECSGpuBuffer buffer = nullptr;
+    ECSGpuShader made = nullptr;
 
     ClumsyExpect("a timer that repeats without end at once", ECSTimer_Start(PLUGIN, &timer, 0.0, true, ClumsyTick, nullptr));
     ClumsyExpect("a setting of no type", ECSSetting_Declare(PLUGIN, &unknown));
     ClumsyExpect("a choice of nothing", ECSSetting_Declare(PLUGIN, &choice));
     ClumsyExpect("a second setting of a name", ECSSetting_Declare(PLUGIN, &grid));
     ClumsyExpect("a function that is offered before it is registered", ECSService_OfferOutside(PLUGIN, "count"));
+    ClumsyExpect("a part of an index", ECSGpu_CreateBuffer(PLUGIN, &buffer, ECSGpuBufferUsage_Indices, (SHUSliceView){code, 3}, nullptr));
+    ClumsyExpect("a shader of two textures", ECSGpu_CreateShader(PLUGIN, &made, &shader, nullptr));
 
     // functions that give no SHUResult give nothing
     ECSWorkspace_Switch(11);

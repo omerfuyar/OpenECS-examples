@@ -94,6 +94,29 @@ return {
     test.call("listener.unmark")
     test.match(test.call("heard_c.marks"), 0, "the mark, once Lua let both go")
 
+    -- a mark given again while Lua's collector takes its last handle lives on with the new one, and is freed once
+    assert(test.call("listener.churn", 20000) > 0, "marks were given again")
+    test.match(test.call("heard_c.marks"), 0, "the marks that nothing kept")
+
+    -- a reload loads the C plugin's library anew, also while ecs.reloadPlugins is off, so its variables start from nothing: its panel, which
+    -- comes back, has drawn once or twice, and not once more than before
+    for _ = 1, 5 do
+      test.call("heard_c.poke")
+      test.wait()
+    end
+
+    drawn = test.panel(2).state.drawn
+    local rect = test.rect(2)
+    test.click(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    test.call("ecs.panel.reloadPlugin")
+    test.wait(0.2)
+    test.match(test.panel(2).type, "heard_c.panel", "the reloaded plugin's panel")
+    assert(test.panel(2).state.drawn < drawn, ("the panel drew %d times before the reload, and says %d after it"):format(drawn, test.panel(2).state.drawn))
+
+    -- the plugin's own thread runs until the program ends, and what it sends to the main thread as it ends still runs: a Debug build fails when
+    -- what it frees is left
+    assert(test.call("heard_c.watch"), "the plugin's thread runs")
+
     -- the program ends while Lua keeps the handle of a lent mark, which the plugin frees
     test.call("heard_c.lend", 12)
     test.wait()

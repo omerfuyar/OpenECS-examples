@@ -35,7 +35,9 @@ function checks.start(test, preset)
       read()
       return #agent.lines > 0
     end, 30, "an answer of the tool")
-    return (assert(test.call("parse.json.read", table.remove(agent.lines, 1))))
+    -- the message as it is written, which tells a null from what is left out
+    agent.last = table.remove(agent.lines, 1)
+    return (assert(test.call("parse.json.read", agent.last)))
   end
 
   -- sends a request, and gives its answer: the result, or the error; the protocol's fields that every answer has are checked, and left out

@@ -57,10 +57,12 @@ return {
       "Setting 'clumsy_c.look' is not declared: a choice needs choices.",
       "Setting 'clumsy_c.grid' is already declared.",
       "Plugin 'clumsy_c' has no function 'count' to offer; it is registered first.",
+      "ECSGpu_CreateBuffer needs usage != ECSGpuBufferUsage_Indices || bytes.size % sizeof(u32) == 0",
+      "ECSGpu_CreateShader needs desc->samplerCount <= (desc->stage == ECSGpuStage_Fragment ? 1 : 0)",
       "A workspace's number is from 1 to 10, not 11.",
       "A workspace's number is from 1 to 10, not 0.",
     }, "what the core says of the mistakes in C")
-    test.match(#said, 14, "each mistake in C once")
+    test.match(#said, 16, "each mistake in C once")
     test.wait()
     test.match(test.panel(2).fault, "ECSTimer_Start needs function != nullptr", "the first of C")
   end,

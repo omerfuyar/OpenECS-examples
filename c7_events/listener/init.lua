@@ -52,6 +52,7 @@ end)
 -- handle go, and one that it lends until the plugin frees it. One that the plugin freed while the event waited is not there, in place of a handle
 -- that nothing stands behind
 local marks, missing = {}, 0
+local filler ---@type any
 
 ecs.event.subscribe("heard_c.marked", function(_, value)
   marks[#marks + 1] = value.mark
@@ -79,6 +80,39 @@ ecs.service.register({
     fn = function()
       marks = {}
       collectgarbage()
+    end,
+  },
+  -- each mark's only handle is let go at once, and the mark given again before the collector came to it, or while it does
+  churn = {
+    sig = "int(int count)",
+    doc = "Make marks that nothing keeps, and tell how many lived on with a second handle",
+    fn = function(count)
+      local again = 0
+      -- the collector owes work for the long texts, so it takes a step at each new value, and big ones: with more or fewer values
+      -- between, one comes to the mark's handle right as the mark is given again. No finalizer runs in compiled code
+      jit.off()
+      local stepmul = collectgarbage("setstepmul", 10000)
+
+      for i = 1, count do
+        filler = i % 100 == 1 and ("x"):rep(2 ^ 21 + i) or filler
+        heard.new(i)
+
+        for _ = 1, i % 23 do
+          filler = { i }
+        end
+
+        local mark = heard.last()
+
+        if mark then
+          assert(heard.number(mark) == i, "the last mark is another")
+          again += 1
+        end
+      end
+
+      jit.on()
+      collectgarbage("setstepmul", stepmul)
+      collectgarbage()
+      return again
     end,
   },
   -- the event that carries the mark again is delivered once this function has returned, so it waits while the collector takes the handle
