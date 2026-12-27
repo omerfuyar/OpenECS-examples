@@ -110,6 +110,27 @@ return {
     test.click(at("reset:"))
     test.match(press("Ctrl+J"), 1, "Reset brings the preset's key back")
 
+    -- the comma's key shows as a word, which the search finds as it does the comma, and a press of the key that a row has already changes nothing
+    local function afterPrefix(key)
+      local before = count()
+      test.key("Alt+W")
+      test.key(key)
+      return count() - before
+    end
+    search("alt+w counter.count")
+    test.click(at("key:"))
+    test.key(",")
+    search("comma")
+    test.match({ test.panel(listId).test.keys, afterPrefix(","), afterPrefix("C") }, { { "Comma" }, 1, 0 }, "the comma's key after the prefix")
+    test.click(at("key:"))
+    test.key(",")
+    test.match({ test.panel(listId).test.keys, afterPrefix(",") }, { { "Comma" }, 1 }, "the comma's key again")
+    search("comma")
+    test.click(at("reset:"))
+    search("removed prefix")
+    test.click(at("reset:"))
+    test.match({ afterPrefix(","), afterPrefix("C") }, { 0, 1 }, "the counter's own key after the prefix")
+
     -- the bar says what a change is for: here, this tool alone, whose keys win over those for every tool
     local function choose(across)
       local rect = test.panel(listId).test.rects["scope"]

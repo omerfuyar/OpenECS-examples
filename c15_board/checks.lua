@@ -60,8 +60,11 @@ return function(test, number)
   x, y = at("one", 0.5, 0.1)
   test.drag(x, y, x + 50, y + 30)
   test.match({ state().places.one, state().places.show, state().moves }, { { x = 80, y = 64 }, { x = 480, y = 128 }, 1 }, "a drag moves the chosen blocks")
-  -- a press on a chosen block that does not move chooses it alone
-  test.click(at("show", 0.5, 0.1))
+  test.match(state().chosen, { "one", "show" }, "the moved blocks stay chosen")
+  -- a press on one of several chosen blocks keeps them, and chooses it alone once it is released without a move
+  test.press(at("show", 0.5, 0.1))
+  test.match(state().chosen, { "one", "show" }, "a press on a chosen block keeps the others")
+  test.release(at("show", 0.5, 0.1))
   test.match(state().chosen, { "show" }, "a click on a chosen block chooses it alone")
   -- the arrows move the chosen blocks a grid's step
   test.key("Right")

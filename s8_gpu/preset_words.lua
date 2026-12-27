@@ -5,7 +5,7 @@ return {
   name = "words",
   version = "0.1.0",
   app = { id = "openecs.example.words", name = "Words" },
-  hint = "The same styled text, drawn by gpu on the left and by draw on the right",
+  hint = "The same text in several styles and colours, drawn by gpu on the left and by draw on the right",
   depends = { words = "0.1" },
   pluginsDir = ".",
   workspaces = {

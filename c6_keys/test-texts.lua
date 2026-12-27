@@ -42,6 +42,21 @@ return {
     test.call("rival.take", "Ctrl+/", false, true)
     test.match(say("{rival.count} counts"), "Ctrl+Q counts", "the keys without this tool's")
 
+    -- the comma's key shows as a word, as commas separate keys, and a binding may name it so; code and files may write the comma too
+    test.match({ test.call("rival.label", "Alt+W, ,"), test.call("rival.label", "Alt+W, Comma"), test.call("rival.label", "Ctrl+,") },
+      { "Alt+W, Comma", "Alt+W, Comma", "Ctrl+Comma" }, "the comma's label")
+    local counted = test.call("rival.counted")
+
+    for _, key in ipairs({ "Ctrl+Comma", "Ctrl+," }) do
+      test.call("rival.take", key, true, false)
+      test.match(say("{rival.count} counts"), "Ctrl+Comma counts", key)
+      test.key("Ctrl+,")
+      test.key("Ctrl+Comma")
+      test.call("rival.take", key, false, false)
+    end
+
+    test.match(test.call("rival.counted") - counted, 4, "each press of the comma's key, by either name")
+
     -- the core prefix is a setting
     test.setSetting("ecs.prefix", "Ctrl+Space")
     test.match(test.hint(), "Shift+Up and Shift+Down step the number, Ctrl+/ sets it back, and Ctrl+Space, Z resets every panel", "another prefix")

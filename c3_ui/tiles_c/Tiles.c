@@ -25,6 +25,8 @@ typedef struct Tiles
     i32 place;           // the shelf's chosen colour, by its place, from 1; 0 for none
     bool chosen[COLORS]; // whether each of the palette's colours is chosen
     i32 selected;        // the one chosen first, from 1; 0 for none
+    i32 presses;         // how many presses and arrows chose in the palette
+    i32 changes;         // how many of them chose something else
     i32 built;           // how many of the palette's tiles the last view built
 } Tiles;
 
@@ -135,6 +137,10 @@ static void TilesView(void *data, ECSSurface *surface)
                 Tile("palette", number, number);
             }
         }
+
+        // UI_SELECTED says after the list's block whether a press or an arrow chose, also what was chosen already, and UI_CHANGED whether the choice is another
+        tiles->presses += UI_SELECTED("palette") ? 1 : 0;
+        tiles->changes += UI_CHANGED("palette") ? 1 : 0;
     }
 
     i32 opened = UI_OPENED("palette");
@@ -210,8 +216,8 @@ static SHUResult SaveNumbers(const Tiles *tiles, ECSValue *retTestState)
     return SHUResult_Ok;
 }
 
-/// @brief What a test reads of the panel: the choices, which list has the keys, how many tiles of the palette are built, and where tiles are, in
-/// pixels: the lists' first ones, and the one chosen first.
+/// @brief What a test reads of the panel: the choices, how often the palette's was pressed and changed, which list has the keys, how many tiles of the
+/// palette are built, and where tiles are, in pixels: the lists' first ones, and the one chosen first.
 static SHUResult TilesTestState(void *data, ECSValue *retTestState)
 {
     const Tiles *tiles = data;
@@ -219,6 +225,8 @@ static SHUResult TilesTestState(void *data, ECSValue *retTestState)
     SHU_ReturnResult(SaveNumbers(tiles, retTestState));
     SHU_ReturnResult(SetNumber(retTestState, "place", tiles->place));
     SHU_ReturnResult(SetNumber(retTestState, "built", tiles->built));
+    SHU_ReturnResult(SetNumber(retTestState, "presses", tiles->presses));
+    SHU_ReturnResult(SetNumber(retTestState, "changes", tiles->changes));
 
     if (tiles->selected != 0)
     {

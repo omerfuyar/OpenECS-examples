@@ -107,6 +107,8 @@ struct Board
     Wire wires[MOST_WIRES];
     usz wireCount;
     i32 moves;       // the drags and arrows that moved blocks
+    i32 presses;     // the presses that chose on the board
+    i32 changes;     // the draws that found a block or a frame moved, or its choice changed
     char opened[16]; // the block opened last
     i32 made;        // the blocks the menu added
     f64 menuX;       // where on the board the menu opened
@@ -591,6 +593,10 @@ static void BoardView(void *data, ECSSurface *surface)
     }
 
     board->moves += moved ? 1 : 0;
+
+    // UI_SELECTED says whether a press chose on the board, also what was chosen already, and UI_CHANGED whether any block or frame moved, or its choice changed
+    board->presses += UI_SELECTED("board") ? 1 : 0;
+    board->changes += UI_CHANGED("board") ? 1 : 0;
 }
 
 static SHUResult SetNumber(ECSValue *table, const char *name, f64 number)
@@ -715,6 +721,8 @@ static SHUResult BoardTestState(void *data, ECSValue *retTestState)
     }
 
     SHU_ReturnResult(SetNumber(retTestState, "moves", board->moves));
+    SHU_ReturnResult(SetNumber(retTestState, "presses", board->presses));
+    SHU_ReturnResult(SetNumber(retTestState, "changes", board->changes));
     f64 shown = 0.0;
 
     if (Input(board, "show.value", &shown, 0))
