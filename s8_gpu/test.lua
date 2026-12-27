@@ -114,6 +114,27 @@ return {
     shapes(3, "the shapes in Lua")
     shapes(4, "the shapes in C")
 
+    -- the glyphs of an underlined text hold its line, a rectangle more, for a pipeline of a plugin's own
+    local function rectangles(style)
+      local glyphs = assert(test.call("gpu.glyphs", assert(test.call("draw.styledFont", "ui", style)), "Wide", 16))
+      local count = 0
+      for _, part in ipairs(glyphs.parts) do count = count + part.count / 6 end
+      return count
+    end
+
+    test.match({ rectangles("bold"), rectangles("underline"), rectangles("underline strike") }, { 4, 5, 6 }, "the rectangles of a text's glyphs")
+
+    -- a shader reads what a draw gives it, one uniform block and one texture at most; gpu says why it makes no other
+    local shader, why = test.call("gpu.shader", { stage = "fragment", glsl = [[
+#version 450
+layout(set = 2, binding = 0) uniform sampler2D first;
+layout(set = 2, binding = 1) uniform sampler2D second;
+layout(location = 0) out vec4 color;
+void main() { color = texture(first, vec2(0.0)) + texture(second, vec2(0.0)); }
+]] })
+    test.match(shader, nil, "a shader of two textures is not made")
+    assert(why:find("one texture at most", 1, true), why)
+
     -- the same texture shows in the pop-out window, whose renderer is another one on the same device; the other tab shows in the main window
     test.call("ecs.layout.popOut")
     test.match(test.rect(1).window, 2, "the pop-out window")

@@ -72,12 +72,15 @@ return {
 
     refused(-32601, "no method 'prompts/list'", "prompts/list")
     refused(-32602, "no tool has the name 'mcp_serve'", "tools/call", { name = "mcp_serve" })
+    refused(-32602, "a call's arguments are an object", "tools/call", { name = "ways_raise", arguments = "none" })
     refused(-32602, "no resource has the address 'file:///etc/passwd'", "resources/read", { uri = "file:///etc/passwd" })
     test.match(agent.ask("resources/list"), { resources = {} }, "a tool without files")
     test.match(agent.ask("resources/templates/list"), { resourceTemplates = {} }, "no templates")
     local meta = agent.meta
     agent.meta = { ["io.modelcontextprotocol/protocolVersion"] = "1900-01-01", ["io.modelcontextprotocol/clientCapabilities"] = {} }
     test.match(refused(-32022, "Unsupported protocol version", "tools/list").data, { supported = { "2026-07-28" }, requested = "1900-01-01" }, "another version")
+    agent.meta = { ["io.modelcontextprotocol/protocolVersion"] = { 1 }, ["io.modelcontextprotocol/clientCapabilities"] = {} }
+    refused(-32022, "Unsupported protocol version", "tools/list")
     agent.meta = {}
     local needs = "a request names its io.modelcontextprotocol/protocolVersion and its io.modelcontextprotocol/clientCapabilities in _meta, or comes after initialize"
     refused(-32602, needs, "tools/list")
@@ -87,7 +90,7 @@ return {
     for line, code in pairs({ ["{"] = -32700, ["null"] = -32700, ["[]"] = -32600, ['{"id":1}'] = -32600, ['{"id":{},"method":"ping"}'] = -32600 }) do
       agent.write(" \r\n" .. '{"jsonrpc":"2.0","method":"notifications/initialized"}\n' .. line .. "\r\n")
       local answer = agent.read()
-      test.match({ answer.error.code, answer.id == nil }, { code, true }, "the line " .. line)
+      test.match({ answer.error.code, answer.id == nil, agent.last:find('"id":null', 1, true) ~= nil }, { code, true, true }, "the line " .. line)
     end
 
     -- a call that is cancelled is not answered, and the end does not wait for it; an id may be a text

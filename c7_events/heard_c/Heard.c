@@ -1,12 +1,20 @@
 // A panel in C that hears the log: the core emits each line logged, by any plugin or the core, as the event ecs.logged.
 // Its panels draw again whenever the plugin's own event heard_c.poked is emitted, without a list of them.
 // Its event heard_c.marked carries an object of the plugin's, by a handle: one that it gives to Lua, one that it lends and keeps, and one that is
-// gone before the event is delivered.
+// gone before the event is delivered. It may run a thread of its own too, which its Destroy ends.
 
 #include "OpenECS.h"
 
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <pthread.h>
+#include <time.h>
+#endif
 
 /// @brief A mark, an object of this plugin's that an event carries; Lua holds it by a handle of the type heard_c.mark.
 typedef struct Mark
@@ -21,6 +29,14 @@ static i64 ECHOED = 0;       // the lines that the handler logged itself, which 
 static i64 DRAWN = 0;        // how often a panel drew, which heard_c.poked makes it do again
 static i64 MARKS = 0;        // the marks that there are
 static Mark *LAST = nullptr; // the mark of the last heard_c.marked, while there is one
+
+static atomic_bool WATCH_ENDS = false; // the plugin's thread, which reads it, ends
+static bool WATCHING = false;          // the thread runs
+#ifdef _WIN32
+static HANDLE WATCH = nullptr;
+#else
+static pthread_t WATCH;
+#endif
 
 // ecs.logged's value is a table: time, level ("debug", "info", "warn" or "error"), plugin ("ecs" for the core) and message
 static void Logged(void *data, const char *name, const ECSValue *value)
@@ -191,6 +207,18 @@ static void MarkLend(i32 number)
     }
 }
 
+// a function that gives a handle: a new mark, which Lua owns
+static void *MarkNew(i32 number)
+{
+    return MarkMake(number) ? LAST : nullptr;
+}
+
+// and the last mark again, while there is one, though Lua may have let its handle go and not collected it yet: the mark lives on with the new handle
+static void *MarkLast(void)
+{
+    return LAST;
+}
+
 // gives Lua the mark that the plugin lent it before: it is Lua's from now on
 static void MarkGive(void)
 {
@@ -215,11 +243,97 @@ static void MarkSendGone(bool forget)
     }
 }
 
-// a mark that is still lent when the plugin goes is the plugin's to free
+// what the plugin's own thread sends as it ends; it frees what the thread leaves
+static void WatchEnded(void *data)
+{
+    ECS_LogDebug(PLUGIN, "The watch looked %lld times.", (long long)*(const i64 *)data);
+    free(data);
+}
+
+// the work of a thread of the plugin's own, as one that waits for a device would be. A function that it sends to the main thread runs at a step of
+// the loop; one that it sends at its very end, while Destroy waits for it, runs too, before the plugin's library is unloaded
+static void Watch(void)
+{
+    i64 looks = 0;
+
+    while (!atomic_load(&WATCH_ENDS))
+    {
+        looks++;
+#ifdef _WIN32
+        Sleep(1);
+#else
+        nanosleep(&(struct timespec){.tv_nsec = 1000000}, nullptr);
+#endif
+    }
+
+    i64 *left = malloc(sizeof(i64));
+
+    if (left != nullptr)
+    {
+        *left = looks;
+
+        if (ECS_RunOnMainThread(WatchEnded, left))
+        {
+            free(left);
+        }
+    }
+}
+
+#ifdef _WIN32
+static DWORD WINAPI WatchRun(void *data)
+{
+    (void)data;
+    Watch();
+    return 0;
+}
+#else
+static void *WatchRun(void *data)
+{
+    (void)data;
+    Watch();
+    return nullptr;
+}
+#endif
+
+static bool WatchStart(void)
+{
+    if (!WATCHING)
+    {
+        atomic_store(&WATCH_ENDS, false);
+#ifdef _WIN32
+        WATCH = CreateThread(nullptr, 0, WatchRun, nullptr, 0, nullptr);
+        WATCHING = WATCH != nullptr;
+#else
+        WATCHING = pthread_create(&WATCH, nullptr, WatchRun, nullptr) == 0;
+#endif
+    }
+
+    return WATCHING;
+}
+
+static void WatchStop(void)
+{
+    if (!WATCHING)
+    {
+        return;
+    }
+
+    atomic_store(&WATCH_ENDS, true);
+#ifdef _WIN32
+    WaitForSingleObject(WATCH, INFINITE);
+    CloseHandle(WATCH);
+#else
+    pthread_join(WATCH, nullptr);
+#endif
+    WATCHING = false;
+}
+
+// a mark that is still lent when the plugin goes is the plugin's to free, and no code of the plugin's runs once its Destroy has returned
 static void Destroy(void *data)
 {
     (void)data;
     MarkFree();
+    WatchStop();
 }
 
 static void Poke(void)
@@ -267,6 +381,9 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "sendGone", (ECSFunction)MarkSendGone, "void(bool forget)", "Send a mark that is gone before heard_c.marked is delivered"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "lend", (ECSFunction)MarkLend, "void(int number)", "Lend Lua a new mark with heard_c.marked, and keep it"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "give", (ECSFunction)MarkGive, "void()", "Give Lua the lent mark with heard_c.marked"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "new", (ECSFunction)MarkNew, "handle<heard_c.mark>(int number)", "Makes a mark"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "last", (ECSFunction)MarkLast, "handle<heard_c.mark>()", "Gives the last mark, or nothing when it is gone"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "watch", (ECSFunction)WatchStart, "bool()", "Start the plugin's own thread, which runs until the plugin goes"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "free", (ECSFunction)MarkFree, "void()", "Free the last mark"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "forget", (ECSFunction)MarkForget, "void()", "Free the last mark while Lua holds it"));
     return ECSService_RegisterFunction(plugin, "poke", (ECSFunction)Poke, "void()", "Draw every Heard in C panel again");

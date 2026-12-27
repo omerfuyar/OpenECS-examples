@@ -260,14 +260,15 @@ return {
     test.match(window(test).test, { problem = "'frame' is there already", inView = true }, "a name that is taken, with the reason in view")
     test.match(test.setting("shapes.titles"), { square = "Box", frame = "Border" }, "nothing changed")
 
+    -- a click on a part of an entry's row, or without a name on one of the row that Add puts there
     local function clickEntry(name, part)
       local view, id = window(test)
-      local box, rect = test.rect(id), view.test.entries[name][part]
+      local box, rect = test.rect(id), (name and view.test.entries[name] or view.test.adding)[part]
       test.click(box.x + rect.x + rect.width / 2, box.y + rect.y + rect.height / 2)
     end
 
-    clickEntry("new", "remove")
-    test.match({ window(test).test.problem == nil, window(test).test.entries.new.name == nil }, { true, true }, "the new row is gone")
+    clickEntry(nil, "remove")
+    test.match({ window(test).test.problem == nil, window(test).test.adding.name == nil }, { true, true }, "the new row is gone")
 
     -- an entry's fields rename it and change its value, leaving a field sets it too, and × removes the entry
     clickEntry("frame", "name")
@@ -284,6 +285,16 @@ return {
     test.key("Return")
     test.match({ window(test).test.problem, test.setting("shapes.titles").square }, { "it needs a value", "Plot" }, "an empty value")
     test.key("Escape")
+
+    -- an entry may have any name, such as "new", beside the row that Add puts there
+    test.setSetting("shapes.titles", { square = "Plot", circle = "Border", new = "New" })
+    test.wait()
+    show("shapes.titles")
+    test.wait()
+    test.match({ window(test).fault == nil, window(test).test.entries.new.name.y ~= window(test).test.adding.name.y }, { true, true }, "an entry with the name new")
+    clickEntry(nil, "remove")
+    clickEntry("new", "remove")
+
     clickEntry("circle", "remove")
     clickEntry("square", "remove")
     test.match({ next(test.setting("shapes.titles")) == nil, test.panel(1).title }, { true, "Square, #BF616A" }, "no entry is left")

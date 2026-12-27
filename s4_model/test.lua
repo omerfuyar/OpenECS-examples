@@ -4,6 +4,15 @@ return {
   run = function(test)
     -- gltf registers the models it reads as a kind of fs's, which tools such as the files panel ask (OpenECS-std DESIGN 10)
     test.match(test.call("fs.kindOf", "cube.glb"), { name = "gltf", label = "Model", extensions = { "gltf", "glb" } }, "gltf's kind")
+
+    -- a path may hold any letters
+    local other = "examples/s4_model/model/ignore.küp ☕.gltf"
+    assert(test.call("fs.write", other, (assert(test.call("fs.read", "examples/s4_model/model/cube.gltf")))))
+    assert(test.call("gltf.load", other))
+    test.call("fs.remove", other)
+    local none, why = test.call("gltf.load", other)
+    test.match({ none == nil, why:match("a file is missing$") }, { true, "a file is missing" }, "a model that is not there")
+
     local state
     test.waitUntil(function()
       state = test.session().workspaces[1].windows[1].panels[1].state
