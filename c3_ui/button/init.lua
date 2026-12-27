@@ -40,9 +40,10 @@ local DAYS = { "Mon", "Tue", "Wed", "Thu" }
 
 -- the Table tab's columns and rows; the panel sorts the rows, and the table shows them in its order
 local COLUMNS = { { id = "name", title = "Fruit" }, { id = "price", title = "Price" }, { id = "stock", title = "In stock" } }
-local FRUIT_ROWS = { { name = "Cherry", price = 4.5, stock = 12 }, { name = "Apple", price = 1.2, stock = 40 }, { name = "Banana", price = 0.8, stock = 25 } }
--- the colours of the graph of the stock below the table, and of its line at the stock to buy more at
-local GRAPH_COLOR, LINE_COLOR = "#61AFEF", "#E06C75"
+local FRUIT_ROWS = { { name = "Cherry", price = 4.5, stock = 12, ordered = 20 }, { name = "Apple", price = 1.2, stock = 40, ordered = 0 },
+  { name = "Banana", price = 0.8, stock = 25, ordered = 10 } }
+-- the colours of the graph below the table, of the stock and of what is ordered, and of its line at the stock to buy more at
+local STOCK_COLOR, ORDERED_COLOR, LINE_COLOR = "#61AFEF", "#98C379", "#E06C75"
 
 -- the nodes of the About tab's tree; a node with children opens and closes
 local NODES = {
@@ -119,7 +120,7 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
 local IDS = { "title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
-  "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
+  "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:3", "table:title:name", "table:title:price", "graph", "about",
   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner", "innerFirst",
   "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12",
   "shortcut", "shortcut:question", "shortcut:use", "shortcut:cancel" }
@@ -146,15 +147,37 @@ function Controls:sorted()
   return rows
 end
 
--- the stock of each row, in the table's order, for the graph
-function Controls:stock()
+-- the stock of each row and what is ordered of it, in the table's order, for the graph
+function Controls:supplies()
   local values = {}
 
   for i, row in ipairs(self:sorted()) do
-    values[i] = row.stock
+    values[i] = { row.stock, row.ordered }
   end
 
   return values
+end
+
+-- the chosen items of a table or a tree after a press, which says how it chose: the item alone, with Ctrl also the others or the others without it,
+-- and with Shift those from the first chosen one to it. The first is where Up, Down and the next Shift go on from
+local function choose(chosen, item, how, between)
+  if how == "range" then
+    return between
+  elseif how ~= "toggle" then
+    return { item }
+  end
+
+  local others = {}
+
+  for _, other in ipairs(chosen) do
+    others[#others + 1] = other ~= item and other or nil
+  end
+
+  if #others == #chosen then
+    table.insert(others, 1, item)
+  end
+
+  return others
 end
 
 -- the fruits whose names hold a text, ignoring case, for the finder
@@ -266,8 +289,8 @@ local START = {
   picture = "holiday.png", -- a file's name, and how often its field was left as it was
   left = 0,
   file = "",
-  node = "readme",
   nodes = { "readme" },
+  rows = {},
   open = {},
   sort = "name",
   ascending = true,
@@ -436,15 +459,19 @@ function Controls:view(surface)
         border = "frame",
         sort = self.sort,
         ascending = self.ascending,
-        selected = self.row,
-        onSelect = set("row"),
+        -- the table chooses many rows, as the tree chooses many nodes: selected is the list of the chosen ones
+        selected = self.rows,
+        onSelect = function(row, how, between)
+          self.rows = choose(self.rows, row, how, between)
+        end,
         onSort = function(column)
           self.ascending = column ~= self.sort or not self.ascending
-          self.sort, self.row = column, nil
+          self.sort, self.rows = column, {}
         end
       }),
-      -- a graph draws a bar for each number, in the rows' order, as high as its share of the highest; a line marks a value across it
-      ui.graph(self:stock(), { id = "graph", height = 40, colors = { GRAPH_COLOR }, lines = { { value = 20, color = LINE_COLOR } } }),
+      -- a graph draws a bar for each row, as high as its share of the highest; a bar of several numbers stacks them, each in its colour, here the
+      -- stock and what is ordered on top of it; a line marks a value across the bars
+      ui.graph(self:supplies(), { id = "graph", height = 40, colors = { STOCK_COLOR, ORDERED_COLOR }, lines = { { value = 20, color = LINE_COLOR } } }),
       -- a section without open is kept by ui, open at first, in the panel's saved state; an icon stands before its title, and a child with
       -- slot = "heading" at its heading's right. A notice is a line of a kind, info, done, warning or error, with its icon and colour, and
       -- its children at its right
@@ -502,31 +529,11 @@ function Controls:view(surface)
           grow = 0,
           border = "frame",
           open = self.open,
-          -- the tree chooses many nodes: selected is the list of the chosen ones, and the first is where Up and Down move from;
-          -- a press with Ctrl adds a node or takes it out, and one with Shift chooses the shown nodes from the first chosen one to it
+          -- the tree chooses many nodes: selected is the list of the chosen ones; a press with Ctrl adds a node or takes it out, and one with Shift
+          -- chooses the shown nodes from the first chosen one to it
           selected = self.nodes,
           onSelect = function(id, how, between)
-            if how == "toggle" then
-              local kept = {}
-
-              for _, other in ipairs(self.nodes) do
-                if other ~= id then
-                  kept[#kept + 1] = other
-                end
-              end
-
-              if #kept == #self.nodes then
-                kept[#kept + 1] = id
-              end
-
-              self.nodes = kept
-            elseif how == "range" then
-              self.nodes = between
-            else
-              self.nodes = { id }
-            end
-
-            self.node = self.nodes[1]
+            self.nodes = choose(self.nodes, id, how, between)
           end,
           onToggle = function(id, open)
             self.open[id] = open or nil
@@ -810,7 +817,7 @@ function Controls:testState()
     selected = self.selected,
     name = self.name,
     file = self.file,
-    node = self.node,
+    node = self.nodes[1],
     nodes = self.nodes,
     menuNode = self.menuNode,
     opened = self.opened,
@@ -822,7 +829,8 @@ function Controls:testState()
     open = self.open,
     sort = self.sort,
     ascending = self.ascending,
-    row = self.row,
+    row = self.rows[1],
+    rows = self.rows,
     first = TABS[self.tab] == "Table" and self:sorted()[1].name or nil,
     link = self.link,
     tint = self.tint,

@@ -53,8 +53,6 @@ return {
     local rects = test.panel(1).test.rects
     test.match(rects.beside.height < rects.note.height * 1.5, true, "wrapped text in a growing column of a row")
 
-    -- in Lua, the tree chooses many nodes: Ctrl adds a node to the chosen ones or takes it out, and Shift chooses the shown nodes from the first
-    -- chosen one to the pressed one
     local function state()
       return test.panel(1).test
     end
@@ -64,42 +62,6 @@ return {
     test.click(box.x + tabs.x + tabs.width * 0.02, box.y + tabs.y + tabs.height / 2)
     test.key("Right")
     test.match(state().tab, "About", "the tab of the tree")
-
-    -- the rows: src, its children main and lib, then readme, with src open and lib closed
-    local src, lib = state().rects["tree:src"], state().rects["tree:lib"]
-    local height = (lib.y - src.y) / 2
-    local function row(i)
-      return box.x + src.x + src.width * 0.6, box.y + src.y + src.height / 2 + height * (i - 1)
-    end
-
-    test.match(state().open, { src = true }, "src is open")
-    -- a click with a modifier takes the place as two numbers, as row's two results are cut to one before another argument
-    local x, y
-    test.click(row(1))
-    test.match(state().nodes, { "src" }, "a press chooses one node")
-    x, y = row(3)
-    test.click(x, y, nil, "Ctrl")
-    test.match(state().nodes, { "src", "lib" }, "Ctrl adds a node")
-    x, y = row(1)
-    test.click(x, y, nil, "Ctrl")
-    test.match(state().nodes, { "lib" }, "Ctrl takes a chosen node out")
-    x, y = row(4)
-    test.click(x, y, nil, "Shift")
-    test.match(state().nodes, { "lib", "readme" }, "Shift chooses the nodes from the first chosen one")
-    -- a press on one of the chosen nodes keeps them chosen, so a drag carries them all; a click on one of them, without a drag, chooses it
-    -- alone (OpenECS-std DESIGN 5)
-    x, y = row(4)
-    test.press(x, y)
-    test.match(state().nodes, { "lib", "readme" }, "a press on a chosen node keeps the chosen ones")
-    test.move(x, y - height / 2)
-    x, y = row(1)
-    test.move(x, y)
-    test.release(x, y)
-    test.match(state().nodes, { "lib", "readme" }, "a drag of one of them keeps them chosen")
-    test.click(row(3))
-    test.match(state().nodes, { "lib" }, "a click on one of them chooses it alone")
-    test.click(row(2))
-    test.match(state().nodes, { "main" }, "a press alone chooses one again")
 
     -- a right click beside the elements reaches the root's onMenu, which opens the core's menu at the pointer (OpenECS DESIGN 4.7): a heading
     -- names the clicks' entries, a line sets More apart, and Reset is dimmed when there are no clicks, with why in its tooltip
@@ -198,13 +160,12 @@ return {
     test.match(found("rtc"), { "Reset the clicks" }, "the letters in their order")
     test.match(found("DJÀ"), { "Déjà vu" }, "the letters in their order, in any case, beyond ASCII too")
 
-    -- a graph's bars fill its width in the given order, each as high as its share of the highest; the checks left the rows sorted by price,
-    -- so the stock is 25, 40 and 12, and the line marks 20 across it
+    -- the tab of the table holds the scroll elements that the panel in Lua shows alone
     tabs = state().rects.tab
     test.click(box.x + tabs.x + tabs.width * 0.02, box.y + tabs.y + tabs.height / 2)
     test.key("Right")
     test.key("Right")
-    test.match(state().tab, "Table", "the tab of the table and the graph")
+    test.match(state().tab, "Table", "the tab of the scroll elements")
     -- a scroll element keeps room for its bar only when its children do not fit
     local scrolls = state().rects
     test.match({ scrolls.fitsColumn.width == scrolls.fits.width, scrolls.overflowsColumn.width < scrolls.overflows.width },
@@ -220,15 +181,6 @@ return {
     test.key("Down")
     test.wait()
     test.match(state().rects.innerFirst.y < scrolls.innerFirst.y, true, "Down scrolls a list that chooses nothing")
-    local graph = state().rects.graph
-    local bar = graph.width / 3
-    local function pixel(index, fromBottom)
-      return test.pixel(box.x + graph.x + bar * (index - 0.5), box.y + graph.y + graph.height * (1 - fromBottom))
-    end
-    test.match({ pixel(1, 0.1), pixel(2, 0.1), pixel(3, 0.1) }, { "#61AFEF", "#61AFEF", "#61AFEF" }, "every bar starts at the bottom")
-    test.match(pixel(2, 0.95), "#61AFEF", "the highest bar fills the graph")
-    test.match(pixel(1, 0.95) ~= "#61AFEF" and pixel(3, 0.4) ~= "#61AFEF", true, "lower bars end at their share of the highest")
-
     -- ui's inspector outlines every element, and names the one under the pointer: the innermost element there, with its id
     local panel = test.rect(1)
     local state = test.panel(1).test

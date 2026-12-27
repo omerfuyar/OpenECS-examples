@@ -1056,6 +1056,46 @@ return function(test, number, title)
 
   local left = panel.x + src.x + 0.5
 
+  -- the tree chooses many nodes: Ctrl adds a node to the chosen ones or takes it out, and Shift chooses the shown nodes from the first chosen one to
+  -- the pressed one. A click with a modifier takes the place as two numbers, as row's two results are cut to one before another argument
+  local x, y
+
+  local function chosen()
+    local nodes = state().nodes
+    table.sort(nodes)
+    return { state().node, nodes }
+  end
+
+  test.click(row(1))
+  test.match(chosen(), { "src", { "src" } }, "a press chooses one node")
+  x, y = row(3)
+  test.click(x, y, nil, "Ctrl")
+  test.match(chosen(), { "lib", { "lib", "src" } }, "Ctrl adds a node")
+  x, y = row(1)
+  test.click(x, y, nil, "Ctrl")
+  test.match(chosen(), { "lib", { "lib" } }, "Ctrl takes a chosen node out")
+  x, y = row(4)
+  test.click(x, y, nil, "Shift")
+  test.match(chosen(), { "lib", { "lib", "readme" } }, "Shift chooses the nodes from the first chosen one")
+  -- a press on one of the chosen nodes keeps them chosen, so a drag carries them all; a click on one of them, without a drag, chooses it
+  -- alone (OpenECS-std DESIGN 5)
+  test.press(x, y)
+  test.match(chosen(), { "lib", { "lib", "readme" } }, "a press on a chosen node keeps the chosen ones")
+  test.move(x, y - height / 2)
+  x, y = row(1)
+  test.move(x, y)
+  test.release(x, y)
+  test.match(chosen(), { "lib", { "lib", "readme" } }, "a drag of one of them keeps them chosen")
+  test.click(row(3))
+  test.match(chosen(), { "lib", { "lib" } }, "a click on one of them chooses it alone")
+  -- without a chosen node, the first that Ctrl chooses is where Shift goes on from
+  x, y = row(3)
+  test.click(x, y, nil, "Ctrl")
+  test.match(chosen(), { nil, {} }, "Ctrl takes the last chosen node out")
+  test.click(x, y, nil, "Ctrl")
+  test.click(row(2))
+  test.match(chosen(), { "main", { "main" } }, "a press alone chooses one again")
+
   -- a node dragged onto the middle of another's row drops into it, and onto the upper quarter of a row before it. While it is dragged, the
   -- tree marks where it will land, as the core gives it dragOver, though the drag started in it: a box around the row it goes into, and a
   -- line along the top of the row it goes before. The rows beside them show what an unmarked row looks like
@@ -1219,9 +1259,26 @@ return function(test, number, title)
   test.click(at("table:title:price"))
   test.match({ state().sort, state().ascending, state().first }, { "price", true, "Banana" }, "the rows by price")
 
-  -- a click on a row chooses it
+  -- a click on a row chooses it, and with Shift and Ctrl several, as in the tree
   test.click(at("table:2"))
-  test.match(state().row, 2, "the chosen row")
+  test.match({ state().row, state().rows }, { 2, { 2 } }, "the chosen row")
+  local rowX, rowY = at("table:3")
+  test.click(rowX, rowY, nil, "Shift")
+  test.match({ state().row, state().rows }, { 2, { 2, 3 } }, "Shift chooses the rows from the first chosen one")
+  test.click(rowX, rowY, nil, "Ctrl")
+  test.match({ state().row, state().rows }, { 2, { 2 } }, "Ctrl takes a chosen row out")
+
+  -- a graph's bars fill its width in the rows' order, each as high as its share of the highest: by price, the stock is 25, 40 and 12, and 10, 0 and 20
+  -- are ordered, which stack on it; the line marks 20 across the bars
+  local graph = state().rects.graph
+
+  local function bar(index, fromBottom)
+    return test.pixel(panel.x + graph.x + graph.width / 3 * (index - 0.5), panel.y + graph.y + graph.height * (1 - fromBottom))
+  end
+
+  test.match({ bar(1, 0.1), bar(2, 0.1), bar(3, 0.1) }, { "#61AFEF", "#61AFEF", "#61AFEF" }, "every bar starts at the bottom")
+  test.match({ bar(2, 0.95), bar(1, 0.75), bar(3, 0.65) }, { "#61AFEF", "#98C379", "#98C379" }, "the highest bar fills the graph, and the second numbers stack on the first")
+  test.match({ bar(1, 0.95) == bar(3, 0.95), bar(1, 0.95) ~= bar(1, 0.75) }, { true, true }, "lower bars end at their share of the highest")
 
   -- a section's child with slot = "heading" stands in its heading, at the heading's right
   local heading, clear = state().rects["notes:heading"], state().rects.clear

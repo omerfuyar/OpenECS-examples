@@ -55,15 +55,33 @@ typedef struct FruitRow
     const char *name;
     f64 price;
     f64 stock;
+    f64 ordered;
     const char *priceText;
     const char *stockText;
 } FruitRow;
 
-static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple", 1.2, 40, "1.2", "40"}, {"Banana", 0.8, 25, "0.8", "25"}};
+static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, 20, "4.5", "12"}, {"Apple", 1.2, 40, 0, "1.2", "40"}, {"Banana", 0.8, 25, 10, "0.8", "25"}};
+
+/// @brief The files in the About tab's tree's lib: a hundred, so the tree is long when it is open.
+#define FILE_COUNT 100
+
+/// @brief The nodes of the tree that show while lib is closed.
+typedef enum TreeNodeName
+{
+    NODE_SRC,
+    NODE_MAIN,
+    NODE_LIB,
+    NODE_README,
+    NODE_COUNT,
+} TreeNodeName;
+
+static const char *const NODE_IDS[NODE_COUNT] = {"src", "main", "lib", "readme"};
+static char FILE_IDS[FILE_COUNT][16];
+static char FILE_LABELS[FILE_COUNT][24];
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
 static const char *const IDS[] = {"title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
-                                  "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
+                                  "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:3", "table:title:name", "table:title:price", "graph", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans",
                                   "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12",
                                   "shortcut", "shortcut:question", "shortcut:use", "shortcut:cancel"};
@@ -115,7 +133,9 @@ typedef struct Controls
     char remark[256];   // what the fields of several lines hold
     char story[256];
     char file[256];
-    const char *node;   // the tree's chosen node's id
+    const char *node;             // the id of the tree's node chosen first, or nullptr
+    bool nodesChosen[NODE_COUNT]; // whether each of the tree's nodes is chosen, and each of the files in its lib
+    bool filesChosen[FILE_COUNT];
     const char *opened; // the tree's node last opened, with a double click or Return
     bool srcOpen;       // the tree's open nodes
     bool libOpen;
@@ -123,7 +143,8 @@ typedef struct Controls
     bool locked;      // whether README.md's padlock is locked
     const char *sort; // the id of the column the rows are sorted by
     bool ascending;
-    i32 row;           // the table's chosen row, from 1, or 0 for none
+    i32 row; // the table's row chosen first, from 1, or 0 for none
+    bool rowsChosen[COUNT(FRUIT_ROWS)];
     char link[96];     // the link last clicked in the About tab's text
     char tint[10];     // a colour, "#RRGGBB"
     bool colors;       // whether the Colour section is open
@@ -162,7 +183,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .basket = "Small", .shortcut = "B", .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true, .picture = "holiday.png", .typed = "holiday.png"};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .basket = "Small", .shortcut = "B", .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .nodesChosen[NODE_README] = true, .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true, .picture = "holiday.png", .typed = "holiday.png"};
     *retState = state;
 
     // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
@@ -260,11 +281,13 @@ static void DescribeTable(Controls *controls)
             controls->ascending = strcmp(COLUMNS[i].id, controls->sort) != 0 || !controls->ascending;
             controls->sort = COLUMNS[i].id;
             controls->row = 0;
+            memset(controls->rowsChosen, 0, sizeof(controls->rowsChosen));
         }
     }
 
     FruitRow rows[COUNT(FRUIT_ROWS)];
     const char *cells[COUNT(FRUIT_ROWS) * 3];
+    f64 supplies[COUNT(FRUIT_ROWS) * 2];
     SortRows(controls, rows);
 
     for (usz i = 0; i < COUNT(FRUIT_ROWS); i++)
@@ -272,10 +295,18 @@ static void DescribeTable(Controls *controls)
         cells[i * 3] = rows[i].name;
         cells[i * 3 + 1] = rows[i].priceText;
         cells[i * 3 + 2] = rows[i].stockText;
+        supplies[i * 2] = rows[i].stock;
+        supplies[i * 2 + 1] = rows[i].ordered;
     }
 
-    UI_TABLE(&controls->row, COLUMNS, cells, COUNT(FRUIT_ROWS), .id = "table", .maxHeight = 90, .grow = UI_FIXED, .stretch = true, .border = "frame",
-             .onSort = true, .sort = controls->sort, .ascending = controls->ascending ? UI_TRUE : UI_FALSE);
+    // of UI_TABLE_MANY, several rows may be chosen, as of the tree: a press writes a bool for each row, and the number of the one chosen first
+    UI_TABLE_MANY(&controls->row, controls->rowsChosen, COLUMNS, cells, COUNT(FRUIT_ROWS), .id = "table", .maxHeight = 90, .grow = UI_FIXED, .stretch = true, .border = "frame",
+                  .onSort = true, .sort = controls->sort, .ascending = controls->ascending ? UI_TRUE : UI_FALSE);
+
+    // a graph draws a bar for each row, as high as its share of the highest; a bar of several numbers, one for each of .colors, stacks them, here the
+    // stock and what is ordered on top of it; a line marks a value across the bars
+    UI_GRAPH(supplies, COUNT(FRUIT_ROWS), .id = "graph", .height = 40, .colors = (const char *const[]){"#61AFEF", "#98C379", nullptr},
+             .lines = (const UiGraphLine[]){{20.0, "#E06C75"}, {}});
 
     // a section without a place for open is kept by ui, open at first, in the panel's saved state; an icon stands before its title, and
     // a child with .slot = "heading" at its heading's right. A notice is a line of a kind, info, done, warning or error, with its icon
@@ -451,33 +482,31 @@ static i32 StemLength(const char *name)
     return (i32)(ending != nullptr ? (usz)(ending - name) : strlen(name));
 }
 
-// a tree shows its open nodes' children below them; the panel keeps which nodes are open, and the chosen one
+// a tree shows its open nodes' children below them; the panel keeps which nodes are open, and which are chosen
 static void DescribeTree(Controls *controls)
 {
     // lib holds a hundred files, so its tree is long when it is open; the tree builds only the rows in view and near it
-    static char ids[100][16];
-    static char labels[100][24];
-    static UiTreeNode lib[101];
+    UiTreeNode lib[FILE_COUNT + 1] = {0};
 
-    if (lib[0].id == nullptr)
+    for (usz i = 0; i < FILE_COUNT; i++)
     {
-        lib[0] = (UiTreeNode){.id = "util", .label = "util.c"};
-
-        for (int i = 2; i <= 100; i++)
+        if (FILE_IDS[i][0] == '\0')
         {
-            snprintf(ids[i - 1], sizeof(ids[i - 1]), "f%d", i);
-            snprintf(labels[i - 1], sizeof(labels[i - 1]), "file%d.c", i);
-            lib[i - 1] = (UiTreeNode){.id = ids[i - 1], .label = labels[i - 1]};
+            snprintf(FILE_IDS[i], sizeof(FILE_IDS[i]), i == 0 ? "util" : "f%zu", i + 1);
+            snprintf(FILE_LABELS[i], sizeof(FILE_LABELS[i]), i == 0 ? "util.c" : "file%zu.c", i + 1);
         }
+
+        lib[i] = (UiTreeNode){.id = FILE_IDS[i], .label = FILE_LABELS[i], .chosen = &controls->filesChosen[i]};
     }
 
-    const UiTreeNode src[] = {{.id = "main", .label = NameOf(controls, "main", "main.c")}, {.id = "lib", .label = NameOf(controls, "lib", "lib"), .children = lib, .open = &controls->libOpen}, {0}};
+    bool *chosen = controls->nodesChosen;
+    const UiTreeNode src[] = {{.id = "main", .label = NameOf(controls, "main", "main.c"), .chosen = &chosen[NODE_MAIN]}, {.id = "lib", .label = NameOf(controls, "lib", "lib"), .children = lib, .open = &controls->libOpen, .chosen = &chosen[NODE_LIB]}, {0}};
     // a node's marks are short labels at the end of its row, on or off; README.md has a star, and a padlock that shows locked or open,
     // which UI_TREE turns in the panel's bools
     const UiTreeMark marks[] = {{.id = "star", .label = "Star", .on = &controls->starred, .tooltip = "A click stars the file, or takes the star off"},
                                 {.id = "lock", .spans = UI_LABEL({.icon = controls->locked ? "lock" : "lockOpen"}), .on = &controls->locked, .tooltip = "A click locks the file, or unlocks it"},
                                 {0}};
-    const UiTreeNode nodes[] = {{.id = "src", .label = NameOf(controls, "src", "src"), .children = src, .open = &controls->srcOpen}, {.id = "readme", .label = NameOf(controls, "readme", "README.md"), .marks = marks}, {0}};
+    const UiTreeNode nodes[] = {{.id = "src", .label = NameOf(controls, "src", "src"), .children = src, .open = &controls->srcOpen, .chosen = &chosen[NODE_SRC]}, {.id = "readme", .label = NameOf(controls, "readme", "README.md"), .marks = marks, .chosen = &chosen[NODE_README]}, {0}};
 
     UI_COLUMN(.gap = 8)
     {
@@ -534,9 +563,11 @@ static void DescribeTree(Controls *controls)
         }
 
         // C functions in the props give what ui asks at once, such as where a dragged node may land, and get what the user did, with the props'
-        // user, the panel's state. The node that .renaming names shows a field in place of its label, which gets the keys with the name selected
-        UI_TREE(&controls->node, nodes, .id = "tree", .maxHeight = 110, .grow = UI_FIXED, .border = "frame", .user = controls, .onOpen = true,
-                .renaming = controls->renaming[0] != '\0' ? controls->renaming : nullptr, .onDrag = TreeDrag, .onDragOver = TreeDragOver, .onDrop = TreeDrop, .onMenu = TreeMenu);
+        // user, the panel's state. The node that .renaming names shows a field in place of its label, which gets the keys with the name selected.
+        // Of UI_TREE_MANY, several nodes may be chosen, where UI_TREE chooses one: a press alone chooses a node, with Ctrl adds it or takes it out, and
+        // with Shift chooses the shown nodes from the first chosen one to it
+        UI_TREE_MANY(&controls->node, nodes, .id = "tree", .maxHeight = 110, .grow = UI_FIXED, .border = "frame", .user = controls, .onOpen = true,
+                     .renaming = controls->renaming[0] != '\0' ? controls->renaming : nullptr, .onDrag = TreeDrag, .onDragOver = TreeDragOver, .onDrop = TreeDrop, .onMenu = TreeMenu);
 
         // a double click on a node, or Return, opens it (OpenECS-std DESIGN 5)
         const char *opened = UI_OPENED_NODE("tree", nodes);
@@ -1057,7 +1088,7 @@ static void ControlsView(void *data, ECSSurface *surface)
         UI_ROW(.style = &LABELED)
         {
             UI_TEXT("Name");
-            UI_FIELD(state->name, sizeof(state->name), .id = "name", .grow = 1);
+            UI_FIELD(state->name, sizeof(state->name), .id = "name", .grow = 1, .placeholder = "Your name");
 
             // UI_SUBMITTED says whether Return was pressed in the field, which UI_FIELD described before
             if (UI_SUBMITTED("name"))
@@ -1158,6 +1189,39 @@ static SHUResult SaveTextSizes(ECSValue *retSizes)
     SHU_ReturnResult(SetNumber(retSizes, "text", UI_PLUGIN.functions.textSize(1.0)));
     SHU_ReturnResult(SetNumber(retSizes, "title", UI_PLUGIN.functions.textSize(UI_PLUGIN.styles.title.textScale)));
     return SetNumber(retSizes, "note", UI_PLUGIN.functions.textSize(UI_PLUGIN.styles.note.textScale));
+}
+
+/// @brief Saves the ids of the tree's chosen nodes, and the numbers of the table's chosen rows, as lists.
+static SHUResult SaveChosen(const Controls *controls, ECSValue *retTestState)
+{
+    ECSValue *nodes = nullptr;
+    ECSValue *rows = nullptr;
+    ECSValue *item = nullptr;
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "nodes", &nodes));
+    ECSValue_SetTable(nodes);
+
+    for (usz i = 0; i < NODE_COUNT + FILE_COUNT; i++)
+    {
+        if (i < NODE_COUNT ? controls->nodesChosen[i] : controls->filesChosen[i - NODE_COUNT])
+        {
+            SHU_ReturnResult(ECSValue_AddListItem(nodes, &item));
+            SHU_ReturnResult(ECSValue_SetString(item, i < NODE_COUNT ? NODE_IDS[i] : FILE_IDS[i - NODE_COUNT]));
+        }
+    }
+
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "rows", &rows));
+    ECSValue_SetTable(rows);
+
+    for (usz i = 0; i < COUNT(controls->rowsChosen); i++)
+    {
+        if (controls->rowsChosen[i])
+        {
+            SHU_ReturnResult(ECSValue_AddListItem(rows, &item));
+            ECSValue_SetNumber(item, (f64)(i + 1));
+        }
+    }
+
+    return SHUResult_Ok;
 }
 
 // the values and the rectangles are saved, so the test can read them
@@ -1310,6 +1374,8 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     {
         SHU_ReturnResult(SetBool(open, "lib", true));
     }
+
+    SHU_ReturnResult(SaveChosen(state, retTestState));
 
     if (state->row > 0)
     {
