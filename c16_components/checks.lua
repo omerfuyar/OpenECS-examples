@@ -53,12 +53,43 @@ return function(test, number, count)
   test.match({ count("second"), count("third") }, { 0, 0 }, "the counters that came back start again")
   test.match(count("first"), 2, "the first counter keeps its number")
 
+  -- a drag of a counter's heading puts it on the side of the other that the pointer is over, which a line marks; the click that starts it does not
+  -- fold the counter, and a drop on itself changes nothing. The drop needs the counter's section, which is under its heading's row
+  local function firstIsAbove()
+    return state().rects["first.count"].y < state().rects["second.card:heading"].y
+  end
+
+  local fromX, fromY = at("first.card:heading")
+  local toX, toY = at("second.add")
+  test.match(firstIsAbove(), true, "the first counter is above the second")
+  test.drag(fromX, fromY, toX, toY)
+  test.match(firstIsAbove(), false, "a drop on the lower half of the second puts the first after it")
+  fromX, fromY = at("first.card:heading")
+  toX, toY = at("second.card:heading")
+  test.drag(fromX, fromY, toX, toY)
+  test.match(firstIsAbove(), true, "a drop on the upper half of the second puts the first before it")
+  fromX, fromY = at("first.card:heading")
+  test.drag(fromX, fromY, at("first.add"))
+  test.match({ firstIsAbove(), count("first") }, { true, 2 }, "a drop on itself changes nothing")
+
+  -- a disabled counter does not drag
+  test.click(at("locked"))
+  fromX, fromY = at("first.card:heading")
+  test.drag(fromX, fromY, at("second.add"))
+  test.match(firstIsAbove(), true, "a locked counter stays")
+  test.click(at("locked"))
+
   -- a drop anywhere on a property's row reaches its onDrop, on the label too; onDragOver refuses two files, so they land nowhere
   local x, y = at("file", 0.1)
   test.dropFiles(x, y, { "/home/someone/notes.txt" })
   test.match(state().file, "/home/someone/notes.txt", "a file dropped on the property's label")
   test.dropFiles(x, y, { "/a.txt", "/b.txt" })
-  test.match(state().file, "/home/someone/notes.txt", "onDragOver refuses two files")
+  test.match(state().file, "/home/someone/notes.txt", "onDragOver refuses two files, and says why, so they pass to no element around")
+
+  -- a counter takes other counters only, so a file dropped on it passes to the column around
+  x, y = at("first.count")
+  test.dropFiles(x, y, { "/home/someone/list.txt" })
+  test.match(state().file, "/home/someone/list.txt", "a file dropped on a counter passes to the column around")
 
   -- a control with fills grows in the property's controls' part, as a field does; one without keeps its width
   test.match(state().rects.shown.width > state().rects.plain.width * 3, true, "a control with fills grows")

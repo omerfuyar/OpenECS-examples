@@ -9,8 +9,10 @@ local ui = require("ui")
 -- how many times each counter's body was built, and the counters whose state ui dropped, for the test
 local built, unmounted = {}, {}
 
--- a counter: a section whose body is a function, which ui calls only while the section is open, so a closed counter builds nothing
-local function counter(name)
+-- a counter: a section whose body is a function, which ui calls only while the section is open, so a closed counter builds nothing. With move,
+-- a drag of its heading puts it before or after another counter: onDrag gives what the heading drags, and dropBeside makes ui say on which
+-- side of the section it was dropped, and mark that side while the drag is over it
+local function counter(name, move)
   return ui.scope(name, function()
     -- the counter's state is the same table at each draw; it goes when a draw no longer shows the counter, but folding a section around it only
     -- hides it; persist saves it with the panel
@@ -21,7 +23,13 @@ local function counter(name)
       end,
     })
 
-    return ui.section(name, { id = "card" }, function()
+    return ui.section(name, {
+      id = "card",
+      onDrag = move and function() return "components.counter", name end,
+      dropBeside = true,
+      onDragOver = function(dataType) return dataType == "components.counter" end,
+      onDrop = move and function(_, dragged, _, _, where) move(dragged, name, where) end,
+    }, function()
       built[name] = (built[name] or 0) + 1
       return {
         ui.text("Count: " .. count.value, { id = "count" }),
@@ -57,19 +65,52 @@ Components.__index = Components
 
 function Components.create(panel)
   -- files dropped from another application arrive as file-list, which the panel accepts
-  panel:acceptDrops({ "file-list" })
-  return setmetatable({ panel = panel, others = true, locked = false, file = "", before = 0, rects = {}, scale = 1 }, Components)
+  panel:acceptDrops({ "file-list", "components.counter" })
+  return setmetatable({ panel = panel, order = { "first", "second" }, others = true, locked = false, file = "", before = 0, rects = {}, scale = 1 }, Components)
+end
+
+-- puts a counter before or after another one
+function Components:move(name, other, where)
+  local order = {}
+
+  for _, each in ipairs(self.order) do
+    if each == other and where == "before" and name ~= other then
+      order[#order + 1] = name
+    end
+
+    if each ~= name or name == other then
+      order[#order + 1] = each
+    end
+
+    if each == other and where == "after" and name ~= other then
+      order[#order + 1] = name
+    end
+  end
+
+  self.order = order
+  ui.redraw()
 end
 
 function Components:view(surface)
   self.scale = surface.scale
-  return ui.column({ style = ui.styles().view, grow = 1 }, {
+  local counters = {}
+
+  for _, name in ipairs(self.order) do
+    counters[#counters + 1] = (name == "first" or self.others) and counter(name, function(...) self:move(...) end) or false
+  end
+  return ui.column({
+    style = ui.styles().view,
+    grow = 1,
+    -- a file dropped anywhere: the counters' sections let it pass to the element around, as it is not their kind
+    onDragOver = function(dataType) return dataType == "file-list" end,
+    onDrop = function(_, value) self.file = value[1] or "" end,
+  }, {
     ui.toggle(self.others, { id = "others", label = "Show the other counters", onChange = function(on) self.others = on end }),
     ui.toggle(self.locked, { id = "locked", label = "Lock the counters", onChange = function(on) self.locked = on end }),
     -- disabled passes down to every element inside, so the counters' buttons are locked too, even those that a section builds later
     ui.column({ id = "counters", disabled = self.locked, gap = 8 }, {
-      counter("first"),
-      self.others and counter("second"),
+      counters[1],
+      counters[2],
       -- the bodies of these sections are not built while one is closed, and the counter goes on from its number when both are open again
       self.others and ui.section("More", { id = "more" }, function()
         return {
@@ -79,12 +120,16 @@ function Components:view(surface)
         }
       end),
     }),
-    -- a property takes a drop anywhere on its row; onDragOver says whether one may land: one file only. A control of the component's own
+    -- a property takes a drop anywhere on its row; onDragOver says whether one may land: one file only, and says why, so it does not pass to the
+    -- column around. A control of the component's own
     -- that sets fills grows in the property as a field does
     ui.property("File", {
       id = "file",
-      onDragOver = function(_, value)
-        return #value <= 1
+      onDragOver = function(dataType, value)
+        if dataType ~= "file-list" then
+          return false
+        end
+        return #value <= 1, #value > 1 and "One file only" or nil
       end,
       onDrop = function(_, value)
         self.file = value[1] or ""

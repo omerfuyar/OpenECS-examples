@@ -26,11 +26,41 @@ typedef struct Components
     bool locked;
     char file[256];
     i32 counts[3]; // the counters' numbers at the last draw
+    bool swapped;  // the second counter stands before the first
     i32 before;
     f64 scale;
 } Components;
 
 static const char *const NAMES[] = {"first", "second", "third"};
+
+// the drag of a counter's heading carries the id of its section, which is in the counter's scope, such as "first.card"
+static bool CounterDrag(void *user, const ECSValue *item, const char **retType, ECSValue *retValue)
+{
+    (void)user;
+    *retType = "components_c.counter";
+    return ECSValue_SetString(retValue, ECSValue_GetString(item, "")) == SHUResult_Ok;
+}
+
+static bool CounterDragOver(void *user, UiDrop *drop)
+{
+    (void)user;
+    return strcmp(drop->dataType, "components_c.counter") == 0;
+}
+
+// dropBeside makes ui say on which side of the section the drag was dropped; the first counter dropped after the second, or the second dropped
+// before the first, stand the other way round
+static void CounterDrop(void *user, const UiDrop *drop)
+{
+    Components *components = user;
+    const char *dragged = ECSValue_GetString(drop->value, "");
+    const char *other = ECSValue_GetString(drop->item, "");
+
+    if (strcmp(dragged, other) != 0)
+    {
+        components->swapped = (strcmp(dragged, "first.card") == 0) == (drop->where == UI_AFTER);
+        ECSPanel_Redraw(components->panel);
+    }
+}
 
 /// @brief A counter: a section of a number and a button, in a scope of its name. Its state lives while a draw describes it, so a counter that
 /// goes and comes back starts again at 0. A closed section's children are described too, so folding only hides a counter.
@@ -45,7 +75,9 @@ static void Counter(Components *components, usz index)
             continue;
         }
 
-        UI_SECTION(nullptr, NAMES[index], .id = "card")
+        const bool moves = index < 2; // the third counter stays where it is
+
+        UI_SECTION(nullptr, NAMES[index], .id = "card", .user = components, .onDrag = moves ? CounterDrag : nullptr, .onDragOver = CounterDragOver, .onDrop = moves ? CounterDrop : nullptr, .dropBeside = UI_TRUE)
         {
             char text[32];
             snprintf(text, sizeof(text), "Count: %d", count->value);
@@ -62,11 +94,31 @@ static void Counter(Components *components, usz index)
     }
 }
 
-// a property takes a drop anywhere on its row; onDragOver says whether one may land: one file only
+// a property takes a drop anywhere on its row; onDragOver says whether one may land: one file only, and says why, so it does not pass to the
+// column around
 static bool FileDragOver(void *user, UiDrop *drop)
 {
     (void)user;
-    return ECSValue_GetListCount(drop->value) <= 1;
+
+    if (strcmp(drop->dataType, "file-list") != 0)
+    {
+        return false;
+    }
+
+    if (ECSValue_GetListCount(drop->value) > 1)
+    {
+        drop->why = "One file only";
+        return false;
+    }
+
+    return true;
+}
+
+// a file dropped anywhere: the counters' sections let it pass to the element around, as it is not their kind
+static bool ViewDragOver(void *user, UiDrop *drop)
+{
+    (void)user;
+    return strcmp(drop->dataType, "file-list") == 0;
 }
 
 static void FileDrop(void *user, const UiDrop *drop)
@@ -82,7 +134,7 @@ static void ComponentsView(void *data, ECSSurface *surface)
     components->counts[1] = 0;
     components->counts[2] = 0;
 
-    UI_COLUMN(.style = &UI_PLUGIN.styles.view, .grow = 1)
+    UI_COLUMN(.id = "view", .style = &UI_PLUGIN.styles.view, .grow = 1, .user = components, .onDragOver = ViewDragOver, .onDrop = FileDrop)
     {
         UI_TOGGLE(&components->others, .id = "others", .label = "Show the other counters");
         UI_TOGGLE(&components->locked, .id = "locked", .label = "Lock the counters");
@@ -90,12 +142,18 @@ static void ComponentsView(void *data, ECSSurface *surface)
         // disabled passes down to every element inside, so the counters' buttons are locked too
         UI_COLUMN(.id = "counters", .disabled = components->locked ? UI_TRUE : UI_FALSE, .gap = 8)
         {
-            Counter(components, 0);
+            for (usz place = 0; place < 2; place++)
+            {
+                const usz index = components->swapped ? 1 - place : place;
+
+                if (index == 0 || components->others)
+                {
+                    Counter(components, index);
+                }
+            }
 
             if (components->others)
             {
-                Counter(components, 1);
-
                 // the counter goes on from its number when both sections are open again
                 UI_SECTION(nullptr, "More", .id = "more")
                 {
@@ -172,7 +230,7 @@ static SHUResult ComponentsCreate(ECSPanel panel, const ECSValue *savedState, u3
 
     *components = (Components){.panel = panel, .others = true, .scale = 1.0};
     // files dropped from another application arrive as file-list, which the panel accepts
-    static const char *const TYPES[] = {"file-list"};
+    static const char *const TYPES[] = {"file-list", "components_c.counter"};
     SHU_ReturnResult(ECSPanel_AcceptDrops(panel, TYPES, COUNT(TYPES)));
     *retState = components;
     return SHUResult_Ok;
