@@ -1,9 +1,10 @@
 // A panel that draws, with the GPU and in C, the picture that the Lua plugin shapes draws: gpu's shapes, which take draw's arguments, two clips, one
-// inside the other, a texture of two pixels drawn larger, sharp and smooth, by its filter, and text in a font and in its bold style, which draw gives
-// and gpu draws.
+// inside the other, a texture of two pixels drawn larger, sharp and smooth, by its filter, text in a font and in its bold style, which draw gives
+// and gpu draws, and an icon of ui's.
 
 #include "draw.h" // draw's functions, for the fonts; it includes OpenECS.h
 #include "gpu.h"  // gpu's functions
+#include "ui.h"   // ui's functions, for the icon
 
 #include <stdlib.h>
 
@@ -11,6 +12,7 @@ static struct
 {
     DrawFunctions draw;
     GpuFunctions gpu;
+    UiFunctions ui;
     void *regular;
     void *bold;
     void *sharp;         // a texture of two pixels whose filter is "nearest", or nullptr without a GPU device
@@ -66,6 +68,12 @@ static void ShapesDraw(void *data, ECSSurface *surface, f64 seconds)
         gpu->image(surface, SHAPES.soft, 250.0f, 40.0f, 40.0f, 20.0f);
     }
 
+    // an icon of ui's, a square of 32 units; ui says false for a name that no plugin registered, so another is drawn in its place
+    if (!SHAPES.ui.drawIcon(surface, "shapes_c.none", 80.0f, 112.0f, 32.0f, 0xFFEBCB8B))
+    {
+        SHAPES.ui.drawIcon(surface, "stop", 80.0f, 112.0f, 32.0f, 0xFFEBCB8B);
+    }
+
     gpu->text(surface, SHAPES.regular, "Wide", 10.0f, 110.0f, 16.0f, 0xFFECEFF4);
     gpu->text(surface, SHAPES.bold, "Wide", 10.0f, 130.0f, 16.0f, 0xFFECEFF4);
 }
@@ -90,6 +98,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     SHU_ReturnResult(DrawFunctions_Get(plugin, &SHAPES.draw));
     SHU_ReturnResult(GpuFunctions_Get(plugin, &SHAPES.gpu));
+    SHU_ReturnResult(UiFunctions_Get(plugin, &SHAPES.ui));
     // an out argument is always given; the error stays nothing when there is a font
     const char *error = nullptr;
     SHAPES.regular = SHAPES.draw.font("ui", &error);

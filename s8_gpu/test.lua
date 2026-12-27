@@ -1,6 +1,6 @@
 -- each GPU panel, the one in Lua and the one in C, shows its four tiles on the background, and keeps showing them after it pops out into a window of its own;
--- the panel in Lua also shows its title, which gpu draws as text; the shapes panels, in Lua and in C, show gpu's shapes, clips and styled text, and the one
--- in Lua a row of numbers that change at each draw, which pass gpu's kept texts
+-- the panel in Lua also shows its title, which gpu draws as text; the shapes panels, in Lua and in C, show gpu's shapes, clips and styled text and an icon
+-- of ui's, and the one in Lua a row of numbers that change at each draw, which pass gpu's kept texts
 
 return {
   preset = "preset.lua",
@@ -61,6 +61,9 @@ return {
       is(160, 65, "#D08770", "inside both clips")
       is(180, 65, BACKGROUND, "inside the inner clip, outside the outer one")
       is(100, 140, BACKGROUND, "below the clips")
+      -- ui's icon stop, a square that fills ten of its picture's sixteen units, drawn in a square of 32
+      is(96, 128, "#EBCB8B", "the icon's middle")
+      is(83, 115, BACKGROUND, "the icon's corner")
 
       -- the panel in Lua draws a pipeline over the whole surface inside a clip, which keeps it to the clip
       if id == 3 then
@@ -143,5 +146,13 @@ void main() { color = texture(first, vec2(0.0)) + texture(second, vec2(0.0)); }
     test.window(1)
     check(2, "the panel in C")
     assert(test.panel(2).fault == nil, test.panel(2).fault)
+
+    -- ui draws the same icon in a panel of pixels, which opens in the focused window
+    test.call("shapes.showIcon")
+    local pixels = test.rect(5)
+    test.window(pixels.window)
+    assert(test.panel(5).fault == nil, test.panel(5).fault)
+    test.match(test.pixel(pixels.x + 24, pixels.y + 24), "#EBCB8B", "the icon's middle, in pixels")
+    test.match(test.pixel(pixels.x + 11, pixels.y + 11), BACKGROUND, "the icon's corner, in pixels")
   end,
 }

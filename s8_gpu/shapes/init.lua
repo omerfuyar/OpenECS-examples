@@ -1,12 +1,13 @@
 -- A panel that draws, with the GPU, the shapes that draw has for pixels: a rounded rectangle and its edge, a circle and a ring, an outline, two
--- clips, one inside the other, a pipeline of its own inside a clip, a texture of two pixels drawn larger, sharp and smooth, by its filter, and text in a
--- font and in its bold style. shapes_c draws the same picture in C, but for the pipelines. gpu's shapes take draw's arguments,
+-- clips, one inside the other, a pipeline of its own inside a clip, a texture of two pixels drawn larger, sharp and smooth, by its filter, text in a
+-- font and in its bold style, and an icon of ui's. shapes_c draws the same picture in C, but for the pipelines. gpu's shapes take draw's arguments,
 -- so a plugin that draws with draw draws the same with gpu.
 
 local ecs = require("ecs")
 local ffi = require("ffi")
 local draw = require("draw")
 local gpu = require("gpu")
+local ui = require("ui")
 
 local regular = draw.font("ui")
 local bold = draw.styledFont("ui", "bold")
@@ -43,6 +44,13 @@ void main() { color = texture(image, (gl_FragCoord.xy - area.xy) / area.zw); }
   depth = false,
 })
 
+-- an icon of ui's, in a square of 32 units; ui says false for a name that no plugin registered, so another is drawn in its place
+local function icon(surface, x, y)
+  if not ui.drawIcon(surface, "shapes.none", x, y, 32, "#EBCB8B") then
+    ui.drawIcon(surface, "stop", x, y, 32, "#EBCB8B")
+  end
+end
+
 local function picture(surface, draws)
   gpu.clear(surface, "#1B2A4A")
   gpu.rounded(surface, 10, 10, 60, 40, 12, "#BF616A")
@@ -75,6 +83,8 @@ local function picture(surface, draws)
     end)
   end
 
+  icon(surface, 80, 112)
+
   gpu.text(surface, regular, "Wide", 10, 110, 16, "#ECEFF4")
   gpu.text(surface, bold, "Wide", 10, 130, 16, "#ECEFF4")
 
@@ -100,4 +110,23 @@ ecs.panel.registerType({
   end,
   -- its count of draws, and its textures' filters, which the test reads; a new panel counts from 0
   saveState = function(self) return { draws = self.draws, filters = sharp and { sharp:filter(), soft:filter() } } end,
+})
+
+-- the same icon in a panel of pixels, which draw draws: ui draws it on either surface
+ecs.panel.registerType({
+  name = "icon",
+  title = "An icon in pixels",
+  create = function() return {} end,
+  draw = function(_, surface)
+    draw.fill(surface, 0, 0, surface.width / surface.scale, surface.height / surface.scale, "#1B2A4A")
+    icon(surface, 8, 8)
+  end,
+})
+
+ecs.service.register({
+  showIcon = {
+    sig = "void()",
+    doc = "Open the panel of an icon in pixels",
+    fn = function() ecs.layout.openOrFocus("shapes.icon") end,
+  },
 })
