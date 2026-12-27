@@ -111,6 +111,20 @@ return {
     test.key("Return")
     test.match({ test.setting("ecs.font"), window(test).test.problem }, { font, "'gone.ttf' is not there" }, "a font that is not there")
     test.key("Escape")
+
+    -- the prefix is a key, whose row takes the next key press, also the prefix itself, which changes nothing; a key that runs something is asked about
+    test.call("settings.show", "ecs.prefix")
+    test.wait()
+    test.key("Return")
+    test.key("Alt+W")
+    test.match({ test.setting("ecs.prefix"), (pcall(test.popup, 1)), window(test).test.question or false }, { "Alt+W", false, false }, "the prefix, pressed for itself")
+    test.key("Return")
+    test.key("Ctrl+F")
+    test.match({ test.setting("ecs.prefix"), window(test).test.question }, { "Alt+W", 'Ctrl+F runs "Search in the focused panel".' }, "a key that runs something")
+    test.match(window(test).test.inView, true, "the row with its question, which the list scrolls to")
+    test.key("Ctrl+Space")
+    test.match({ test.setting("ecs.prefix"), window(test).test.question or false }, { "Ctrl+Space", false }, "a key that runs nothing")
+    test.setSetting("ecs.prefix", nil)
     test.call("settings.show", "shapes.color")
     test.wait()
 

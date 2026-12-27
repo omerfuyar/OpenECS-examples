@@ -121,7 +121,8 @@ local IDS = { "title", "button", "twice", "tab", "sound", "volume", "size", "fru
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "graph", "about",
   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner", "innerFirst",
-  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12" }
+  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12",
+  "shortcut", "shortcut:question", "shortcut:use", "shortcut:cancel" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
 local WRAPPED = "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z"
@@ -247,6 +248,7 @@ local START = {
   item = 1,
   snack = 1,
   basket = "Small",
+  shortcut = "B",
   count = 3,
   ratio = 2 / 3,
   placeX = 128.25,
@@ -450,6 +452,12 @@ function Controls:view(surface)
         ui.button("Clear", { id = "clear", slot = "heading", onClick = function() self.cleared = true end }),
         ui.notice("warning", "The file is missing.", { id = "warn" }, { ui.button("Fix", { id = "fix", onClick = function() self.fixed = true end }) }),
         ui.notice("done", "Saved.", { id = "saved" }),
+      }),
+      -- a key element shows a key combination, which a click on it and a key press change, whatever the key runs. With asks, for a key that will run
+      -- something of the panel's, one that runs something already is asked about first, in a line under the row; scope is where the key would work, here
+      -- after the core prefix
+      ui.property("Key after the prefix", nil, {
+        ui.key(self.shortcut, { id = "shortcut", grow = 1, asks = true, scope = "prefix", onChange = set("shortcut") }),
       }),
       -- a scroll element's bar takes its room only when its children do not fit: the first's column has the whole width, the second's less
       ui.row({ gap = 8 }, {
@@ -821,6 +829,8 @@ function Controls:testState()
     colors = self.colors,
     cleared = self.cleared,
     fixed = self.fixed,
+    shortcut = self.shortcut,
+    question = ui.question(self.panel), -- what the key element asks
     hour = self.hour,
     rects = rects(self.panel, self.scale)
   }

@@ -47,6 +47,39 @@ static const char *RivalLabel(const char *keys)
     return ECSKey_GetLabel(keys);
 }
 
+/// @brief Asks for the next key press for the focused panel, which gets it as an event, whatever the key runs.
+static void RivalAsk(ECSPanel panel)
+{
+    ECSPanel_TakeNextKey(panel, true);
+}
+
+/// @brief Tells what a press of a key runs now where a key of a scope works: the names of the functions, each with the scope of its binding, in retUses; an empty scope is the whole tool.
+static void RivalUses(const char *scope, const char *key, ECSValue *retUses)
+{
+    ECSValue *uses = nullptr;
+    ECSValue_SetTable(retUses);
+
+    if (ECSValue_Create(&uses) || ECSKey_ListUses(scope[0] != '\0' ? scope : nullptr, key, uses))
+    {
+        ECS_LogWarn(RIVAL.plugin, "What the key runs cannot be told.");
+    }
+
+    for (usz i = 0; i < ECSValue_GetListCount(uses); i++)
+    {
+        // a binding is a table, as ECSKey_List gives it; one for the whole tool has no scope
+        const ECSValue *binding = ECSValue_GetListItem(uses, i);
+        ECSValue *place = nullptr;
+
+        if (ECSValue_SetTableField(retUses, ECSValue_GetString(ECSValue_GetTableField(binding, "function"), ""), &place) ||
+            ECSValue_SetString(place, ECSValue_GetString(ECSValue_GetTableField(binding, "scope"), "everywhere")))
+        {
+            ECS_LogWarn(RIVAL.plugin, "A function of the key is left out.");
+        }
+    }
+
+    ECSValue_Destroy(&uses);
+}
+
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     RIVAL.plugin = plugin;
@@ -56,7 +89,11 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "say", (ECSFunction)RivalSay, "string(string text)", "Say a text, with the keys of the functions that it names"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "label", (ECSFunction)RivalLabel, "string(string keys)", "Give keys as the user's keyboard labels them"));
 
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "ask", (ECSFunction)RivalAsk, "void(handle<ecs.panel>)", "Give the next key to the focused panel"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "uses", (ECSFunction)RivalUses, "void(string scope, string key, out value uses)", "Tell what a key runs where a key of a scope works, by function"));
+
     // nullptr binds a key for the whole tool, below the preset and the user's settings; only to the plugin's own functions
+    SHU_ReturnResult(ECSKey_Bind(plugin, nullptr, "F3", "rival.ask"));
     SHU_ReturnResult(ECSKey_Bind(plugin, nullptr, "Ctrl+R", "rival.count"));
     return ECSKey_Bind(plugin, nullptr, "Ctrl+Q", "rival.count");
 }
