@@ -29,6 +29,14 @@ ecs.setting.declare({
 })
 ecs.setting.declare({ name = "titles", type = "table", description = "Your own title for a shape, by its name: square or frame", changed = retitleAll })
 ecs.setting.declare({ name = "lines", type = "list", description = "The lines of text above each shape", changed = retitleAll })
+-- a limit that min and max cannot say is a check of the plugin's own, which gives true, or why it refuses the value
+ecs.setting.declare({
+  name = "grid",
+  type = "integer",
+  description = "Size of the grid that shapes stand on: a power of two",
+  default = 8,
+  check = function(size) return size > 0 and bit.band(size, size - 1) == 0 or "it must be a power of two" end,
+})
 ecs.setting.declare({ name = "folder", type = "folder", description = "Folder for shapes", default = "/tmp/shapes" })
 ecs.setting.declare({ name = "secret", type = "bool", description = "Internal state", default = false, hidden = true })
 

@@ -41,5 +41,9 @@ return {
     test.match(badges(), { "none", "1" }, "the shown console has no badge")
     test.call("console.add", "more", "error", nil, "game")
     test.match(badges(), { "none", "2" }, "an entry while it shows")
+
+    -- a cleared console has nothing left to see
+    test.call("console.clear")
+    test.match(badges(), { "none", "none" }, "no badge once the entries are gone")
   end,
 }

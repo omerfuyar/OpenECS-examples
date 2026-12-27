@@ -23,6 +23,8 @@ local WAYS = {
   misuse = function() ecs.check(false, "it is misused") end,
   raise = function() error("it broke") end,
   wrong = function(done) done({}) end,
+  vague = function(done) done(nil, { code = 5 }) end,
+  silent = function() return { code = 5 } end,
   later = function(done) waiting = done end,
   quit = function() ecs.app.quit() end,
 }
