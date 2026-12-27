@@ -60,6 +60,42 @@ return {
     end
     test.match(order(), { "F2", "F10" }, "F2 before F10")
 
+    -- Down and Up choose a row while the search has the keys, and Return waits for the chosen one's new key; Escape keeps the one it has. The
+    -- button that clears the search only clears it: a key pressed after it is no new key
+    search("counter.count")
+    local function chosen()
+      return test.panel(listId).test.chosen
+    end
+    test.key("Down")
+    local first = chosen()
+    test.key("Down")
+    local second = chosen()
+    test.key("Up")
+    test.match({ first ~= nil, second ~= first, chosen() == first }, { true, true, true }, "the rows that Down and Up choose")
+    test.key("Return")
+    test.key("Escape")
+    test.click(at("search:clear"))
+    test.key("Ctrl+L")
+    test.match({ chosen(), press("Ctrl+L"), press("Ctrl+J") }, { first, 0, 1 }, "no key changes")
+    search("counter.count")
+
+    for _ = 1, 10 do
+      if chosen():find("Ctrl+J", 1, true) then
+        break
+      end
+
+      test.key("Down")
+    end
+
+    test.key("Return")
+    test.key("Ctrl+L")
+    test.match(chosen():match("[^:]*$"), "Ctrl+L", "the row that stays chosen")
+    test.match({ press("Ctrl+L"), press("Ctrl+J") }, { 1, 0 }, "the chosen row's new key")
+    search("ctrl+l")
+    test.click(at("reset:"))
+    search("ctrl+j")
+    test.click(at("reset:"))
+
     -- a click on the key, then a key press, binds the new key and takes the old one away
     search("ctrl+j")
     test.click(at("key:"))
