@@ -65,7 +65,8 @@ static const FruitRow FRUIT_ROWS[] = {{"Cherry", 4.5, 12, "4.5", "12"}, {"Apple"
 static const char *const IDS[] = {"title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:title:name", "table:title:price", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans",
-                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12"};
+                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12",
+                                  "shortcut", "shortcut:question", "shortcut:use", "shortcut:cancel"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
                                 "Left and Right change a selector or a slider, and Escape takes the keys away. A field takes typing as soon as it has the keys. "
@@ -93,6 +94,7 @@ typedef struct Controls
     i32 item;            // the chosen item's number in ITEMS, from 1
     i32 snack;           // the chosen snack's number in SNACKS, from 1
     char basket[32];     // the basket's name, chosen in the dropdown's own menu
+    char shortcut[32];   // a key after the core prefix
     f64 count;
     f64 ratio;  // a number shown with 2 digits after the point
     f64 placeX; // two numbers that share a property
@@ -160,7 +162,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .basket = "Small", .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true, .picture = "holiday.png", .typed = "holiday.png"};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .basket = "Small", .shortcut = "B", .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true, .picture = "holiday.png", .typed = "holiday.png"};
     *retState = state;
 
     // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
@@ -290,6 +292,14 @@ static void DescribeTable(Controls *controls)
         UI_NOTICE("done", "Saved.", .id = "saved")
         {
         }
+    }
+
+    // UI_KEY shows a key combination, which a click on it and a key press change, whatever the key runs, and writes it into its buffer. With .asks, for
+    // a key that will run something of the panel's, one that runs something already is asked about first, in a line under the row; .scope is where the
+    // key would work, here after the core prefix
+    UI_PROPERTY("Key after the prefix")
+    {
+        UI_KEY(controls->shortcut, sizeof(controls->shortcut), .id = "shortcut", .grow = 1, .asks = UI_TRUE, .scope = "prefix");
     }
 }
 
@@ -1255,6 +1265,9 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     SHU_ReturnResult(SetBool(retTestState, "colors", state->colors));
     SHU_ReturnResult(SetBool(retTestState, "cleared", state->cleared));
     SHU_ReturnResult(SetBool(retTestState, "fixed", state->fixed));
+    SHU_ReturnResult(SetString(retTestState, "shortcut", state->shortcut));
+    // what the key element asks
+    SHU_ReturnResult(SetString(retTestState, "question", ECSValue_GetString(UI_PLUGIN.functions.question(state->panel), nullptr)));
     SHU_ReturnResult(SetString(retTestState, "hour", state->hour[0] != '\0' ? state->hour : nullptr));
     SHU_ReturnResult(SetString(retTestState, "node", state->node));
     SHU_ReturnResult(SetString(retTestState, "opened", state->opened));

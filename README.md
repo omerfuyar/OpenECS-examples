@@ -7,7 +7,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c3_ui`: ui's controls, among them a field of several lines, a tree whose nodes are renamed in their rows, a scroll element that scrolls sideways, a popup of ui's elements whose rows show tooltips and drag onto the panel, and menus of the panel that the core shows, in Lua and in C, on the GPU; `preset_tiles.lua` shows lists with columns, a shelf and a long palette of colours, `preset_pixels.lua` draws them into pixels, and `preset_narrow.lua` shows them in narrow panels, where a row without the room goes on to a next line.
 - `c4_settings`: settings, from Lua and from C, their layers, for every tool or for one, their limits and checks of their own, and the warning for a value that a setting does not take.
 - `c5_services`: services, functions that plugins share.
-- `c6_keys`: keys that a plugin binds, for its panels, after the prefix and for the whole tool, the same key from two plugins, which neither runs until the preset binds it, a panel type's items in its menu, and texts that name functions in braces and show the keys that run them now, as the user's keyboard labels them.
+- `c6_keys`: keys that a plugin binds, for its panels, after the prefix and for the whole tool, the same key from two plugins, which neither runs until the preset binds it, a panel that asks for the next key press and says what the key runs, in Lua and in C, a panel type's items in its menu, and texts that name functions in braces and show the keys that run them now, as the user's keyboard labels them.
 - `c7_events`: events, from Lua and from C.
 - `c8_state`: a panel's saved state, which the session keeps. `preset_opened.lua` shows a panel of the tools that you opened, in Lua and in C.
 - `c9_drag_drop`: drag and drop between panels, and files from a file manager.
@@ -47,7 +47,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s22_viewer`: an image, a sound and a text in the viewer, each shown as its kind of file says; views of their own, a palette registered from Lua and a dump from C, with `UI_DESCRIBE`, which go when their plugin stops; image files that change while they are shown; and the plugin's buttons in the title bar.
 - `s23_console`: the console, with a program's output, links that a plugin gives an entry, from Lua and from C, and a command that opens files.
 - `s24_profiler`: the profiler, which measures each plugin, panel and step of the frames.
-- `s25_keys`: the key list, by the plugin that each key belongs to, which changes, removes and adds keys, as the user's keyboard labels them, and resolves two plugins' clash with Use this one.
+- `s25_keys`: the key list, by the plugin that each key belongs to, which changes, removes and adds keys, as the user's keyboard labels them, asks before it takes a key that runs something already, and resolves two plugins' clash with Use this one.
 - `s26_history`: history's undo and redo, and the History panel.
 - `s27_git`: the Git panel on a repository that its test makes: the changes as a tree, commits, pushes, pulls, branches and conflicts, `.gitignore`, the repository's settings and submodules, the files panel's marks, and a tool's handlers in C.
 - `s28_mcp`: a picture that an AI agent paints and looks at: functions, in Lua and in C, and files, which mcp serves; its tests talk to it as an agent does.

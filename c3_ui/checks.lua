@@ -1235,4 +1235,59 @@ return function(test, number, title)
   test.match({ state().rects.warn == nil, saved().ui and saved().ui.folds.notes }, { true, false }, "a closed section that ui keeps, in the saved state")
   test.click(at("notes:heading", 0.3))
   test.match({ state().rects.warn ~= nil, saved().ui == nil }, { true, true }, "the section open again")
+
+  -- a key element takes the next key press, also of a key that the tool runs something with: the core's prefix, and Tab with Ctrl. A key that runs
+  -- something after the prefix, where the element's scope says that its key works, is asked about first, under its row
+  local function asked()
+    local shown = state()
+    return { shown.shortcut, shown.question or false, shown.rects["shortcut:use"] ~= nil }
+  end
+
+  test.click(at("shortcut"))
+  test.key("Alt+W")
+  test.match(asked(), { "Alt+W", false, false }, "the prefix as a key")
+  test.click(at("shortcut"))
+  test.key("Ctrl+Tab")
+  test.match(asked(), { "Ctrl+Tab", false, false }, "Tab with Ctrl as a key")
+  test.click(at("shortcut"))
+  test.key("M")
+  test.match(asked(), { "Ctrl+Tab", 'M runs "Maximize".', true }, "a key that runs something after the prefix")
+  test.match(state().rects["shortcut:question"].y >= state().rects.shortcut.y + state().rects.shortcut.height, true, "the question under the row")
+
+  -- Escape, Cancel and a press elsewhere leave the key as it was, and another key comes in the place of the one that it asks about
+  test.key("Escape")
+  test.match(asked(), { "Ctrl+Tab", false, false }, "Escape")
+  test.click(at("shortcut"))
+  test.key("M")
+  test.click(at("shortcut:cancel"))
+  test.match(asked(), { "Ctrl+Tab", false, false }, "Cancel")
+  test.click(at("shortcut"))
+  test.key("M")
+  test.click(at("title"))
+  test.match(asked(), { "Ctrl+Tab", false, false }, "a press elsewhere")
+  test.click(at("shortcut"))
+  test.key("M")
+  test.key("Shift+R")
+  test.match(asked(), { "Ctrl+Tab", 'Shift+R runs "Reset layout".', true }, "another key that runs something")
+  test.key("K")
+  test.match(asked(), { "K", false, false }, "a key that runs nothing after the prefix")
+
+  -- Return and Use it here take it, and give the keys back to the element, so Return waits for another one
+  test.click(at("shortcut"))
+  test.key("M")
+  test.key("Return")
+  test.match(asked(), { "M", false, false }, "Return takes the key")
+  test.key("Return")
+  test.key("X")
+  test.click(at("shortcut:use"))
+  test.match(asked(), { "X", false, false }, "the question's button takes the key")
+  test.key("Return")
+  test.key("N")
+  test.match(asked(), { "N", false, false }, "the element has the keys again")
+
+  -- Tab leaves the element, and the key before it stays
+  test.click(at("shortcut"))
+  test.key("Tab")
+  test.key("Ctrl+B")
+  test.match(asked(), { "N", false, false }, "a key after Tab")
 end
