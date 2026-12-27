@@ -101,9 +101,43 @@ return function(test, plugin)
   test.dropText(x, y, "More words.")
   test.match(state().message, "The shelf has room for one dropped text.", "the panel shows why " .. plugin .. " refuses a text")
 
-  -- without the tool's functions, the panel renames by itself, and tells the tool of no click and no double click
+  -- the tool's entry stands in the menu of a file, among those that show it, and gets its path; for a file that is no text it opens a menu of its
+  -- own on the panel, and with several files chosen it is dimmed, as Open is
+  local function menu(i)
+    local mx, my = tile(i)
+    test.click(mx, my, 3)
+    test.wait()
+    local labels, enabled = {}, {}
+    for _, entry in ipairs(test.menu() or {}) do
+      labels[#labels + 1] = entry.label
+      enabled[entry.label or ""] = entry.enabled
+    end
+    return labels, enabled
+  end
+  assert(test.call("fs.write", folder .. "list.md", "- Dates\n"))
+  test.waitUntil(function()
+    return state().count == 5
+  end, 5, "the panel shows a file that is no text")
+  test.match(menu(2), { "New", "Open", "Show in file manager", "Make it the cover", "Rename", "Delete", "Show trash" }, plugin .. "'s entry in the menu")
+  test.choose("Make it the cover")
+  test.match(seen().cover, "bread.txt", plugin .. "'s entry gets the file")
+  menu(5)
+  test.choose("Make it the cover")
+  test.wait()
+  test.match({ seen().cover, test.menu()[1].label }, { "bread.txt", "Only a text can be the cover" }, plugin .. " opens a menu on the files panel")
+  test.key("Escape")
+  test.click(tile(1))
+  x, y = tile(2)
+  test.click(x, y, 1, "Ctrl")
+  local _, enabled = menu(2)
+  test.match({ enabled["Open"], enabled["Make it the cover"] }, { false, false }, "the entry is for one file")
+  test.key("Escape")
+
+  -- without the tool's functions, the panel renames by itself, tells the tool of no click and no double click, and its menu has no entry of the tool's
   test.click(tile(1))
   test.call(plugin .. ".stop")
+  test.match(menu(1), { "New", "Open", "Show in file manager", "Rename", "Delete", "Show trash" }, "the menu without " .. plugin)
+  test.key("Escape")
   test.click(tile(2))
   rename("bun.txt")
   test.match(exists("bun.txt"), true, "the panel renames by itself")

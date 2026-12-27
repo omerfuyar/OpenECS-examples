@@ -1,5 +1,5 @@
--- files.setHandlers and files.acceptDrops from Lua: the shelf plugin opens, chooses and renames the panel's files, adds a note to a delete's
--- question, and takes dropped text
+-- files.setHandlers, files.acceptDrops and files.setMenuEntry from Lua: the shelf plugin opens, chooses and renames the panel's files, adds a note to a
+-- delete's question, takes dropped text and adds an entry to a file's menu
 local checks = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "checks_handlers.lua")
 
 return {

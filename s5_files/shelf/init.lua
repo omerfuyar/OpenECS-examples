@@ -1,5 +1,6 @@
 -- A tool's side of the files panel: a shelf of texts, one of which is its cover. It tells files what it does with the files that the panel shows,
--- with files.setHandlers and files.acceptDrops (OpenECS-std DESIGN 29), whose functions files keeps and calls later. shelf_c does the same in C.
+-- with files.setHandlers, files.acceptDrops and files.setMenuEntry (OpenECS-std DESIGN 29), whose functions files keeps and calls later. shelf_c does the
+-- same in C.
 
 local ecs = require("ecs")
 local files = require("files")
@@ -47,6 +48,15 @@ local function drop(text, at)
   return written, why
 end
 
+-- the tool's entry in the menu of a file or a folder: a text becomes the cover, and for anything else a menu of the tool's says why it does not
+local function makeCover(path, panel)
+  if path:match("%.txt$") then
+    cover = path
+  else
+    panel:openMenu({ { label = "Only a text can be the cover", enabled = false } })
+  end
+end
+
 ecs.service.register({
   start = {
     sig = "void(string folder, string cover)",
@@ -56,6 +66,7 @@ ecs.service.register({
       files.setFolder(folder)
       files.setHandlers(choose, open, rename, deleteNote)
       files.acceptDrops("text", drop)
+      files.setMenuEntry("Make it the cover", "Put this text on the shelf's front", makeCover)
     end,
   },
   stop = {
@@ -64,6 +75,7 @@ ecs.service.register({
     fn = function()
       files.setHandlers()
       files.acceptDrops("text", nil)
+      files.setMenuEntry("Make it the cover", "", nil)
     end,
   },
   seen = {
