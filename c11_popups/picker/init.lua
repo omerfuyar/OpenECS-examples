@@ -111,7 +111,7 @@ local function openMenu(picker, rows, opener, anchor, closed)
   return menu
 end
 
--- every colour that the finder finds, by its name
+-- every colour that the finder finds, by its name; Delete in it takes one out
 local COLORS = {}
 
 for _, rows in ipairs({ CHOICES, MORE }) do
@@ -126,8 +126,8 @@ end
 local FIND_WIDTH = 220
 
 -- opens the finder below the title bar's field Find a colour, or at the panel's corner when the title bar does not show it: a menu that
--- takes typed text, which shows the colours whose names hold it; Up and Down choose one, Return or a click takes it, Backspace takes a
--- character off
+-- takes typed text, which shows the colours whose names hold it; Up and Down choose one, Return or a click takes it, Delete forgets it, after
+-- asking, and Backspace takes a character off
 local function openFinder(picker)
   local query, chosen = "", 1
   local finder ---@type ecs.Popup the finder, which its functions use once it is open
@@ -154,6 +154,20 @@ local function openFinder(picker)
       picker.color = row[2]
       picker.panel:redraw()
       finder:close()
+    end
+  end
+
+  -- the finder stays open while it asks: the core hides it, so it does not cover the question, and shows it again after the answer
+  local function forget(row)
+    if row and ecs.dialog.showMessage("Forget a colour", ("Take %s out of the finder?"):format(row[1]), { "Forget", "Keep" }) == 1 then
+      for i, color in ipairs(COLORS) do
+        if color == row then
+          table.remove(COLORS, i)
+          break
+        end
+      end
+
+      find()
     end
   end
 
@@ -199,6 +213,8 @@ local function openFinder(picker)
         finder:redraw()
       elseif event.type == "keyDown" and event.key == "Return" then
         take(found[chosen])
+      elseif event.type == "keyDown" and event.key == "Delete" then
+        forget(found[chosen])
       elseif event.type == "pointerUp" then
         take(found[math.floor(event.y / picker.scale / ROW)])
       end

@@ -64,6 +64,7 @@ struct Picker
 };
 
 static Picker *PICKERS[PICKER_MAX]; // the open pickers, so the finder opens for the focused one, or the first
+static ECSColor PICKER_FORGOTTEN;   // the colour that Delete took out of the finder last, which it finds no more, or 0
 static ECSPlugin PICKER_PLUGIN;     // the plugin, which adds its items
 
 static void PickerMenuDraw(void *data, ECSSurface *surface)
@@ -268,7 +269,7 @@ static void PickerFindColors(PickerFinder *finder)
     {
         for (usz i = 0; i < counts[list]; i++)
         {
-            if (lists[list][i].color != 0 && PickerHolds(lists[list][i].label, finder->query))
+            if (lists[list][i].color != 0 && lists[list][i].color != PICKER_FORGOTTEN && PickerHolds(lists[list][i].label, finder->query))
             {
                 finder->found[finder->count++] = &lists[list][i];
             }
@@ -319,6 +320,27 @@ static void PickerTake(PickerFinder *finder, i32 index)
     }
 }
 
+/// @brief Takes a colour found out of the finder, after asking. The finder stays open: the core hides it while the dialog waits, so it does not cover the question.
+static void PickerForget(PickerFinder *finder, i32 index)
+{
+    static const char *const BUTTONS[] = {"Forget", "Keep"};
+    usz button = 1;
+
+    if (index < 0 || (usz)index >= finder->count)
+    {
+        return;
+    }
+
+    char question[64];
+    snprintf(question, sizeof(question), "Take %s out of the finder?", finder->found[index]->label);
+
+    if (ECSDialog_ShowMessage("Forget a colour", question, BUTTONS, 2, &button) == SHUResult_Ok && button == 0)
+    {
+        PICKER_FORGOTTEN = finder->found[index]->color;
+        PickerFindColors(finder);
+    }
+}
+
 static void PickerFinderEvent(void *data, const ECSPanelEvent *event)
 {
     PickerFinder *finder = data;
@@ -351,6 +373,10 @@ static void PickerFinderEvent(void *data, const ECSPanelEvent *event)
     else if (event->type == ECSPanelEventType_KeyDown && strcmp(event->key.name, "Return") == 0)
     {
         PickerTake(finder, finder->chosen);
+    }
+    else if (event->type == ECSPanelEventType_KeyDown && strcmp(event->key.name, "Delete") == 0)
+    {
+        PickerForget(finder, finder->chosen);
     }
     else if (event->type == ECSPanelEventType_PointerUp)
     {
