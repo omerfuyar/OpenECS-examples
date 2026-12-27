@@ -62,6 +62,16 @@ return {
       test.click(x, y, 1, "Shift")
       test.match({ state().chosen, state().first }, { { 3, 4, 5, 6 }, 3 }, "Shift chooses those between in " .. name)
 
+      -- a press on what is chosen already is one more press, but no change; a press on the shelf, beside its tiles, keeps two presses from being a double click
+      local presses, changes = state().presses, state().changes
+      local besides = state().rects.shelf
+      for i, step in ipairs({ { 6, "Shift", 0 }, { 3, nil, 1 }, { 3, nil, 1 }, { 5, "Shift", 2 }, { 5, "Shift", 2 }, { 5, "Ctrl", 3 } }) do
+        test.click(panel.x + besides.x + besides.width - 3, panel.y + besides.y + besides.height - 3)
+        x, y = middle("palette:" .. step[1])
+        test.click(x, y, 1, step[2])
+        test.match({ state().presses - presses, state().changes - changes }, { i, step[3] }, ("press %d on the palette in %s"):format(i, name))
+      end
+
       -- the chosen tile stays in view as Down goes on, and the rows that are far away are not built
       test.click(middle("palette:3"))
       local steps = math.floor((1000 - 3) / columns)

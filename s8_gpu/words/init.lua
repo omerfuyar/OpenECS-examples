@@ -7,6 +7,9 @@ local gpu = require("gpu")
 
 local STYLES = { "", "italic", "bold italic", "underline", "italic strike" }
 
+-- a font made for this example, whose two signs have colours of their own, as an emoji's: a red heart with a half clear shine, and a half clear blue diamond
+local COLORS = draw.font(ecs.plugin.folder .. "colors.ttf")
+
 ---@param by table draw or gpu
 ---@param surface ecs.Surface
 local function picture(by, surface)
@@ -17,6 +20,11 @@ local function picture(by, surface)
   end
 
   by.text(surface, draw.font("ui"), "Two\nlines", 8, 160, 14, "#A3BE8C99")
+
+  -- the signs keep their colours, and take only how clear the text's colour is
+  by.fill(surface, 190, 160, 90, 36, "#FFFFFF")
+  by.text(surface, COLORS, "♥◆", 192, 160, 24, "text")
+  by.text(surface, COLORS, "♥◆", 236, 160, 24, "#00000080")
 
   -- rectangles side by side meet, at any scale, as each edge goes to a whole pixel
   for i = 0, 9 do

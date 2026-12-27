@@ -17,7 +17,8 @@ Tiles.__index = Tiles
 function Tiles.create(panel)
   panel:acceptDrops({ "example.color" })
   -- the numbers of the shelf's colours, in its order, and the chosen one's place; and the numbers of those chosen in the palette, the first in front
-  return setmetatable({ panel = panel, shelf = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, place = 1, chosen = {}, scale = 1 }, Tiles)
+  -- how many presses and arrows chose in the palette, and how many of them chose something else
+  return setmetatable({ panel = panel, shelf = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, place = 1, chosen = {}, presses = 0, changes = 0, scale = 1 }, Tiles)
 end
 
 local function colorOf(number)
@@ -29,8 +30,11 @@ local function tile(id, number)
   return ui.column({ id = id, padding = 3 }, { ui.column({ height = 24, background = colorOf(number) }) })
 end
 
--- onSelect gets how a press chose: alone, with Ctrl, or with Shift, which gives the items from the one chosen first to the pressed one
+-- onSelect gets how a press chose: alone, with Ctrl, or with Shift, which gives the items from the one chosen first to the pressed one. It runs also for
+-- a press on what is chosen already
 function Tiles:choose(number, how, between)
+  local was = table.concat(self.chosen, " ")
+
   if how == "range" then
     self.chosen = between
   elseif how == "toggle" then
@@ -48,6 +52,9 @@ function Tiles:choose(number, how, between)
   else
     self.chosen = { number }
   end
+
+  self.presses += 1
+  self.changes += table.concat(self.chosen, " ") ~= was and 1 or 0
 end
 
 -- a colour of the shelf dropped before or after another one, at its left or its right half, stands there
@@ -102,8 +109,8 @@ function Tiles:view(surface)
   })
 end
 
--- what a test reads of the panel: the choices, which list has the keys, how many tiles of the palette are built, and where tiles are, in pixels: the
--- lists' first ones, and the one chosen first
+-- what a test reads of the panel: the choices, how often the palette's was pressed and changed, which list has the keys, how many tiles of the palette
+-- are built, and where tiles are, in pixels: the lists' first ones, and the one chosen first
 function Tiles:testState()
   local rects, chosen, ids = {}, {}, { "shelf", "palette", "palette:" .. (self.chosen[1] or 1) }
 
@@ -123,7 +130,7 @@ function Tiles:testState()
 
   table.sort(chosen)
   return {
-    shelf = self.shelf, place = self.place, chosen = chosen, first = self.chosen[1], built = self.built, rects = rects,
+    shelf = self.shelf, place = self.place, chosen = chosen, first = self.chosen[1], presses = self.presses, changes = self.changes, built = self.built, rects = rects,
     -- whether an element, or one in it, has the keys
     keys = ui.hasKeys(self.panel, "shelf") and "shelf" or ui.hasKeys(self.panel, "palette") and "palette" or nil,
   }
