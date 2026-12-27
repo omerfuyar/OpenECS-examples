@@ -99,6 +99,43 @@ return {
       local shelf = rects.shelf
       test.click(panel.x + shelf.x + shelf.width - 3, panel.y + shelf.y + shelf.height - 3)
       test.match({ state().place, state().keys }, { 1, "shelf" }, "a press beside the tiles in " .. name)
+
+      -- a tile dragged to the bottom edge of a shelf with more tiles than it shows scrolls it while it rests there, and lands at the end; at the top
+      -- edge the shelf scrolls back
+      test.click(middle("palette:" .. state().first))
+      for _ = 1, 21 do
+        test.key("Return")
+      end
+      test.wait()
+      local count = #state().shelf
+      shelf = state().rects.shelf
+      local function shown(number)
+        local tile = state().rects["shelf:" .. number]
+        return tile.y >= shelf.y and tile.y + tile.height <= shelf.y + shelf.height
+      end
+      -- the shelf shows the place chosen last until the wheel moves it
+      test.wheel(panel.x + shelf.x + 20, panel.y + shelf.y + 20, 20)
+      test.wait()
+      test.match({ shown(1), shown(count) }, { true, false }, "the last tile is out of view in " .. name)
+      x1, y1 = middle("shelf:1")
+      local bottom = panel.y + shelf.y + shelf.height - 6
+      test.press(x1, y1)
+      test.move(x1 + 20, y1)
+      test.move(x1, bottom)
+      test.waitUntil(function()
+        return shown(count)
+      end, 5)
+      test.match(shown(1), false, "the edge scrolled the first tile out of view in " .. name)
+      test.move(x1, panel.y + shelf.y + 6)
+      test.waitUntil(function()
+        return shown(1)
+      end, 5)
+      test.move(x1, bottom)
+      test.waitUntil(function()
+        return shown(count)
+      end, 5)
+      test.release(x1, bottom)
+      test.match(state().place > count - 4, true, "the tile lands in the last row in " .. name .. ", at " .. state().place)
     end
 
     -- at another scale the panel is fewer units wide, so fewer columns fit, and the palette still shows what it showed at its top
