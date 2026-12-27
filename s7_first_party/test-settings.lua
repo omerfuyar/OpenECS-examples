@@ -56,16 +56,35 @@ return {
     test.key(",")
     assert(window(test), "the settings window is open")
 
-    -- settings are listed by name; the window's keys choose one
-    for _ = 1, 100 do
-      local selected = window(test).test.selected
+    -- an owner's settings are listed in the order that it declared them: the core puts first what users look for most, and its colours last
+    local listed = {}
+    test.call("settings.show", "ecs.theme")
 
-      if selected == "shapes.color" then
-        break
-      end
-
-      test.key(selected < "shapes.color" and "Down" or "Up")
+    for i = 1, 5 do
+      listed[i] = window(test).test.selected
+      test.key("Down")
     end
+
+    test.match(listed, { "ecs.theme", "ecs.font", "ecs.fontSize", "ecs.scale", "ecs.windowWidth" }, "the core's first settings")
+    test.call("settings.show", "ecs.colorBackground")
+    test.key("Up")
+    test.match(window(test).test.selected:match("^ecs%.color") == nil, true, "a setting that is no colour stands above the first colour")
+    test.call("settings.show", "ecs.colorInfo")
+    test.key("Down")
+    test.match(window(test).test.selected:match("^ecs%.") == nil, true, "the last colour ends the core's settings")
+
+    -- the window's keys go from one section to the next, and choose a setting of any
+    local function reach(key)
+      for _ = 1, 100 do
+        if window(test).test.selected == "shapes.color" then
+          return true
+        end
+
+        test.key(key)
+      end
+    end
+
+    test.match(reach("Down") or reach("Up"), true, "the keys reach shapes.color")
 
     -- Return edits the value: a colour's opens its picker, as in every panel, whose field Tab reaches; the colour is typed there as an input
     -- method gives text, and Return sets it
