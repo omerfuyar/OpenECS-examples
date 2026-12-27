@@ -94,6 +94,22 @@ static bool ShelfDrop(const ECSValue *data, const char *folder, const char **ret
     return SHELF.full;
 }
 
+// the tool's entry in the menu of a file or a folder: a text becomes the cover, and for anything else a menu of the tool's says why it does not
+static void ShelfMakeCover(const char *path, ECSPanel panel)
+{
+    usz length = strlen(path);
+
+    if (length >= 4 && strcmp(path + length - 4, ".txt") == 0)
+    {
+        snprintf(SHELF.cover, sizeof(SHELF.cover), "%s", path);
+        return;
+    }
+
+    const ECSMenuEntry entry = {.label = "Only a text can be the cover", .disabled = true};
+    SHUResult result = ECSPanel_OpenMenu(panel, &entry, 1);
+    (void)ECS_Check(SHELF.plugin, result == SHUResult_Ok, "The shelf's menu does not open: %s", SHUResult_String(result));
+}
+
 static void ShelfStart(const char *folder, const char *cover)
 {
     snprintf(SHELF.folder, sizeof(SHELF.folder), "%s", folder);
@@ -104,12 +120,14 @@ static void ShelfStart(const char *folder, const char *cover)
     SHELF.files.setFolder(folder);
     SHELF.files.setHandlers(ShelfChoose, ShelfOpen, ShelfRename, ShelfDeleteNote);
     SHELF.files.acceptDrops("text", ShelfDrop);
+    SHELF.files.setMenuEntry("Make it the cover", "Put this text on the shelf's front", ShelfMakeCover);
 }
 
 static void ShelfStop(void)
 {
     SHELF.files.setHandlers(nullptr, nullptr, nullptr, nullptr);
     SHELF.files.acceptDrops("text", nullptr);
+    SHELF.files.setMenuEntry("Make it the cover", "", nullptr);
 }
 
 static SHUResult ShelfTell(ECSValue *retSeen)
