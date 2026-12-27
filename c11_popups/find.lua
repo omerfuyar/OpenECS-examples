@@ -1,6 +1,7 @@
 -- checks of the finder that the tests of the picker in Lua and in C share: the title bar shows the field Find a colour at its right, before
 -- the window buttons, with its keys; a click on it opens the finder below it, which takes typed text, as a panel's field does, and shows
--- the colours whose names hold it; Return takes the chosen one; Ctrl+F opens it too. fn is the function of the field, picker.find or picker_c.find
+-- the colours whose names hold it; Return takes the chosen one; Ctrl+F opens it too; and Delete asks before it takes one out, which hides the
+-- finder until the answer. fn is the function of the field, picker.find or picker_c.find
 return function(test, fn)
   local field, minimize
 
@@ -38,6 +39,27 @@ return function(test, fn)
   test.text("bl")
   test.match(test.menu(), { { label = "Blue" } }, "text typed after Ctrl+F reaches the finder")
   test.match(#test.menu(), 1)
+
+  -- Delete asks with a message dialog, which the finder does not cover: it is off the screen until the answer, then takes typing again. Escape
+  -- keeps the colour, and Return takes it out
+  local place = test.popup(1)
+  local x, y = place.x + place.width - 10, place.y + 5
+  local color = test.pixel(x, y)
+  test.key("Delete")
+  test.match(test.dialog(), { title = "Forget a colour", message = "Take Blue out of the finder?" }, "Delete asks")
+  test.match({ (pcall(test.popup, 1)), test.pixel(x, y) ~= color }, { false, true }, "the finder is off the screen while the dialog waits")
+  test.key("Escape")
+  test.match(test.dialog(), nil, "Escape answers")
+  test.match({ test.popup(1), test.pixel(x, y) }, { place, color }, "the finder shows again, where it was")
+  test.match(test.menu(), { { label = "Blue" } }, "and keeps the colour")
+  test.key("Delete")
+  test.key("Return")
+  test.match({ test.dialog() == nil, #test.menu() }, { true, 0 }, "Return takes the colour out")
+  test.key("Backspace")
+  test.key("Backspace")
+  test.match(#test.menu(), 5, "the others stay")
+  test.text("re")
+  test.match(#test.menu(), 2, "the finder takes typing after a question")
   test.key("Escape")
   assert(not pcall(test.popup, 1), "Escape closed the finder")
 

@@ -12,7 +12,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c8_state`: a panel's saved state, which the session keeps. `preset_opened.lua` shows a panel of the tools that you opened, in Lua and in C.
 - `c9_drag_drop`: drag and drop between panels, and files from a file manager.
 - `c10_text_input`: typed text and input methods.
-- `c11_popups`: popups, a menu and its submenu, and a finder that a field in the title bar opens and that takes typing, in Lua and in C; the title bar's menus that the preset names, filled by the plugin's items in groups, with a submenu made when it opens and a label and a state that functions give.
+- `c11_popups`: popups, a menu and its submenu, and a finder that a field in the title bar opens, that takes typing and that asks with a message dialog before it forgets a colour, in Lua and in C; the title bar's menus that the preset names, filled by the plugin's items in groups, with a submenu made when it opens and a label and a state that functions give.
 - `c12_sketch`: a whole tool, `sketch_c` in C and `sketch_lua` in Lua, which do the same things.
 - `c13_workers`: workers, Lua scripts on threads of their own, here four that count primes at once while the panel stays free.
 - `c14_structs`: structs, plain data of a C plugin that Lua uses as cdata of its own type, with fields, methods and operators.
