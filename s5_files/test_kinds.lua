@@ -100,6 +100,10 @@ return {
     test.key("Return")
     test.wait()
     test.match(state().message, "lists are written by hand, not made as groceries", "the panel says why the list was not made")
+    test.match(state().naming ~= nil, true, "and the field stays, with what was typed")
+    test.key("Escape")
+    test.wait()
+    test.match(state().naming, nil, "until Escape")
 
     -- C code cannot be stopped in the middle, so a misuse from C, here a second opener for notes' kind, disables the plugin whose callback
     -- made it (OpenECS DESIGN 1.4); its kind, and what it gives other kinds, go when it stops
