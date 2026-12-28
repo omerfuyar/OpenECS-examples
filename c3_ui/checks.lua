@@ -136,10 +136,9 @@ return function(test, number, title)
   local function looks()
     local colors = {}
     for _, id in ipairs({ "both", "bothSwitch" }) do
-      for _, across in ipairs({ 0.2, 0.5, 0.8 }) do
-        for _, down in ipairs({ 0.3, 0.5, 0.7 }) do
-          colors[#colors + 1] = test.pixel(at(id, across, down))
-        end
+      -- along the middle, which the dash fills and the check mark crosses, so they differ at any place of the box between two pixels
+      for tenth = 1, 9 do
+        colors[#colors + 1] = test.pixel(at(id, tenth / 10))
       end
     end
     return { box = table.concat(colors, " ", 1, 9), switch = table.concat(colors, " ", 10, 18) }
