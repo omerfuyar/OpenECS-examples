@@ -27,7 +27,7 @@ return {
     test.match(kind("apples.txt"), { name = "notes", label = "Note", icon = "fileText", color = "#98c379", opens = true, makes = true, folder = "" }, "notes' kind")
     -- the kind whose folder holds the file and is the longest wins
     test.match(kind("fruit/kiwi.txt"), { name = "notes" }, "a note in fruit")
-    test.match(kind("fruit/dried/dates.txt"), { name = "notes.dried", folder = "fruit/dried/", color = "accent", opens = true, makes = false }, "a dried note")
+    test.match(kind("fruit/dried/dates.txt"), { name = "notes.dried", folder = "fruit/dried/", color = "accent", opens = true, makes = true }, "a dried note")
     -- a kind of folders holds the folders directly inside its folder, whose paths end with a slash
     test.match(kind("fruit/dried/"), { name = "notes.basket", folders = true, icon = "folderPackage" }, "a basket")
     test.match({ kind("fruit/dried/deep/"), kind("fruit/"), kind("fruit/dried") }, {}, "no kind for a folder deeper, the folder itself, or a file")
@@ -93,7 +93,7 @@ return {
     for _, entry in ipairs(test.menu()) do
       labels[#labels + 1] = entry.label
     end
-    test.match(labels, { "Folder", "List", "Note", "File" }, "New's kinds")
+    test.match(labels, { "Folder", "List", "Note", "Dried note", "File" }, "New's kinds")
     test.choose("List")
     test.wait()
     test.text("groceries")

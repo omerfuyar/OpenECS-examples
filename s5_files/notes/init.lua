@@ -40,10 +40,12 @@ fs.registerKind({ name = "notes", label = "Note", extensions = { "txt" }, icon =
   return fs.write(files.folder() .. path .. ".txt", "A new note.\n")
 end)
 -- a kind with a folder holds the files under it alone, and beats a kind without one, as the longest folder wins: the dried notes are in the
--- accent, and New does not offer them, as they have no make
-fs.registerKind({ name = "notes.dried", label = "Dried note", extensions = { "txt" }, folder = "fruit/dried/", icon = "fileText", color = "accent" }, open)
+-- accent. New makes its files there: chosen in another folder, it asks for the name in the nearest fruit/dried/, so make gets a path in it
+fs.registerKind({ name = "notes.dried", label = "Dried note", extensions = { "txt" }, folder = "fruit/dried/", icon = "fileText", color = "accent" }, open, function(path)
+  return fs.write(files.folder() .. path .. ".txt", "A dried note.\n")
+end)
 -- a kind of files by their names: a file named shopping.txt, in any folder, is a shopping note, before notes' kind of its ending, and before
--- the dried notes' kind, whose folder is nearer
+-- the dried notes' kind, whose folder is nearer; New does not offer it, as it has no make
 fs.registerKind({ name = "notes.shopping", label = "Shopping note", names = { "shopping.txt" }, icon = "fileData" })
 -- a kind of folders holds the folders directly inside its folder; kindOf tells a folder by the slash at its path's end
 fs.registerKind({ name = "notes.basket", label = "Basket", folders = true, folder = "fruit/", icon = "folderPackage" })
