@@ -1,5 +1,6 @@
 -- a session whose preset added panels since it was saved takes them, each beside its neighbour in the preset, and keeps the user's layout; a panel that
--- the preset had then, which the user closed, stays closed; a workspace that the preset added comes after the session's (OpenECS DESIGN 13.5)
+-- the preset had then, which the user closed, stays closed; a workspace that the preset added comes after the session's, and no new panel takes the
+-- number of one that the session has (OpenECS DESIGN 13.5)
 return {
   session = "saved/merged.lua",
   run = function(test)
@@ -19,6 +20,15 @@ return {
     test.match({ types(main[1]), types(main[2]), types(main[3]) }, { { "marks.panel", "launcher.list" }, { "panels.list" }, { "marks.panel" } },
       "the panels that the preset added, beside the marks")
     test.match(main[1].panels[1].state, { dots = { 10, 10 } }, "the user's dots")
+
+    -- the user's panels keep their numbers, and the new ones, though the first stands before the second mark, take numbers of their own
+    test.match({ main[1].panels[1].id, main[3].panels[1].id }, { 1, 2 }, "the marks' numbers")
+    local numbers = {}
+    for i, panel in ipairs(test.panels()) do
+      numbers[i] = panel.id
+    end
+    table.sort(numbers)
+    test.match(numbers, { 1, 2, 3, 4, 5 }, "every panel's number, each of one panel")
 
     -- the plugin list, which the user closed, stays closed, and Extra comes after Main
     test.match({ #session.workspaces, session.workspaces[2].name }, { 2, "Extra" }, "the workspace that the preset added")
