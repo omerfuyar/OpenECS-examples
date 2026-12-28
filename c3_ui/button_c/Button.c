@@ -6,6 +6,7 @@
 #include "ui.h" // ui's functions and macros; it includes OpenECS.h
 
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -80,10 +81,10 @@ static char FILE_IDS[FILE_COUNT][16];
 static char FILE_LABELS[FILE_COUNT][24];
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
+static const char *const IDS[] = {"title", "button", "twice", "tab", "sound", "dark", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:3", "table:title:name", "table:title:price", "graph", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans",
-                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12",
+                                  "countRow", "resetCount", "placeRow", "placeX", "placeY", "both", "bothSwitch", "bothPlaces", "bothSlide", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12",
                                   "shortcut", "shortcut:question", "shortcut:use", "shortcut:cancel"};
 
 static const char *const NOTE = "Tab gives the keys to the next control and Shift+Tab to the one before. Return or Space presses the control that has them, "
@@ -102,17 +103,18 @@ typedef struct Controls
     bool sound;
     bool dark;
     f64 volume;
-    f64 kept;            // the volume that the slider's drag ended on
-    bool volumeDragging; // whether a drag gave the volume's last change
-    bool countDragging;  // whether a drag sideways gave the count's last change
-    i32 size;            // the chosen size's number in SIZES, from 1
-    i32 fruit;           // the chosen fruit's number in FRUITS, from 1
-    i32 fruitChanges;    // the times the user chose another fruit in the dropdown
-    i32 listChanges;     // the times a press chose another item of the list
-    i32 item;            // the chosen item's number in ITEMS, from 1
-    i32 snack;           // the chosen snack's number in SNACKS, from 1
-    char basket[32];     // the basket's name, chosen in the dropdown's own menu
-    char shortcut[32];   // a key after the core prefix
+    f64 kept;              // the volume that the slider's drag ended on
+    bool volumeDragging;   // whether a drag gave the volume's last change
+    const char *cancelled; // the id of the control whose drag Escape ended last, or nullptr
+    bool countDragging;    // whether a drag sideways gave the count's last change
+    i32 size;              // the chosen size's number in SIZES, from 1
+    i32 fruit;             // the chosen fruit's number in FRUITS, from 1
+    i32 fruitChanges;      // the times the user chose another fruit in the dropdown
+    i32 listChanges;       // the times a press chose another item of the list
+    i32 item;              // the chosen item's number in ITEMS, from 1
+    i32 snack;             // the chosen snack's number in SNACKS, from 1
+    char basket[32];       // the basket's name, chosen in the dropdown's own menu
+    char shortcut[32];     // a key after the core prefix
     f64 count;
     f64 ratio;  // a number shown with 2 digits after the point
     f64 placeX; // two numbers that share a property
@@ -123,6 +125,8 @@ typedef struct Controls
     UiStop ramp[8];    // a gradient's stops, their count, and the chosen one's number, from 1, 0 for none
     i32 rampCount;
     i32 rampChosen;
+    UiStop rampKept[8]; // the stops that the last edit ended on, which Escape puts back
+    i32 rampKeptCount;
     i32 tab;      // the chosen tab's number in TABS, from 1
     i32 tool;     // the chosen tool's number in TOOLS, from 1
     i32 selected; // the list's chosen item, from 1
@@ -183,7 +187,7 @@ static SHUResult ControlsCreate(ECSPanel panel, const ECSValue *savedState, u32 
         return SHUResult_ErrAllocation;
     }
 
-    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .basket = "Small", .shortcut = "B", .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .selected = 1, .node = "readme", .nodesChosen[NODE_README] = true, .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true, .picture = "holiday.png", .typed = "holiday.png"};
+    *state = (Controls){.panel = panel, .scale = 1.0f, .dark = true, .volume = 0.5, .kept = 0.5, .size = 2, .fruit = 1, .item = 1, .snack = 1, .basket = "Small", .shortcut = "B", .tab = 1, .tool = 1, .count = 3, .ratio = 2.0 / 3.0, .placeX = 128.25, .placeY = -1234.567, .fade = {{0.0, 0.0}, {1.0, 1.0}}, .fadeCount = 2, .ramp = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampCount = 2, .rampKept = {{0.0, "#000000FF"}, {1.0, "#FFFFFFFF"}}, .rampKeptCount = 2, .selected = 1, .node = "readme", .nodesChosen[NODE_README] = true, .sort = "name", .ascending = true, .tint = "#3366CC", .colors = true, .picture = "holiday.png", .typed = "holiday.png"};
     *retState = state;
 
     // the panel takes the tree's nodes and the finder's fruits that are dragged onto it, as data of the core's drag and drop
@@ -833,8 +837,11 @@ static void DescribeOptions(Controls *controls)
     // a section with .fold = UI_FALSE is a box whose heading does not fold
     UI_SECTION(nullptr, "Options", .id = "options", .fold = UI_FALSE)
     {
-        UI_TOGGLE(&controls->sound, .id = "sound", .label = "Sound");
-        UI_TOGGLE(&controls->dark, .id = "dark", .label = "Dark", .look = "switch");
+        UI_ROW(.gap = 16)
+        {
+            UI_TOGGLE(&controls->sound, .id = "sound", .label = "Sound");
+            UI_TOGGLE(&controls->dark, .id = "dark", .label = "Dark", .look = "switch");
+        }
 
         UI_ROW(.style = &LABELED)
         {
@@ -842,9 +849,17 @@ static void DescribeOptions(Controls *controls)
             // UI_SLIDER_DRAG also writes whether a drag gave the change, as a tool shows a dragged value at once
             bool dragging = false;
 
-            if (UI_SLIDER_DRAG(&controls->volume, &dragging, .id = "volume", .step = 0.1, .grow = 1))
+            if (UI_SLIDER_DRAG(&controls->volume, &dragging, .id = "volume", .step = 0.1, .grow = 1, .onCancel = true))
             {
                 controls->volumeDragging = dragging;
+            }
+
+            // with .onCancel, UI_CANCELLED tells that Escape ended a drag, and the plugin puts the old value back
+            if (UI_CANCELLED("volume"))
+            {
+                controls->volume = controls->kept;
+                controls->cancelled = "volume";
+                ECSPanel_Redraw(controls->panel);
             }
 
             // UI_SUBMITTED tells when a drag of the slider ended, as a tool keeps one change for it
@@ -930,6 +945,41 @@ static void DescribeOptions(Controls *controls)
             UI_NUMBER(&controls->placeY, .id = "placeY");
         }
 
+        // one control of several things, as of the things that are chosen: here of Sound and Dark, and of the two numbers above. While one of the
+        // two is on, .mixed shows a dash, or the switch's knob in the middle, and a click then turns both on; and while the two numbers differ,
+        // NAN gives an empty field and a slider without a knob, until the user types or presses one number for both
+        UI_PROPERTY("Both")
+        {
+            bool both = controls->sound && controls->dark;
+            const UiFlag mixed = controls->sound != controls->dark ? UI_TRUE : UI_FALSE;
+            f64 place = controls->placeX == controls->placeY ? controls->placeX : NAN;
+            bool changed = UI_TOGGLE(&both, .id = "both", .mixed = mixed);
+            changed = UI_TOGGLE(&both, .id = "bothSwitch", .look = "switch", .mixed = mixed) || changed;
+            UI_NUMBER(&place, .id = "bothPlaces", .min = -200, .max = 1e9, .onCancel = true);
+            UI_SLIDER(&place, .id = "bothSlide", .min = -200, .max = 200, .step = 1);
+
+            // the controls above were described before the change came, so the panel draws again to show it
+            if (changed)
+            {
+                controls->sound = both;
+                controls->dark = both;
+                ECSPanel_Redraw(controls->panel);
+            }
+
+            if (UI_CANCELLED("bothPlaces"))
+            {
+                controls->cancelled = "bothPlaces";
+            }
+
+            // Escape during the drag of a slider that had no value gives NAN back
+            if ((UI_SUBMITTED("bothPlaces") || UI_SUBMITTED("bothSlide")) && !isnan(place))
+            {
+                controls->placeX = place;
+                controls->placeY = place;
+                ECSPanel_Redraw(controls->panel);
+            }
+        }
+
         // a curve through points, as many as the array holds: a press on the empty part adds a point and drags it, a double click takes one
         // away, the chosen point's handle sets its slope, and a right click on a point opens a menu of its blend and its slope; UI_CURVE_DRAG
         // writes the points, with their blends and slopes, and whether a drag gave them; lines divide its field into 7 columns across and 2 rows up
@@ -949,7 +999,21 @@ static void DescribeOptions(Controls *controls)
         UI_ROW(.style = &LABELED)
         {
             UI_TEXT("Ramp");
-            UI_GRADIENT(controls->ramp, &controls->rampCount, (i32)COUNT(controls->ramp), &controls->rampChosen, .id = "ramp", .grow = 1);
+            UI_GRADIENT(controls->ramp, &controls->rampCount, (i32)COUNT(controls->ramp), &controls->rampChosen, .id = "ramp", .grow = 1, .onCancel = true);
+
+            if (UI_SUBMITTED("ramp"))
+            {
+                memcpy(controls->rampKept, controls->ramp, sizeof(controls->ramp));
+                controls->rampKeptCount = controls->rampCount;
+            }
+
+            if (UI_CANCELLED("ramp"))
+            {
+                memcpy(controls->ramp, controls->rampKept, sizeof(controls->ramp));
+                controls->rampCount = controls->rampKeptCount;
+                controls->cancelled = "ramp";
+                ECSPanel_Redraw(controls->panel);
+            }
         }
 
         // a section's heading shows and hides what is below it, at a click, which UI_SECTION writes into the bool, as UI_TOGGLE does
@@ -1243,6 +1307,8 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     SHU_ReturnResult(SetNumber(retTestState, "doubled", state->doubled));
     SHU_ReturnResult(SetNumber(retTestState, "untaken", state->untaken));
     SHU_ReturnResult(SetBool(retTestState, "sound", state->sound));
+    SHU_ReturnResult(SetBool(retTestState, "dark", state->dark));
+    SHU_ReturnResult(SetString(retTestState, "cancelled", state->cancelled));
     SHU_ReturnResult(SetNumber(retTestState, "volume", state->volume));
     SHU_ReturnResult(SetNumber(retTestState, "kept", state->kept));
     SHU_ReturnResult(SetBool(retTestState, "volumeDragging", state->volumeDragging));

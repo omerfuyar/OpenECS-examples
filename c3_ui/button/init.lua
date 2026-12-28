@@ -117,12 +117,12 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
   "In a field, Home and End move the cursor to its start and end, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste."
 
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
-local IDS = { "title", "button", "twice", "tab", "sound", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow", "tree:main", "tree:readme:star",
+local IDS = { "title", "button", "twice", "tab", "sound", "dark", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:3", "table:title:name", "table:title:price", "graph", "about",
   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans", "fits", "fitsColumn", "overflows", "overflowsColumn", "overflowsText", "fitsText", "fills", "fillsBar", "outer", "inner", "innerFirst",
-  "countRow", "resetCount", "placeRow", "placeX", "placeY", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12",
+  "countRow", "resetCount", "placeRow", "placeX", "placeY", "both", "bothSwitch", "bothPlaces", "bothSlide", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12",
   "shortcut", "shortcut:question", "shortcut:use", "shortcut:cancel" }
 
 -- a text that wraps into many lines, as wide as a scroll of the Controls tab lets it be: beside a scroll's bar, it takes more of them
@@ -349,6 +349,27 @@ function Controls:view(surface)
   local function set(key)
     return function(value)
       self[key] = value
+    end
+  end
+
+  -- onCancel runs when Escape ends a drag, in place of giving onSubmit the value that the drag started from; the panel kept none of the drag's here,
+  -- so there is nothing to put back
+  local function cancelled(id)
+    return function()
+      self.cancelled = id
+    end
+  end
+
+  local function setBoth(on)
+    self.sound, self.dark = on, on
+  end
+
+  -- the number of both places, nil while they differ; Escape during the drag of a slider that had no value gives nil back
+  local place = self.placeX == self.placeY and self.placeX or nil
+
+  local function setPlaces(value)
+    if value then
+      self.placeX, self.placeY = value, value
     end
   end
 
@@ -636,8 +657,10 @@ function Controls:view(surface)
       }),
     -- a section with fold = false is a box whose heading does not fold
     }) or ui.section("Options", { id = "options", fold = false }, {
-      ui.toggle(self.sound, { id = "sound", label = "Sound", onChange = set("sound") }),
-      ui.toggle(self.dark, { id = "dark", label = "Dark", look = "switch", onChange = set("dark") }),
+      ui.row({ gap = 16 }, {
+        ui.toggle(self.sound, { id = "sound", label = "Sound", onChange = set("sound") }),
+        ui.toggle(self.dark, { id = "dark", label = "Dark", look = "switch", onChange = set("dark") }),
+      }),
       ui.row({ style = LABELED },
         { ui.text("Volume"), ui.slider(self.volume,
           -- onChange would get each value of a drag; onSubmit gets the one that its release ends on, which a tool keeps as one change,
@@ -647,7 +670,7 @@ function Controls:view(surface)
             self.volumeDragging = dragging
           end, onSubmit = function(value)
             self.volume, self.kept = value, value
-          end }) }),
+          end, onCancel = cancelled("volume") }) }),
       ui.row({ style = LABELED },
         { ui.text("Size"), ui.selector(self.size, SIZES, { id = "size", onChange = set("size") }) }),
       ui.row({ style = LABELED },
@@ -691,6 +714,15 @@ function Controls:view(surface)
         ui.number(self.placeX, { id = "placeX", onSubmit = set("placeX") }),
         ui.number(self.placeY, { id = "placeY", onSubmit = set("placeY") }),
       }),
+      -- one control of several things, as of the things that are chosen: here of Sound and Dark, and of the two numbers above. While one of the two is
+      -- on, mixed shows a dash, or the switch's knob in the middle, and a click then turns both on; and while the two numbers differ, nil gives an
+      -- empty field and a slider without a knob, until the user types or presses one number for both
+      ui.property("Both", {}, {
+        ui.toggle(self.sound and self.dark, { id = "both", mixed = self.sound ~= self.dark, onChange = setBoth }),
+        ui.toggle(self.sound and self.dark, { id = "bothSwitch", look = "switch", mixed = self.sound ~= self.dark, onChange = setBoth }),
+        ui.number(place, { id = "bothPlaces", min = -200, onSubmit = setPlaces, onCancel = cancelled("bothPlaces") }),
+        ui.slider(place, { id = "bothSlide", min = -200, max = 200, step = 1, onSubmit = setPlaces }),
+      }),
       -- a curve through points: a press on the empty part adds a point and drags it, a double click takes one away, the chosen point's
       -- handle sets its slope, and a right click on a point opens a menu of its blend and its slope; onChange gets the points of a drag, and
       -- onSubmit those that the edit ends on; lines divide its field into 7 columns across and 2 rows up
@@ -701,7 +733,7 @@ function Controls:view(surface)
       -- a colour ramp: a press on the bar adds a stop and drags it, a press on a marker chooses it, which the plugin keeps as selected, and a
       -- marker dragged off below, or Delete, takes it away; onChange gets the stops of a drag, and onSubmit those that the edit ends on
       ui.row({ style = LABELED },
-        { ui.text("Ramp"), ui.gradient(self.ramp, { id = "ramp", grow = 1, selected = self.rampChosen, onSelect = set("rampChosen"), onSubmit = set("ramp") }) }),
+        { ui.text("Ramp"), ui.gradient(self.ramp, { id = "ramp", grow = 1, selected = self.rampChosen, onSelect = set("rampChosen"), onSubmit = set("ramp"), onCancel = cancelled("ramp") }) }),
       -- a section's heading shows and hides what is below it, at a click, which gives onChange the new state, as a toggle does; the panel
       -- keeps whether it is open
       -- a colour element is a swatch, which a click opens in a picker, and a field of its code; onChange gets the colour a press in the
@@ -778,6 +810,8 @@ function Controls:testState()
     sound = self.sound,
     volume = self.volume,
     kept = self.kept,
+    dark = self.dark,
+    cancelled = self.cancelled,
     volumeDragging = self.volumeDragging,
     countDragging = self.countDragging,
     dropped = self.dropped,
