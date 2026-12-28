@@ -1,5 +1,5 @@
 -- both panels add to the same counter in C, which tells both of each change, and tally.reset sets it back; bonus adds from C through Lua; and
--- the counter goes on while tally is disabled, whose function it keeps
+-- the counter and the switch go on while tally is disabled, whose functions they keep
 return {
   preset = "preset.lua",
   run = function(test)
@@ -63,9 +63,11 @@ return {
     test.match(io.open(folder .. "kept.txt", "rb") ~= nil, true, "a file written in the data folder")
 
     -- the counter keeps tally's function, and C calls it at each change; while tally is disabled, the call runs nothing, so the counter counts
-    -- and nothing fails. Enabled again, tally gives its function anew, beside the old one, which stays silent, so its panels follow
+    -- and nothing fails. Enabled again, tally gives its function anew, beside the old one, which stays silent, so its panels follow. The switch
+    -- does the same with a function that it keeps in Lua: tally hears that it is disabled, but not that it is enabled, as it does not run yet
     test.call("switch.disable")
     test.wait()
+    test.match(test.call("counter.get", "switched"), 1, "tally heard that the switch disabled it")
     test.match(test.panel(1).fault, "the panel's type is missing", "a panel whose plugin is disabled")
     test.match(test.call("counter.add", "clicks", 2), 17, "the counter without tally")
     test.wait()
@@ -73,11 +75,18 @@ return {
     test.call("switch.enable")
     test.wait()
     test.match({ test.panel(1).title, test.panel(2).title }, { "Tally (17)", "Tally (17)" }, "the panels after tally is enabled")
+    test.match(test.call("counter.get", "switched"), 1, "a function of a disabled plugin that a Lua plugin keeps runs nothing")
     left = test.rect(1)
     test.click(left.x + 20, left.y + 20)
     test.match({ test.panel(1).title, test.call("counter.get", "clicks") }, { "Tally (18)", 18 }, "a click counts once")
     test.call("bonus.give")
     test.match(test.panel(2).title, "Tally (28)", "bonus works again too")
-    test.match(test.errors(), {}, "the errors at the end")
+    test.match(test.errors(), {}, "the errors so far")
+
+    -- an error in a function that the counter keeps is the plugin's that gave it, and the counter goes on
+    test.call("switch.fail")
+    test.match(test.call("counter.add", "clicks", 1), 29, "the counter with a function that fails")
+    test.match(test.errors()[1]:match("^(%w+): .-(no luck)"), "switch", "whose error it is")
+    test.match(#test.errors(), 1, "one error")
   end,
 }

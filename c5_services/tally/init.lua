@@ -8,6 +8,7 @@ local draw = require("draw")
 -- require gives every function of a plugin the manifest depends on; the definition files that OpenECS --definitions writes
 -- tell editors their parameters, so they complete and check calls
 local counter = require("counter")
+local switch = require("switch")
 
 -- a Lua function fails and checks its arguments as a C one does: ecs.check stops the Lua code at a misuse, the caller's mistake,
 -- and a failure, which is not the caller's mistake, returns nil and why, as ecs.fail gives it
@@ -32,6 +33,11 @@ counter.watch(function(name, value)
   if name == "clicks" then
     ecs.event.emit("tally.changed", value)
   end
+end)
+
+-- the switch keeps this one, a Lua plugin as this is; a plugin that is disabled still runs until the program's pass ends, so it hears that too
+switch.watch(function()
+  counter.add("switched", 1)
 end)
 
 -- each panel's state is an object of Tally, whose functions are methods
