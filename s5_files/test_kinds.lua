@@ -27,7 +27,7 @@ return {
     test.match(kind("apples.txt"), { name = "notes", label = "Note", icon = "fileText", color = "#98c379", opens = true, makes = true, folder = "" }, "notes' kind")
     -- the kind whose folder holds the file and is the longest wins
     test.match(kind("fruit/kiwi.txt"), { name = "notes" }, "a note in fruit")
-    test.match(kind("fruit/dried/dates.txt"), { name = "notes.dried", folder = "fruit/dried/", color = "accent", opens = true, makes = false }, "a dried note")
+    test.match(kind("fruit/dried/dates.txt"), { name = "notes.dried", folder = "fruit/dried/", color = "accent", opens = true, makes = true }, "a dried note")
     -- a kind of folders holds the folders directly inside its folder, whose paths end with a slash
     test.match(kind("fruit/dried/"), { name = "notes.basket", folders = true, icon = "folderPackage" }, "a basket")
     test.match({ kind("fruit/dried/deep/"), kind("fruit/"), kind("fruit/dried") }, {}, "no kind for a folder deeper, the folder itself, or a file")
@@ -93,13 +93,17 @@ return {
     for _, entry in ipairs(test.menu()) do
       labels[#labels + 1] = entry.label
     end
-    test.match(labels, { "Folder", "List", "Note", "File" }, "New's kinds")
+    test.match(labels, { "Folder", "List", "Note", "Dried note", "File" }, "New's kinds")
     test.choose("List")
     test.wait()
     test.text("groceries")
     test.key("Return")
     test.wait()
     test.match(state().message, "lists are written by hand, not made as groceries", "the panel says why the list was not made")
+    test.match(state().naming ~= nil, true, "and the field stays, with what was typed")
+    test.key("Escape")
+    test.wait()
+    test.match(state().naming, nil, "until Escape")
 
     -- C code cannot be stopped in the middle, so a misuse from C, here a second opener for notes' kind, disables the plugin whose callback
     -- made it (OpenECS DESIGN 1.4); its kind, and what it gives other kinds, go when it stops
