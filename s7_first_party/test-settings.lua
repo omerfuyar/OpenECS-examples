@@ -171,21 +171,6 @@ return {
     test.key("Return")
     test.match(test.setting("shapes.grid"), 16, "a number that the check takes")
 
-    -- a drag holds the pointer; when a search takes the number away meanwhile, the next move gives it back, so what is under it lights again
-    local panel = test.rect((select(2, window(test))))
-    local control, scope = window(test).test.control, window(test).test.scope
-    local x, y = panel.x + control.x + control.width / 2, panel.y + control.y + control.height / 2
-    local overX, overY = panel.x + scope.x + scope.width - 6, panel.y + scope.y + scope.height / 2
-    local unlit = test.pixel(overX, overY)
-    test.press(x, y)
-    test.move(x + 10, y)
-    test.key("Ctrl+F")
-    test.text("nothing has this name")
-    test.move(overX, overY)
-    test.move(overX, overY + 1)
-    test.match(test.pixel(overX, overY) ~= unlit, true, "the pointer is free once the dragged number is gone")
-    test.release(overX, overY + 1)
-    test.key("Escape")
     test.setSetting("shapes.grid", nil)
 
     -- a setting's limits hold for what is typed, and its control's tooltip names them

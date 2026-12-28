@@ -132,6 +132,33 @@ return function(test, number, title)
   test.release(panel.x + 2, panel.y + panel.height - 2)
   test.match({ pressed ~= idle, state().sound }, { true, false }, "the toggle's box while it is pressed")
 
+  -- one toggle of the two, of which one is on: a dash in its box, and a switch's knob in the middle. A click turns both on, and the next both off
+  local function looks()
+    local colors = {}
+    for _, id in ipairs({ "both", "bothSwitch" }) do
+      -- along the middle, which the dash fills and the check mark crosses, so they differ at any place of the box between two pixels
+      for tenth = 1, 9 do
+        colors[#colors + 1] = test.pixel(at(id, tenth / 10))
+      end
+    end
+    return { box = table.concat(colors, " ", 1, 9), switch = table.concat(colors, " ", 10, 18) }
+  end
+  local mixed = looks()
+  test.match({ state().sound, state().dark }, { false, true }, "one of the two is on")
+  test.click(at("both"))
+  test.match({ state().sound, state().dark }, { true, true }, "a click on a mixed toggle turns both on")
+  test.move(panel.x + 2, panel.y + 2)
+  local on = looks()
+  test.click(at("bothSwitch"))
+  test.match({ state().sound, state().dark }, { false, false }, "the next click turns both off")
+  test.move(panel.x + 2, panel.y + 2)
+  local off = looks()
+  test.match({ mixed.box ~= on.box, mixed.box ~= off.box, on.box ~= off.box, mixed.switch ~= on.switch, mixed.switch ~= off.switch, on.switch ~= off.switch },
+    { true, true, true, true, true, true }, "a toggle that is mixed, on and off look apart")
+  test.click(at("dark", 0.05))
+  test.move(panel.x + 2, panel.y + 2)
+  test.match({ state().dark, looks() }, { true, mixed }, "one of the two on again, which shows a dash again")
+
   test.click(at("sound", 0.05))
   test.match(state().sound, true, "the toggle")
 
@@ -154,12 +181,12 @@ return function(test, number, title)
   -- the slider has the keys after its drag: Right gives the next value, and onChange hears it is no drag
   test.key("Right")
   test.match({ state().volume, state().volumeDragging }, { 0.1, false }, "Right on the slider is no drag")
-  -- Escape during a drag ends it and gives onSubmit the value that it started from
+  -- Escape during a drag ends it: onCancel runs, and the volume is the one that the drag started from
   test.press(x, y)
   test.move(right, y)
   test.key("Escape")
   test.release(right, y)
-  test.match({ state().volume, state().kept }, { 0.1, 0.1 }, "Escape puts the slider back")
+  test.match({ state().volume, state().kept, state().cancelled }, { 0.1, 0.1, "volume" }, "Escape puts the slider back")
 
   test.click(at("size", 5 / 6))
   test.match(state().size, "L", "the selector")
@@ -388,6 +415,56 @@ return function(test, number, title)
   end
   test.match({ inked("ratio", 0.08, 0.45), inked("ratio", 0.55, 0.92) }, { true, false }, "the ratio's two digits at its left")
 
+  -- a number of two that differ is empty: a drag has no number to start from, nor has Up, and Return leaves it as it is, while a typed one goes to both
+  local places = { state().placeX, state().placeY }
+  local emptyX, emptyY = at("bothPlaces")
+  test.move(emptyX, emptyY)
+  test.match({ inked("bothPlaces", 0.05, 0.95), state().cursor }, { false, "default" }, "a number without a value")
+  test.drag(emptyX, emptyY, emptyX + 30, emptyY)
+  test.key("Up")
+  test.key("Return")
+  test.match({ state().placeX, state().placeY }, places, "a drag, Up and Return on a number without a value")
+  test.click(emptyX, emptyY)
+  test.text("6*7")
+  test.key("Return")
+  test.match({ state().placeX, state().placeY }, { 42, 42 }, "a number typed for both")
+  test.match(inked("bothPlaces", 0.02, 0.12), true, "the number of both")
+  -- now that it has a number, a drag changes it; a number with onCancel gets that at Escape
+  test.press(emptyX, emptyY)
+  test.move(emptyX + 30, emptyY)
+  test.key("Escape")
+  test.release(emptyX + 30, emptyY)
+  test.match({ state().placeX, state().placeY, state().cancelled }, { 42, 42, "bothPlaces" }, "Escape during the drag of the number of both")
+
+  -- a slider without a value shows its bar alone, a press gives it one, and Escape during that drag gives none back
+  local function bar()
+    local colors = {}
+    for i = 0, 20 do
+      colors[#colors + 1] = test.pixel(at("bothSlide", 0.02 + 0.96 * i / 20))
+    end
+    return table.concat(colors)
+  end
+  local slid = bar()
+  test.click(at("placeX"))
+  test.key("Ctrl+A")
+  test.text("7")
+  test.key("Return")
+  test.match({ state().placeX, state().placeY }, { 7, 42 }, "two numbers that differ again")
+  local empty = bar()
+  test.match(empty ~= slid, true, "the slider without its knob")
+  local slideX, slideY = at("bothSlide")
+  test.press(slideX, slideY)
+  test.move(at("bothSlide", 0.9))
+  test.match(bar() ~= empty, true, "the knob while the slider is dragged")
+  test.key("Escape")
+  test.release(at("bothSlide", 0.9))
+  test.move(panel.x + 2, panel.y + 2)
+  test.match({ state().placeX, state().placeY, bar() == empty }, { 7, 42, true }, "Escape gives the slider no value back")
+  test.key("Right")
+  test.match({ state().placeX, state().placeY }, { 7, 42 }, "Right on a slider without a value")
+  test.click(slideX, slideY)
+  test.match({ state().placeX, state().placeY }, { 0, 0 }, "a press on the middle of the slider, for both")
+
   -- a property's controls stand at its row's right edge, a child with slot = "end" last; the number's unit is at its field's right
   local rects = state().rects
   local row, reset, count = rects.countRow, rects.resetCount, rects.count
@@ -501,6 +578,11 @@ return function(test, number, title)
   local leftX = at("ramp", 0.25, 0.85)
   test.drag(rampX, marker, leftX, marker)
   test.match(math.abs(state().ramp[2].position - 0.25) < 0.05, true, "a drag moves the stop")
+  test.press(leftX, marker)
+  test.move(rampX, marker)
+  test.key("Escape")
+  test.release(rampX, marker)
+  test.match({ math.abs(state().ramp[2].position - 0.25) < 0.05, state().cancelled }, { true, "ramp" }, "Escape puts the stop back")
   test.drag(leftX, marker, leftX, marker + 80)
   test.match({ #state().ramp, state().rampChosen }, { 2, 0 }, "a drag down off the bar takes the stop away")
   -- the first stop's marker, half a marker in from the bar's left, as the bar is inset so the end markers fit
