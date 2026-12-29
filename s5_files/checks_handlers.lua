@@ -91,6 +91,18 @@ return function(test, plugin)
   test.match(question(1):match("\n(It is the shelf's cover%.)$"), "It is the shelf's cover.", plugin .. "'s note on its cover")
   test.match(question(2):find("cover", 1, true), nil, "no note on another file")
 
+  -- the tool is told what each change took away and brought: a shelf whose cover is deleted has none, and an undo brings both back
+  test.click(tile(1))
+  test.key("Delete")
+  test.key("Return")
+  test.waitUntil(function()
+    return not exists("avocado.txt")
+  end, 5, "the cover is deleted")
+  test.match(seen().cover, "", plugin .. " has no cover")
+  test.key("Ctrl+Z")
+  test.match({ exists("avocado.txt"), seen().cover }, { true, "avocado.txt" }, "Ctrl+Z brings it back, as the cover")
+  test.wait(0.6) -- the next press is no double click
+
   -- dropped text goes to the tool, and the panel shows why the tool does not take a second one
   x, y = tile(2)
   test.dropText(x, y, "Dropped words.")

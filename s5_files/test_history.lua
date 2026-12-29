@@ -1,6 +1,7 @@
 -- the files panel's keys and its history: Delete deletes the file chosen in the grid, or the folder chosen in the tree, after asking, and
 -- F2 renames it; each New, rename, move and delete is a record of the history that the tool gives, so Ctrl+Z takes it back and Ctrl+Y makes
--- it again: an undone delete comes back from the copy that the panel kept, and an undone New goes away
+-- it again: an undone delete comes back from the copy that the panel kept, and an undone New goes away. The tool is told what each took away and
+-- brought
 return {
   preset = "preset.lua",
   run = function(test)
@@ -38,6 +39,12 @@ return {
       end
       return labels, kept.position
     end
+    -- what the tool was told last: what the change took away and what it brought, and its number, which its undo and redo have too
+    local function told(gone, came, what, change)
+      local now = test.panel(idOf("notes.opened")).state.told
+      test.match(now, { gone = gone, came = came, change = change }, what .. " tells the tool what it took away and brought")
+      return now.change
+    end
     -- the tree's rows and the grid's tiles, as test.lua places them
     local function row(i)
       return panel.x + 60, panel.y + 49 + 22 * (i - 1)
@@ -65,8 +72,14 @@ return {
 
     -- Delete, while the grid has the keys, deletes the chosen file after asking, as the menu's Delete does; Ctrl+Z brings it back as it was,
     -- and Ctrl+Y deletes it again
+    -- it is open meanwhile, by a double click, so the tool closes it with its file, and opens it again as the undo brings it back
+    local function opened()
+      return test.panel(idOf("notes.opened")).state.opened
+    end
     test.click(tile(3))
     test.match(state(), { selected = "plumber.txt" }, "plumber.txt is chosen")
+    test.click(tile(3))
+    test.match(opened(), "plumber.txt", "a double click opens it")
     test.key("Delete")
     test.match(test.dialog(), { title = "Delete plumber.txt" }, "Delete asks")
     test.key("Return")
@@ -74,6 +87,8 @@ return {
       return not exists("plumber.txt")
     end, 5, "Delete deletes the chosen file")
     test.match(records(), { "Delete plumber.txt" }, "the delete is a record of the tool's history")
+    local change = told({ "plumber.txt" }, {}, "Delete")
+    test.match(opened(), "", "the tool closes the note that is gone")
     test.match({ test.call("fs.info", goesOn .. "1/note.txt") ~= nil, test.call("fs.info", ended) ~= nil }, { true, false },
       "the first copy leaves those of a run that goes on, and removes those of one that ended")
     test.call("fs.remove", goesOn)
@@ -81,11 +96,14 @@ return {
     test.waitUntil(function()
       return exists("plumber.txt")
     end, 5, "Ctrl+Z brings the file back")
+    told({}, { "plumber.txt" }, "its undo", change)
+    test.match(opened(), "plumber.txt", "and it is open again")
     test.match(read("plumber.txt"), plumber, "as it was")
     test.key("Ctrl+Y")
     test.waitUntil(function()
       return not exists("plumber.txt")
     end, 5, "Ctrl+Y deletes it again")
+    told({ "plumber.txt" }, {}, "its redo", change)
     test.key("Ctrl+Z")
     test.waitUntil(function()
       return exists("plumber.txt")
@@ -105,10 +123,12 @@ return {
     end, 5, "F2 renames the chosen file")
     -- a change drops the records that were undone, as the delete is
     test.match(records(), { "Rename apples.txt to pears.txt" }, "the rename is a record, in place of the delete undone")
+    change = told({ "apples.txt" }, { "pears.txt" }, "a rename")
     test.key("Ctrl+Z")
     test.waitUntil(function()
       return exists("apples.txt") and not exists("pears.txt")
     end, 5, "Ctrl+Z renames it back")
+    told({ "pears.txt" }, { "apples.txt" }, "its undo", change)
     test.key("Ctrl+Y")
     test.waitUntil(function()
       return exists("pears.txt") and not exists("apples.txt")
@@ -129,14 +149,17 @@ return {
       return exists("milk.txt")
     end, 5, "New makes a note")
     test.match(records(), { "New note milk" }, "New is a record")
+    change = told({}, { "milk.txt" }, "New")
     test.key("Ctrl+Z")
     test.waitUntil(function()
       return not exists("milk.txt")
     end, 5, "Ctrl+Z takes the new note away")
+    told({ "milk.txt" }, {}, "its undo", change)
     test.key("Ctrl+Y")
     test.waitUntil(function()
       return exists("milk.txt")
     end, 5, "Ctrl+Y brings it back")
+    told({}, { "milk.txt" }, "its redo", change)
     test.match(read("milk.txt"), "A new note.\n", "with what it held")
 
     -- New of a kind with a folder, chosen in another one, asks for the name in the nearest folder of the kind's, so the file is made where it
@@ -156,6 +179,7 @@ return {
     end, 5, "New makes the folder with the note")
     test.match({ read("fruit/dried/dates.txt"), state().selected }, { "A dried note.\n", "fruit/dried" }, "and chooses what it made")
     test.match(records(), { "New note milk", "New dried note dates" }, "New in another folder is a record too")
+    told({}, { "fruit/dried" }, "New with a folder, by the folder alone,")
     test.key("Ctrl+Z")
     test.waitUntil(function()
       return not exists("fruit/dried")
@@ -220,6 +244,7 @@ return {
       return exists("fruit/apples.txt") and not exists("apples.txt")
     end, 5, "a tile dragged onto fruit's tile moves apples.txt into it")
     test.match(records(), { "New note milk", "Move apples.txt into fruit" }, "the move is a record")
+    told({ "apples.txt" }, { "fruit/apples.txt" }, "a move")
     test.key("Ctrl+Z")
     test.waitUntil(function()
       return exists("apples.txt") and not exists("fruit/apples.txt")

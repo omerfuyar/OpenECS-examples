@@ -8,6 +8,7 @@ local fs = require("fs")
 
 local folder = ""
 local cover = "" -- the cover's path in the folder, which a rename changes too
+local lost = {} -- the cover that each change of the panel's took away, by the change's number
 local seen = {} -- what the panel gave last
 local full = false -- whether a dropped text took the shelf's place for one
 
@@ -38,6 +39,20 @@ local function deleteNote(path)
   return path == cover and "It is the shelf's cover." or ""
 end
 
+-- the panel made a change, or an undo or a redo of one: a shelf whose cover is deleted has none, until an undo of that change brings it back
+local function follow(gone, came, change)
+  for _, path in ipairs(gone) do
+    if path == cover then
+      cover, lost[change] = "", cover
+    end
+  end
+  for _, path in ipairs(came) do
+    if path == lost[change] then
+      cover = path
+    end
+  end
+end
+
 -- text dropped from another application becomes a file in the folder that it lands in; the panel shows why it does not
 local function drop(text, at)
   if full then
@@ -62,9 +77,9 @@ ecs.service.register({
     sig = "void(string folder, string cover)",
     doc = "Show the shelf's folder in the files panel\n@param folder The folder's path, ending with a slash\n@param cover The cover's path in the folder",
     fn = function(shelf, first)
-      folder, cover, seen, full = shelf, first, {}, false
+      folder, cover, lost, seen, full = shelf, first, {}, {}, false
       files.setFolder(folder)
-      files.setHandlers(choose, open, rename, deleteNote)
+      files.setHandlers(choose, open, rename, deleteNote, follow)
       files.acceptDrops("text", drop)
       files.setMenuEntry("Make it the cover", "Put this text on the shelf's front", makeCover)
     end,
