@@ -950,10 +950,17 @@ return function(test, number, title)
   test.move(ax, ay)
   test.match(test.pixel(ax, ay) ~= unlit, true, "a tree's arrow under the pointer")
   local _, srcY = at("tree:src")
-  test.click(panel.x + state().rects["tree:src"].x + 14, srcY)
+  local arrowX = panel.x + state().rects["tree:src"].x + 14
+  test.click(arrowX, srcY)
   test.match(state().open, { src = true }, "the opened node")
   test.click(at("tree:lib"))
   test.match(state().node, "lib", "the chosen node")
+  -- an arrow only closes and opens its node: the chosen one stays chosen, also inside a node that closes
+  test.click(arrowX, srcY)
+  test.match({ state().open.src == nil, state().node }, { true, "lib" }, "the node that an arrow closed, and the chosen one")
+  test.click(arrowX, srcY)
+  test.match({ state().open.src, state().node }, { true, "lib" }, "the node that an arrow opened, and the chosen one")
+  test.click(at("tree:lib"))
 
   -- every tree's rule (OpenECS-std DESIGN 5): with the ring on the chosen node itself, Right opens it when it is closed, and on an open
   -- node goes on to the parts of its row, its arrow and its marks, where Space presses the part; the ring keeps its place in the row as Up
