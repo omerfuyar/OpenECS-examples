@@ -44,6 +44,13 @@ return {
     test.match(state().quietTold >= 25, true, "they arrived one by one: " .. state().quietTold .. " arrivals of 40")
     test.match(type(state().badHost) == "string" and state().badHost ~= "", true, "why a host that does not resolve cannot listen")
 
+    -- the plugin follows a server of the test's: the function that watches the connection holds it, and net holds that function
+    local server = test.call("net.listen", "127.0.0.1", 0)
+    test.call("echo.follow", server:port())
+    local followed = test.waitUntil(function() return server:accept() end, 5, "the plugin's connection to the test's server")
+    test.waitUntil(function() return followed:send("news") end, 5, "the test's server sends")
+    waitFor(test, "< news")
+
     -- a plugin that stops lets its connections and servers go at once (OpenECS DESIGN 9.10), so when it is reloaded, as after each change of its
     -- files, it listens on the same port again, and a line comes back as before
     test.setSetting("ecs.reloadPlugins", true)
@@ -53,5 +60,10 @@ return {
     test.text("again")
     test.key("Return")
     test.match(waitFor(test, "< AGAIN"), { "Listening on port 47200", "> again", "< AGAIN" }, "the log after a reload")
+    -- so does the watched connection, as the function that held it went with the plugin; a read tells the other side of the close
+    test.waitUntil(function()
+      followed:receive(1)
+      return followed:status() == -1
+    end, 5, "the watched connection closes with its plugin")
   end,
 }

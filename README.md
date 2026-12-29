@@ -6,7 +6,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c2_native`: the same panel in C, a native plugin.
 - `c3_ui`: ui's controls, among them one toggle, number and slider of two things that differ, a field of several lines, a tree whose nodes are renamed in their rows, a table and a tree of which several rows or nodes are chosen, a graph whose bars stack numbers, a scroll element that scrolls sideways, a popup of ui's elements whose rows show tooltips and drag onto the panel, and menus of the panel that the core shows, in Lua and in C, on the GPU; `preset_tiles.lua` shows lists with columns, a shelf and a long palette of colours, `preset_pixels.lua` draws them into pixels, `preset_narrow.lua` shows them in narrow panels, where a row without the room goes on to a next line, and `preset_keys.lua` binds Escape, which still ends a drag of a value alone.
 - `c4_settings`: settings, from Lua and from C, their layers, for every tool or for one, their limits and checks of their own, and the warning for a value that a setting does not take.
-- `c5_services`: services, functions that plugins share.
+- `c5_services`: services, functions that plugins share, and functions that a plugin gives another to call later, which run nothing once their plugin is disabled.
 - `c6_keys`: keys that a plugin binds, for its panels, after the prefix and for the whole tool, the same key from two plugins, which neither runs until the preset binds it, a panel that asks for the next key press and says what the key runs, in Lua and in C, a panel type's items in its menu, and texts that name functions in braces and show the keys that run them now, as the user's keyboard labels them.
 - `c7_events`: events, from Lua and from C.
 - `c8_state`: a panel's saved state, which the session keeps. `preset_opened.lua` shows a panel of the tools that you opened, in Lua and in C.
@@ -18,14 +18,14 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c14_structs`: structs, plain data of a C plugin that Lua uses as cdata of its own type, with fields, methods and operators.
 - `c15_board`: a board of blocks and wires, built with ui's board in Lua and in C: choosing, moving, wiring and zooming, a frame that moves with the blocks inside it, and a refused wire that says why by the pointer.
 - `c16_components`: a component of ui's elements shown three times, in Lua and in C: ids kept apart by a scope, each counter's state kept by ui, also while a closed section hides it, a section that builds its body only while open, a tree in a component, `disabled` passed down, a drop on a property, and a panel type's `afterShow` and `beforeEvent`; `preset_careless.lua` adds a panel that does not tell ui that it closes.
-- `c17_misuses`: mistakes in what a plugin gives the core, from Lua and from C, and what the core says of each; a panel that fails, with the card in its place; and a panel that makes a mistake as another plugin opens it.
+- `c17_misuses`: mistakes in what a plugin gives the core, from Lua and from C, and what the core says of each; a panel that fails, with the card in its place; and a panel and a function that make a mistake as another plugin opens or calls them.
 - `c18_pointer_lock`: a view that the mouse turns while the pointer is locked to its panel, in Lua and in C, and everything that gives the pointer back.
 - `c19_headless`: a tool that counts the words of files, in a panel, and without windows, where a script gets them on standard output, in Lua and in C; and what says why it does not open without windows.
 - `c20_outside`: a to-do list whose functions are offered outside the tool, in Lua and in C: a script calls them from the command line, and a panel, as a server for another program would.
 - `c21_gpu`: a triangle and a picture that a C plugin draws with OpenECS's own GPU functions, from buffers, textures and compiled shaders, which plugins such as gpu stand on.
 - `s1_terminal`: textgrid.
 - `s2_media`: the loaders image and audio, with draw and mixer; and small pictures of files read in the background, from Lua and from C.
-- `s3_network`: net, over TCP and UDP, a connection watched so its answer is taken as it arrives, and what net says of connections that fail.
+- `s3_network`: net, over TCP and UDP, a connection watched so its answer is taken as it arrives, which closes with its plugin, and what net says of connections that fail.
 - `s4_model`: gltf, with draw's lines.
 - `s5_files`: the files panel, where names are typed in a file's tile, and what a tool does with its files, from Lua and from C; fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
 - `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.

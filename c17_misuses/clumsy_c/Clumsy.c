@@ -10,6 +10,9 @@ static ECSPlugin PLUGIN = nullptr;
 static ECSPanel VIEW = nullptr;   // the plugin's panel that is there from the start
 static ECSValue *COUNT = nullptr; // a number that only the main thread may read
 
+typedef void (*ClumsyToldFunction)(void);
+static ClumsyToldFunction TOLD = nullptr; // the function that waits for its call
+
 static bool WORKING = false;       // the work until the panel closes has started
 static atomic_bool CLOSED = false; // the panel is closed, which the work on another thread reads
 
@@ -207,6 +210,27 @@ static bool ClumsyIsWorking(void)
     return WORKING;
 }
 
+static void ClumsyTell(void *data)
+{
+    (void)data;
+    ClumsyToldFunction Told = TOLD;
+    TOLD = nullptr;
+    Told();
+    ECSService_ReleaseCallback((ECSFunction)Told);
+}
+
+// calls a function that another plugin gives, from a timer of this one's: what the function misuses is the other plugin's mistake
+static void ClumsyTellLater(ClumsyToldFunction Told)
+{
+    ECSTimer timer = nullptr;
+    TOLD = Told;
+
+    if (ECSTimer_Start(PLUGIN, &timer, 0.0, false, ClumsyTell, nullptr))
+    {
+        ECS_LogWarn(PLUGIN, "The function is not called.");
+    }
+}
+
 static void ClumsyFree(void *data)
 {
     (void)data;
@@ -230,5 +254,6 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "workElsewhere", (ECSFunction)ClumsyWorkElsewhere, "void(bool value)", "Count the workspaces, or read a value, on another thread, which disables the plugin"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "workUntilQuit", (ECSFunction)ClumsyWorkUntilQuit, "void()", "Work on another thread until the panel closes, then count the workspaces there"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "openBroken", (ECSFunction)ClumsyOpenBroken, "bool()", "Open a panel that makes a mistake as it opens\n@return Whether it is there"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "tellLater", (ECSFunction)ClumsyTellLater, "void(keep fn<void()> told)", "Call a function once the call returned"));
     return ECSService_RegisterFunction(plugin, "isWorking", (ECSFunction)ClumsyIsWorking, "bool()", "Whether the work until the panel closes has started");
 }

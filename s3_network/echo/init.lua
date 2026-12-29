@@ -93,6 +93,24 @@ local function add(line)
   ecs.event.emit("echo.logged", line)
 end
 
+-- the function that watches a connection may be all that holds it: net keeps the function until the connection closes, or this plugin stops
+ecs.service.register({
+  follow = {
+    sig = "void(int port)",
+    doc = "Connects to a port of this computer, and logs what comes from there as soon as it arrives",
+    fn = function(port)
+      local connection = net.connect("127.0.0.1", port)
+      connection:watch(function()
+        local received = connection:receive(1024)
+
+        if received ~= "" then
+          add("< " .. received)
+        end
+      end)
+    end,
+  },
+})
+
 -- every 50 ms: accept the client, answer what the server got, and log what the client got
 local timer = ecs.timer.start(0.05, true, function()
   if server and not accepted then

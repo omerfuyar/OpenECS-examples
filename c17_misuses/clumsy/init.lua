@@ -94,6 +94,16 @@ ecs.service.register({
       return opened -- the panel's mistake is its own, so this code goes on
     end,
   },
+  -- the C plugin calls the function later, in a timer of its own
+  hearLater = {
+    sig = "void()",
+    doc = "Give the C plugin a function that makes a mistake, which disables this plugin",
+    fn = function()
+      clumsy_c.tellLater(function()
+        ecs.workspace.switch(13)
+      end)
+    end,
+  },
   -- a failure is not a mistake, as no plugin can know what the clipboard holds, or whether the user works in its panel: the call gives nil and why, and the plugin goes on
   readClipboard = {
     sig = "string()",
