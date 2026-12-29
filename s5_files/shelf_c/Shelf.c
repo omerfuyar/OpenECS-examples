@@ -10,6 +10,7 @@
 #include <string.h>
 
 #define SHELF_PATH 512
+#define SHELF_RENAMES 16
 
 static struct
 {
@@ -23,6 +24,9 @@ static struct
     char opened[SHELF_PATH]; // what the panel gave last
     char chosen[SHELF_PATH];
     usz count;
+    int followed;               // the number of the panel's last change
+    int renames[SHELF_RENAMES]; // the numbers of the changes that the renames were part of
+    usz renameCount;
     bool full; // whether a dropped text took the shelf's place for one
 } SHELF = {0};
 
@@ -44,11 +48,17 @@ static void ShelfOpen(const char *path)
     snprintf(SHELF.opened, sizeof(SHELF.opened), "%s", path);
 }
 
-// the tool renames in place of the panel, so what names the file follows; the panel shows why it does not
-static bool ShelfRename(const char *from, const char *target, const char **retError)
+// the tool renames in place of the panel, so what names the file follows; the panel shows why it does not. ShelfFollow gets the change's number next, and
+// an undo and a redo have it too
+static bool ShelfRename(const char *from, const char *target, int change, const char **retError)
 {
     bool isCover = strcmp(from, SHELF.cover) == 0;
     usz length = strlen(target);
+
+    if (SHELF.renameCount < SHELF_RENAMES)
+    {
+        SHELF.renames[SHELF.renameCount++] = change;
+    }
 
     if (isCover && (length < 4 || strcmp(target + length - 4, ".txt") != 0))
     {
@@ -96,6 +106,8 @@ static bool ShelfHas(const ECSValue *paths, const char *path)
 // the panel made a change, or an undo or a redo of one: a shelf whose cover is deleted has none, until an undo of that change brings it back
 static void ShelfFollow(const ECSValue *gone, const ECSValue *came, int change)
 {
+    SHELF.followed = change;
+
     if (SHELF.cover[0] != '\0' && ShelfHas(gone, SHELF.cover))
     {
         snprintf(SHELF.lost, sizeof(SHELF.lost), "%s", SHELF.cover);
@@ -145,7 +157,7 @@ static void ShelfStart(const char *folder, const char *cover)
     snprintf(SHELF.folder, sizeof(SHELF.folder), "%s", folder);
     snprintf(SHELF.cover, sizeof(SHELF.cover), "%s", cover);
     SHELF.opened[0] = SHELF.chosen[0] = SHELF.lost[0] = '\0';
-    SHELF.count = 0;
+    SHELF.count = SHELF.renameCount = 0;
     SHELF.full = false;
     SHELF.files.setFolder(folder);
     SHELF.files.setHandlers(ShelfChoose, ShelfOpen, ShelfRename, ShelfDeleteNote, ShelfFollow);
@@ -175,6 +187,19 @@ static SHUResult ShelfTell(ECSValue *retSeen)
 
     SHU_ReturnResult(ECSValue_SetTableField(retSeen, "count", &field));
     ECSValue_SetInteger(field, (i64)SHELF.count);
+    SHU_ReturnResult(ECSValue_SetTableField(retSeen, "followed", &field));
+    ECSValue_SetInteger(field, SHELF.followed);
+
+    ECSValue *numbers = nullptr;
+    SHU_ReturnResult(ECSValue_SetTableField(retSeen, "renames", &numbers));
+    ECSValue_SetTable(numbers);
+
+    for (usz i = 0; i < SHELF.renameCount; i++)
+    {
+        SHU_ReturnResult(ECSValue_AddListItem(numbers, &field));
+        ECSValue_SetInteger(field, SHELF.renames[i]);
+    }
+
     return SHUResult_Ok;
 }
 
@@ -197,6 +222,6 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
                                                  "Show the shelf's folder in the files panel\n@param folder The folder's path, ending with a slash\n@param cover The cover's path in the folder"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "stop", (ECSFunction)ShelfStop, "void()", "Leave the files to the panel, which does what it does without a tool"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "seen", (ECSFunction)ShelfSeen, "void(out value seen)",
-                                                 "Give what the files panel gave last: the opened file, the chosen one and how many were chosen; and the cover"));
+                                                 "Give what the files panel gave last: the opened file, the chosen one and how many were chosen; the cover; and the numbers of the last change and of each rename"));
     return SHUResult_Ok;
 }

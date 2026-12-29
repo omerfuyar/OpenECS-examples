@@ -22,8 +22,11 @@ local function open(path)
   seen.opened = path
 end
 
--- the tool renames in place of the panel, so what names the file follows; the panel shows why it does not
-local function rename(from, to)
+-- the tool renames in place of the panel, so what names the file follows; the panel shows why it does not. follow gets the change's number next, and
+-- an undo and a redo have it too
+local function rename(from, to, change)
+  seen.renames = seen.renames or {}
+  seen.renames[#seen.renames + 1] = change
   if from == cover and not to:match("%.txt$") then
     return false, "The cover is a text, so its name ends with .txt."
   end
@@ -41,6 +44,7 @@ end
 
 -- the panel made a change, or an undo or a redo of one: a shelf whose cover is deleted has none, until an undo of that change brings it back
 local function follow(gone, came, change)
+  seen.followed = change
   for _, path in ipairs(gone) do
     if path == cover then
       cover, lost[change] = "", cover
@@ -95,9 +99,9 @@ ecs.service.register({
   },
   seen = {
     sig = "value()",
-    doc = "Give what the files panel gave last: the opened file, the chosen one and how many were chosen; and the cover",
+    doc = "Give what the files panel gave last: the opened file, the chosen one and how many were chosen; the cover; and the numbers of the last change and of each rename",
     fn = function()
-      return { opened = seen.opened, chosen = seen.chosen, count = seen.count, cover = cover }
+      return { opened = seen.opened, chosen = seen.chosen, count = seen.count, cover = cover, followed = seen.followed, renames = seen.renames }
     end,
   },
 })
