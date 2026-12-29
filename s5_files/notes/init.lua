@@ -5,7 +5,8 @@
 -- every file and folder, the same from Lua and C: fs.read reads a whole file, fs.readPart a part of one, and fs.write writes one whole.
 -- The panel follows the folder with fs's watch, so a note that another program adds shows in it too. Show in Files chooses the
 -- opened note in the files panel, as a tool shows there the file of what the user works on, unless the panel is locked.
--- Each change that the files panel makes, a New, a rename, a move or a delete, is a record of history's, so Ctrl+Z in the panel takes it back.
+-- Each change that the files panel makes, a New, a rename, a move or a delete, is a record of history's, so Ctrl+Z in the panel takes it back. The
+-- panel tells the tool what each took away and brought, so an opened note closes when it is deleted, and opens again when Ctrl+Z brings it back.
 
 local ecs = require("ecs")
 local files = require("files")
@@ -52,12 +53,32 @@ fs.registerKind({ name = "notes.basket", label = "Basket", folders = true, folde
 -- a plugin gives another plugin's kind a field that it lacks, here kinds_c's lists, which its C plugin registers; the kind may come later
 fs.extendKind(ecs.plugin.name, "kinds_c", { view = "text" })
 
+local told = nil ---@type { gone: string[], came: string[], change: integer }? the last change of the panel's
+local closed = {} ---@type table<integer, string> the opened note that each change took away, by the change's number
+
+-- The panel made a change, or an undo or a redo of one, with the paths that it took away and brought: the opened note closes with its file, and
+-- opens again when the same change brings the file back.
+local function follow(gone, came, change)
+  told = { gone = gone, came = came, change = change }
+  for _, path in ipairs(gone) do
+    if path == opened then
+      closed[change] = opened
+      open("")
+    end
+  end
+  for _, path in ipairs(came) do
+    if path == closed[change] then
+      open(path)
+    end
+  end
+end
+
 -- the tool's part of what the panel does with its files: files calls each function with a file's path in the folder, and does the rest itself. Here
--- a click, or Up and Down, chooses a file; shelf gives the others too
+-- a click, or Up and Down, chooses a file, and the tool follows the panel's changes; shelf gives the others too
 files.setHandlers(function(path)
   chosen = path
   ecs.event.emit("notes.shown", path)
-end)
+end, nil, nil, nil, follow)
 -- text dropped from another application on a folder becomes a note in it; a panel's own drag type is taken the same way
 files.acceptDrops("text", function(text, dir)
   return fs.write(folder .. dir .. "dropped note.txt", tostring(text))
@@ -91,7 +112,7 @@ end
 
 -- what the tests read
 function Notes:saveState()
-  return { opened = opened, chosen = chosen, folder = folder, data = ecs.path.data() }
+  return { opened = opened, chosen = chosen, folder = folder, data = ecs.path.data(), told = told }
 end
 
 ecs.panel.registerType(ui.panelType({

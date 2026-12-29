@@ -18,6 +18,8 @@ static struct
     FsFunctions fs;
     char folder[SHELF_PATH];
     char cover[SHELF_PATH];  // the cover's path in the folder, which a rename changes too
+    char lost[SHELF_PATH];   // the cover that a change of the panel's took away
+    int lostChange;          // that change's number
     char opened[SHELF_PATH]; // what the panel gave last
     char chosen[SHELF_PATH];
     usz count;
@@ -78,6 +80,34 @@ static const char *ShelfDeleteNote(const char *path)
     return strcmp(path, SHELF.cover) == 0 ? "It is the shelf's cover." : "";
 }
 
+static bool ShelfHas(const ECSValue *paths, const char *path)
+{
+    for (usz i = 0; i < ECSValue_GetListCount(paths); i++)
+    {
+        if (strcmp(ECSValue_GetString(ECSValue_GetListItem(paths, i), ""), path) == 0)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// the panel made a change, or an undo or a redo of one: a shelf whose cover is deleted has none, until an undo of that change brings it back
+static void ShelfFollow(const ECSValue *gone, const ECSValue *came, int change)
+{
+    if (SHELF.cover[0] != '\0' && ShelfHas(gone, SHELF.cover))
+    {
+        snprintf(SHELF.lost, sizeof(SHELF.lost), "%s", SHELF.cover);
+        SHELF.lostChange = change;
+        SHELF.cover[0] = '\0';
+    }
+    else if (SHELF.lost[0] != '\0' && change == SHELF.lostChange && ShelfHas(came, SHELF.lost))
+    {
+        snprintf(SHELF.cover, sizeof(SHELF.cover), "%s", SHELF.lost);
+    }
+}
+
 // text dropped from another application becomes a file in the folder that it lands in; the panel shows why it does not
 static bool ShelfDrop(const ECSValue *data, const char *folder, const char **retError)
 {
@@ -114,18 +144,18 @@ static void ShelfStart(const char *folder, const char *cover)
 {
     snprintf(SHELF.folder, sizeof(SHELF.folder), "%s", folder);
     snprintf(SHELF.cover, sizeof(SHELF.cover), "%s", cover);
-    SHELF.opened[0] = SHELF.chosen[0] = '\0';
+    SHELF.opened[0] = SHELF.chosen[0] = SHELF.lost[0] = '\0';
     SHELF.count = 0;
     SHELF.full = false;
     SHELF.files.setFolder(folder);
-    SHELF.files.setHandlers(ShelfChoose, ShelfOpen, ShelfRename, ShelfDeleteNote);
+    SHELF.files.setHandlers(ShelfChoose, ShelfOpen, ShelfRename, ShelfDeleteNote, ShelfFollow);
     SHELF.files.acceptDrops("text", ShelfDrop);
     SHELF.files.setMenuEntry("Make it the cover", "Put this text on the shelf's front", ShelfMakeCover);
 }
 
 static void ShelfStop(void)
 {
-    SHELF.files.setHandlers(nullptr, nullptr, nullptr, nullptr);
+    SHELF.files.setHandlers(nullptr, nullptr, nullptr, nullptr, nullptr);
     SHELF.files.acceptDrops("text", nullptr);
     SHELF.files.setMenuEntry("Make it the cover", "", nullptr);
 }
