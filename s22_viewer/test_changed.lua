@@ -1,5 +1,5 @@
 -- image files in the viewer: a palette's picture, which ui reads by its path, shows once its file is there, and as another program saves it again,
--- and so does the viewer's own image after viewer.reload; a large image is read in the background at the size that it shows, so its fine lines
+-- and so does the viewer's own image after viewer.reload, of the file or of its folder; a large image is read in the background at the size that it shows, so its fine lines
 -- blend; one that is cut off says so; and an SVG file is as sharp at sixteen times its size as at its own
 return {
   preset = "preset.lua",
@@ -60,6 +60,14 @@ return {
     test.call("viewer.reload", folder .. "square.png")
     test.wait(0.1)
     test.match({ find("#0000FF") ~= nil, find("#00FF00") }, { true }, "the image as it was saved again")
+    -- a folder's path reads what is shown from it again, but no file of another folder whose name starts alike
+    saveSquare(0, 0, 255)
+    test.call("viewer.reload", folder:sub(1, -4))
+    test.wait(0.1)
+    test.match({ find("#0000FF") ~= nil, find("#FF0000") }, { true }, "the image, when another folder is read again")
+    test.call("viewer.reload", folder:sub(1, -2))
+    test.wait(0.1)
+    test.match({ find("#FF0000") ~= nil, find("#0000FF") }, { true }, "the image, when its folder is read again")
 
     -- columns of black and of white, one pixel wide, four thousand across: shown as wide as the panel, each pixel is made of several columns,
     -- so all of them are alike, and as light as half black and half white are to the eye
