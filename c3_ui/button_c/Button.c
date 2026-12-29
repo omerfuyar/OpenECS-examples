@@ -154,6 +154,7 @@ typedef struct Controls
     bool colors;       // whether the Colour section is open
     bool cleared;      // whether the Notes section's Clear was clicked
     bool fixed;        // whether the warning's Fix was clicked
+    i32 bar;           // the graph's bar under the pointer, from 1, or 0 for none
     char hour[16];     // the plan's hour last clicked, its day and its hour, such as "1:12"
     void *swatch;      // the tint's swatch, an image of draw
     char swatchOf[10]; // the tint the swatch is of
@@ -308,9 +309,11 @@ static void DescribeTable(Controls *controls)
                   .onSort = true, .sort = controls->sort, .ascending = controls->ascending ? UI_TRUE : UI_FALSE);
 
     // a graph draws a bar for each row, as high as its share of the highest; a bar of several numbers, one for each of .colors, stacks them, here the
-    // stock and what is ordered on top of it; a line marks a value across the bars
-    UI_GRAPH(supplies, COUNT(FRUIT_ROWS), .id = "graph", .height = 40, .colors = (const char *const[]){"#61AFEF", "#98C379", nullptr},
-             .lines = (const UiGraphLine[]){{20.0, "#E06C75"}, {}});
+    // stock and what is ordered on top of it; a line marks a value across the bars, with its label at its right end; UI_HOVERED takes the number of
+    // the bar under the pointer, which ui lights, and 0 once the pointer is over none
+    UI_HOVERED("graph", &controls->bar);
+    UI_GRAPH(supplies, COUNT(FRUIT_ROWS), .id = "graph", .height = 46, .colors = (const char *const[]){"#61AFEF", "#98C379", nullptr},
+             .lines = (const UiGraphLine[]){{20.0, "#E06C75", "20"}, {}}, .onHover = true);
 
     // a section without a place for open is kept by ui, open at first, in the panel's saved state; an icon stands before its title, and
     // a child with .slot = "heading" at its heading's right. A notice is a line of a kind, info, done, warning or error, with its icon
@@ -1395,6 +1398,7 @@ static SHUResult ControlsTestState(void *data, ECSValue *retTestState)
     SHU_ReturnResult(SetBool(retTestState, "colors", state->colors));
     SHU_ReturnResult(SetBool(retTestState, "cleared", state->cleared));
     SHU_ReturnResult(SetBool(retTestState, "fixed", state->fixed));
+    SHU_ReturnResult(SetNumber(retTestState, "bar", state->bar));
     SHU_ReturnResult(SetString(retTestState, "shortcut", state->shortcut));
     // what the key element asks
     SHU_ReturnResult(SetString(retTestState, "question", ECSValue_GetString(UI_PLUGIN.functions.question(state->panel), nullptr)));

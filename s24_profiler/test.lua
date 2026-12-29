@@ -34,6 +34,13 @@ return {
     test.key("Right")
     test.match(test.panel(profiler).state, { tab = 2, paused = true }, "the Panels tab and Pause are kept")
 
+    -- the graph is read by pointing at a bar: the line under it says the times of that pass, here the newest one's four groups of steps
+    local graph = test.panel(profiler).test.graph
+    test.move(view.x + graph.x + graph.width - 1, view.y + graph.y + graph.height / 2)
+    test.match(#test.panel(profiler).test.pass, 4, "the pass that the pointer is over")
+    test.move(view.x + graph.x + graph.width / 2, view.y + graph.y - 20)
+    test.match(test.panel(profiler).test.pass, nil, "no pass once the pointer is beside the graph")
+
     test.click(view.x + 40, view.y + 16)
     test.match(test.setting("ecs.profile"), false, "Measure turns ecs.profile off")
     test.match(test.panel(busy).state, { measured = false }, "nothing is measured once it is off")

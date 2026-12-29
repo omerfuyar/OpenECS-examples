@@ -1368,6 +1368,27 @@ return function(test, number, title)
   test.match({ bar(1, 0.1), bar(2, 0.1), bar(3, 0.1) }, { "#61AFEF", "#61AFEF", "#61AFEF" }, "every bar starts at the bottom")
   test.match({ bar(2, 0.95), bar(1, 0.75), bar(3, 0.65) }, { "#61AFEF", "#98C379", "#98C379" }, "the highest bar fills the graph, and the second numbers stack on the first")
   test.match({ bar(1, 0.95) == bar(3, 0.95), bar(1, 0.95) ~= bar(1, 0.75) }, { true, true }, "lower bars end at their share of the highest")
+  -- a bar's parts join without a seam, also where their edge falls between two pixels, as the first bar's does at the scale 1.25
+  local seams = 0
+  for index, stock in pairs({ 25, [3] = 12 }) do
+    for pixel = -2, 2 do
+      local color = bar(index, stock / 40 + pixel / graph.height)
+      seams += (color == "#61AFEF" or color == "#98C379") and 0 or 1
+    end
+  end
+  test.match(seams, 0, "nothing shows between the parts of a bar")
+  -- it is read by pointing: the panel gets the number of the bar under the pointer, which stands on a lit strip as high as the graph, and none
+  -- once the pointer is elsewhere, in the panel or out of it
+  local unlit = bar(1, 0.95)
+  test.move(at("graph", 0.1, 0.9))
+  test.match({ state().bar, bar(1, 0.95) ~= unlit, bar(3, 0.95) == unlit }, { 1, true, true }, "the bar under the pointer, and lit")
+  test.move(at("graph", 0.95, 0.9))
+  test.match({ state().bar, bar(1, 0.95) == unlit, bar(3, 0.95) ~= unlit }, { 3, true, true }, "another bar")
+  test.move(at("table:1"))
+  test.match({ state().bar, bar(3, 0.95) == unlit }, { 0, true }, "no bar beside the graph")
+  test.move(at("graph", 0.5, 0.9))
+  test.move(panel.x + 10, panel.y - 10)
+  test.match(state().bar, 0, "no bar once the pointer left the panel")
 
   -- a section's child with slot = "heading" stands in its heading, at the heading's right
   local heading, clear = state().rects["notes:heading"], state().rects.clear
