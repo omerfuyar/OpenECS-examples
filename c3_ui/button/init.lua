@@ -491,8 +491,10 @@ function Controls:view(surface)
         end
       }),
       -- a graph draws a bar for each row, as high as its share of the highest; a bar of several numbers stacks them, each in its colour, here the
-      -- stock and what is ordered on top of it; a line marks a value across the bars
-      ui.graph(self:supplies(), { id = "graph", height = 40, colors = { STOCK_COLOR, ORDERED_COLOR }, lines = { { value = 20, color = LINE_COLOR } } }),
+      -- stock and what is ordered on top of it; a line marks a value across the bars, with its label at its right end; onHover gets the number of
+      -- the bar under the pointer, which ui lights, and nil once the pointer is over none
+      ui.graph(self:supplies(), { id = "graph", height = 46, colors = { STOCK_COLOR, ORDERED_COLOR }, lines = { { value = 20, color = LINE_COLOR, label = "20" } },
+        onHover = function(bar) self.bar = bar end }),
       -- a section without open is kept by ui, open at first, in the panel's saved state; an icon stands before its title, and a child with
       -- slot = "heading" at its heading's right. A notice is a line of a kind, info, done, warning or error, with its icon and colour, and
       -- its children at its right
@@ -871,6 +873,7 @@ function Controls:testState()
     colors = self.colors,
     cleared = self.cleared,
     fixed = self.fixed,
+    bar = self.bar or 0,
     shortcut = self.shortcut,
     question = ui.question(self.panel), -- what the key element asks
     hour = self.hour,
