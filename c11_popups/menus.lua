@@ -19,12 +19,27 @@ return function(test, plugin)
     test.click(colour.rect.x + colour.rect.width / 2, colour.rect.y + colour.rect.height / 2)
   end
 
+  local function titleColour()
+    return test.pixel(colour.rect.x + 3, colour.rect.y + colour.rect.height / 2)
+  end
+
   -- the group choose, then a line, then the group reset; the reset is dimmed while the colour is the first one
+  test.move(test.rect(1).x + 50, test.rect(1).y + 100)
+  local plain = titleColour()
+  test.move(colour.rect.x + colour.rect.width / 2, colour.rect.y + colour.rect.height / 2)
+  local lit = titleColour()
   test.call(plugin .. ".reset")
   openColour()
-  test.match(test.menu(), { { label = "Choose", enabled = true }, { label = "Find…", enabled = true }, { label = "Reset", enabled = false } }, "the menu Colour")
+  test.match(test.menu(), { { label = "Choose", enabled = true }, { label = "Find…", enabled = true }, { label = "Pick from the screen", enabled = true }, { label = "Reset", enabled = false } }, "the menu Colour")
+
+  -- the title under the pointer is lit, and not any more once its menu closed with the pointer over an entry
+  test.match(lit ~= plain, true, "the title under the pointer is lit")
+  test.move(colour.rect.x + 20, colour.rect.y + colour.rect.height + 45)
+  test.key("Escape")
+  test.match({ test.menu() == nil, titleColour() }, { true, plain }, "the menu closes, and its title is not lit")
 
   -- the submenu is made when it opens, with the current colour marked, and an entry runs its function as the plugin
+  openColour()
   test.choose("Choose")
   test.match(#test.menu(), 6, "every colour in the submenu")
   test.choose("Blue")
@@ -37,10 +52,10 @@ return function(test, plugin)
 
   -- the reset's label and state follow the colour
   openColour()
-  test.match(test.menu()[3], { label = "Reset to grey", enabled = true }, "the reset can be used")
+  test.match(test.menu()[4], { label = "Reset to grey", enabled = true }, "the reset can be used")
   test.choose("Reset to grey")
   openColour()
-  test.match(test.menu()[3], { label = "Reset", enabled = false }, "the reset is dimmed again")
+  test.match(test.menu()[4], { label = "Reset", enabled = false }, "the reset is dimmed again")
   test.key("Escape")
 
   -- the panel's menu, a right click on its tab row, shows the core's entries, then the type's own under the plugin's name

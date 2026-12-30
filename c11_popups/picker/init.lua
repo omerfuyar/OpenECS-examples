@@ -1,7 +1,8 @@
 -- A panel whose colour a right-click menu chooses. The menu is a popup: it draws itself and gets its own events. Its row More opens a
 -- submenu, a popup opened from the menu's popup, beside it. The title bar's field Find a colour, or Ctrl+F, opens a finder below the field:
 -- a popup that takes typed text, and shows the colours whose names hold it. The menu Colour of the title bar, which the preset names, holds
--- the plugin's items: a submenu made each time it opens, the finder, and a reset that is dimmed while it has nothing to do.
+-- the plugin's items: a submenu made each time it opens, the finder, a colour picked from the screen, and a reset that is dimmed while it has
+-- nothing to do.
 
 local ecs = require("ecs")
 
@@ -257,6 +258,29 @@ ecs.service.register({
       end
     end,
   },
+  pick = {
+    sig = "void()",
+    doc = "Pick a colour from the screen",
+    fn = function()
+      local picker = current()
+
+      if not picker then
+        return
+      end
+
+      -- the answer comes with the user's next click, or as nil when they cancel; the panel may be closed by then
+      local shown, message = ecs.dialog.pickColor(function(color)
+        if color and pickers[picker.panel.id] == picker then
+          picker.color = color
+          picker.panel:redraw()
+        end
+      end)
+
+      if not shown then
+        ecs.log.warn(message or "Cannot pick a colour.")
+      end
+    end,
+  },
   reset = {
     sig = "void()",
     doc = "Reset the colour",
@@ -312,10 +336,11 @@ ecs.menu.add("Colour", {
   end,
 })
 ecs.menu.add("Colour", { "picker.find", label = "Find…", group = "choose", order = 20 })
+ecs.menu.add("Colour", { "picker.pick", label = "Pick from the screen", group = "choose", order = 30 })
 
 -- a label and the state of the entry come from functions, asked each time the menu opens
 ecs.menu.add("Colour", {
-  "picker.reset", group = "reset", order = 30,
+  "picker.reset", group = "reset", order = 40,
   label = function()
     local picker = current()
     return picker and picker.color ~= FIRST and "Reset to grey" or "Reset"

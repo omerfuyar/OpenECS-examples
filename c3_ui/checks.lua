@@ -642,6 +642,24 @@ return function(test, number, title)
   test.key("Return")
   test.match(state().tint:upper(), "#0080FF", "a code typed beside the swatch")
   swatch("a new swatch for the code typed beside it")
+
+  -- the button at the right of the picker's field takes the colour under the next click, here the gradient's grey, and Escape takes none; the
+  -- picker shows again after
+  local greyX, greyY = at("ramp", 0.75, 0.2)
+  local under = test.pixel(greyX, greyY)
+  test.click(at("tint"))
+  picker = test.popup(1)
+  test.click(picker.x + picker.width - 16, picker.y + picker.height - 16)
+  test.move(greyX, greyY)
+  test.key("Escape")
+  test.match(state().tint:upper(), "#0080FF", "Escape picks nothing")
+  test.click(picker.x + picker.width - 16, picker.y + picker.height - 16)
+  test.click(greyX, greyY)
+  test.match(state().tint, under, "the colour under the click")
+  test.match(test.popup(1), picker, "the picker is still open")
+  test.click(panel.x + 5, panel.y + 5)
+  swatch("a new swatch for the colour picked from the screen")
+
   -- the swatch is a control in the core's grip zone at the panel's top edge: a press on it clicks it, as the core's grip shows only beside it
   test.wait(0.6)
   test.click(at("swatchReset", 0.5, 0.1))
@@ -1038,7 +1056,7 @@ return function(test, number, title)
   test.click(at("tree:main"))
   -- each icon is a square a line of text high
   local barIcons = { "move", "turn", "scale", "rect", "shape", "play", "playNode", "pause", "step", "stop", "grid", "window", "axes", "target", "sparkle",
-    "motion" }
+    "motion", "eyedropper" }
   local icons = { "eye", "eyeClosed", "lock", "lockOpen" }
 
   for _, name in ipairs(barIcons) do
