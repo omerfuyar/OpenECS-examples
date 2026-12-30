@@ -2,7 +2,7 @@
 // from the menu's popup with ECSPopup_OpenFrom. The title bar's field Find a colour, or Ctrl+F, opens a finder below the field, which
 // ECSPanel_FindTitleButton finds: a popup that takes typed text, with ECSPopup_SetTextInput, and shows the colours whose names hold it. The
 // menu Colour of the title bar, which the preset names, holds the plugin's items, added with ECSMenu_Add: a submenu made each time it opens,
-// the finder, and a reset that is dimmed while it has nothing to do.
+// the finder, a colour picked from the screen, and a reset that is dimmed while it has nothing to do.
 
 #include "OpenECS.h"
 
@@ -519,6 +519,30 @@ static void PickerEvent(void *state, const ECSPanelEvent *event)
     picker->menu = PickerOpenMenu(picker, nullptr, PICKER_CHOICES, PICKER_COUNT(PICKER_CHOICES), event->pointer.x, event->pointer.y);
 }
 
+/// @brief Gets the colour that the user picked, or nullptr when they cancelled. data is the picker that asked, which may be closed by now.
+static void PickerPicked(void *data, const ECSColor *color)
+{
+    for (usz i = 0; color != nullptr && i < PICKER_MAX; i++)
+    {
+        if (PICKERS[i] != nullptr && PICKERS[i] == data)
+        {
+            PICKERS[i]->color = *color;
+            ECSPanel_Redraw(PICKERS[i]->panel);
+        }
+    }
+}
+
+/// @brief Lets the user pick the current picker's colour from the screen, with the next click.
+static void PickerPick(void)
+{
+    Picker *picker = PickerCurrent();
+
+    if (picker != nullptr && ECSDialog_PickColor(PICKER_PLUGIN, PickerPicked, picker) != SHUResult_Ok)
+    {
+        ECS_LogWarn(PICKER_PLUGIN, "No colour can be picked.");
+    }
+}
+
 /// @brief Sets the current picker's colour back to the first.
 static void PickerReset(void)
 {
@@ -622,6 +646,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
 
     SHU_ReturnResult(ECSPanelType_Register(plugin, &picker));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "find", (ECSFunction)PickerFind, "void()", "Find a colour by its name"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "pick", (ECSFunction)PickerPick, "void()", "Pick a colour from the screen"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "reset", (ECSFunction)PickerReset, "void()", "Reset the colour"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "addButtons", (ECSFunction)PickerAddButtons, "void(int count)",
                                                  "Add a field Find and buttons named by their numbers to the right of the title bar, as a test does to fill the title bar"));
@@ -632,7 +657,8 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
         {.menu = "ecs.titleBar", .function = "picker_c.find", .label = "Find a colour", .right = true, .field = true, .width = 200.0f},
         {.menu = "Colour", .label = "Choose", .group = "choose", .order = 10, .Entries = PickerChoices},
         {.menu = "Colour", .function = "picker_c.find", .label = "Find…", .group = "choose", .order = 20},
-        {.menu = "Colour", .function = "picker_c.reset", .group = "reset", .order = 30, .Label = PickerResetLabel, .Enabled = PickerResetEnabled},
+        {.menu = "Colour", .function = "picker_c.pick", .label = "Pick from the screen", .group = "choose", .order = 30},
+        {.menu = "Colour", .function = "picker_c.reset", .group = "reset", .order = 40, .Label = PickerResetLabel, .Enabled = PickerResetEnabled},
         {.menu = "picker_c.panel", .function = "picker_c.reset"},
     };
 
