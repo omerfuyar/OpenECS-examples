@@ -1,6 +1,6 @@
 -- A tool's side of the files panel: a shelf of texts, one of which is its cover. It tells files what it does with the files that the panel shows,
--- with files.setHandlers, files.acceptDrops and files.setMenuEntry (OpenECS-std DESIGN 29), whose functions files keeps and calls later. shelf_c does the
--- same in C.
+-- with files.setHandlers, files.acceptDrops, files.setMenuEntry and files.setTemplates (OpenECS-std DESIGN 29), whose functions files keeps and calls
+-- later. shelf_c does the same in C.
 
 local ecs = require("ecs")
 local files = require("files")
@@ -76,6 +76,16 @@ local function makeCover(path, panel)
   end
 end
 
+-- the shelf's cards, which New makes from a template
+fs.registerKind({ name = "shelf.card", label = "Card", extensions = { "card" }, icon = "fileText" })
+
+local function makeCard(path, template)
+  if path == "card" then
+    return false, "A card has a name of its own."
+  end
+  return fs.write(folder .. path .. ".card", template .. ": " .. path .. "\n")
+end
+
 ecs.service.register({
   start = {
     sig = "void(string folder, string cover)",
@@ -86,6 +96,7 @@ ecs.service.register({
       files.setHandlers(choose, open, rename, deleteNote, follow)
       files.acceptDrops("text", drop)
       files.setMenuEntry("Make it the cover", "Put this text on the shelf's front", makeCover)
+      files.setTemplates("shelf.card", { "Birthday", "Thanks" }, makeCard)
     end,
   },
   stop = {
@@ -95,6 +106,7 @@ ecs.service.register({
       files.setHandlers()
       files.acceptDrops("text", nil)
       files.setMenuEntry("Make it the cover", "", nil)
+      files.setTemplates("shelf.card", nil, nil)
     end,
   },
   seen = {
