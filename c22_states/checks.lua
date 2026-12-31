@@ -65,6 +65,8 @@ return function(test, number)
   local count = #state().events
   test.click(at("open", 1, 0.5))
   test.match({ state().chosen, #state().events }, { { "open" }, count }, "a click on an edge chooses the box")
+  connect("open", panel.x + panel.width / 2, panel.y - 8)
+  test.match(#state().events, count, "an arrow let go outside the board is given up")
 
   -- a drag of a box's middle moves it, and its arrows go along
   local before = state().rects.push.x
