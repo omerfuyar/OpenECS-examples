@@ -192,6 +192,97 @@ ecs.panel.registerType(ui.panelType({
   testState = Components.testState,
 }))
 
+-- a component whose controls open something of their own: a dropdown's choices, a menu of choices in folders, the colour picker and a curve's
+-- menu. What the user takes there comes later than the panel's event, and yet each callback runs as one of the panel's, so ui.redraw draws it
+local function look(state, name)
+  return ui.scope(name, function()
+    local function set(key)
+      return function(value)
+        state[key] = value
+        state.hosts[key] = ui.panel()
+        ui.redraw()
+      end
+    end
+
+    return ui.column({ gap = 8 }, {
+      ui.dropdown(state.size, { "Small", "Large" }, { id = "size", onChange = set("size") }),
+      ui.dropdown(state.kind, { "Metal/Gold", "Metal/Iron", "Wood" }, { id = "kind", folders = "/", onChange = set("kind") }),
+      ui.color(state.tint, { id = "tint", alpha = true, onChange = set("tint") }),
+      ui.curve(state.fade, { id = "fade", height = 60, onSubmit = set("fade") }),
+      ui.text(("%d, %d, %s, %d points"):format(state.size, state.kind, state.tint, #state.fade), { id = "shown" }),
+    })
+  end)
+end
+
+local function newLook()
+  return { size = 1, kind = 3, tint = "#336699FF", fade = { { x = 0, y = 0 }, { x = 0.5, y = 0.5 }, { x = 1, y = 1 } }, hosts = {} }
+end
+
+local Looks = {}
+Looks.__index = Looks
+
+function Looks.create(panel)
+  return setmetatable({ panel = panel, look = newLook(), inPopup = newLook(), scale = 1 }, Looks)
+end
+
+-- the same component in the panel and in a popup, which is the host of what is in it
+function Looks:view(surface)
+  self.scale = surface.scale
+  return ui.column({ style = ui.styles().view, grow = 1 }, {
+    look(self.look, "panel"),
+    ui.button("In a popup", { id = "open", onClick = function()
+      local rect = ui.rect(self.panel, "open")
+      self.popup = ui.popup(self.panel, {
+        anchor = { x = rect.x * self.scale, y = rect.y * self.scale, height = rect.height * self.scale },
+        width = 320,
+        height = 260,
+        view = function()
+          return ui.column({ padding = 8, grow = 1 }, { look(self.inPopup, "popup") })
+        end,
+        closed = function()
+          self.popup = nil
+        end,
+      })
+    end }),
+  })
+end
+
+-- what the callbacks gave, whose host each found, and where the elements are, in pixels of the panel or the popup
+function Looks:testState()
+  local function rects(host, name)
+    local found = {}
+
+    for _, id in ipairs({ "size", "kind", "tint", "fade" }) do
+      local rect = host and ui.rect(host, name .. "." .. id)
+      found[id] = rect and { x = rect.x * self.scale, y = rect.y * self.scale, width = rect.width * self.scale, height = rect.height * self.scale }
+    end
+
+    return found
+  end
+
+  local function taken(state, host)
+    local own = {}
+
+    for key, found in pairs(state.hosts) do
+      own[key] = found == host
+    end
+
+    return { size = state.size, kind = state.kind, tint = state.tint, points = #state.fade, own = own }
+  end
+
+  local open = ui.rect(self.panel, "open")
+  return { panel = taken(self.look, self.panel), popup = taken(self.inPopup, self.popup), rects = rects(self.panel, "panel"),
+    inPopup = rects(self.popup, "popup"), open = open and { x = open.x * self.scale, y = open.y * self.scale } }
+end
+
+ecs.panel.registerType(ui.panelType({
+  name = "looks",
+  title = "Looks",
+  create = Looks.create,
+  view = Looks.view,
+  testState = Looks.testState,
+}))
+
 -- a panel type of the plugin's own, whose functions call ui.show and ui.event as ui.panelType's do. Its destroy should call ui.forget too: it has
 -- none, so the test sees that a panel that ui still knows after it closed harms nothing
 ecs.panel.registerType({

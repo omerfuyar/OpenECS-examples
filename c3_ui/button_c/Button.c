@@ -931,7 +931,12 @@ static void DescribeOptions(Controls *controls)
             }
 
             // .digits shows at most 2 digits after the point while the number is not typed in
-            UI_NUMBER(&controls->ratio, .id = "ratio", .digits = 2, .width = 90, .optional = UI_TRUE, .placeholder = "none");
+            // .valid = UI_FALSE marks a number as wrong, here one below 0, and keeps Return from giving it, as it does a field's text
+            // the props were read before the number changed, so the panel draws again to mark it
+            if (UI_NUMBER(&controls->ratio, .id = "ratio", .digits = 2, .width = 90, .optional = UI_TRUE, .placeholder = "none", .valid = controls->ratio < 0.0 ? UI_FALSE : UI_TRUE))
+            {
+                ECSPanel_Redraw(controls->panel);
+            }
 
             // a child with .slot = "end" stands after the others, such as a button that resets the value
             if (UI_BUTTON("resetCount", .spans = UI_LABEL({.icon = "reset"}), .slot = "end", .tooltip = "Reset"))

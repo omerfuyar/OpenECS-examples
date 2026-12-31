@@ -401,6 +401,10 @@ return {
     test.click(besideTiles[1], besideTiles[2], 3)
     test.choose("New") test.choose("Folder")
     test.wait()
+    -- the name of a folder that is there already keeps the field typing, as a file's does
+    test.text("fruit")
+    test.key("Return")
+    test.key("Ctrl+A")
     test.text("box")
     test.key("Return")
     x, y = row(2)

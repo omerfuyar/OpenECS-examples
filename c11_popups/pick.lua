@@ -27,9 +27,22 @@ return function(test, plugin)
   local underX, underY = finder.x + finder.width - 4, finder.y + finder.height - 4
   assert(test.pixel(underX, underY) ~= FIRST, "the finder covers the panel")
   test.call(plugin .. ".pick")
+  test.wait(0)
+  test.match(test.pixel(underX, underY), FIRST, "the finder is gone from the window before the pointer moves")
   test.click(underX, underY)
   test.match(shown(), FIRST, "the panel's own colour, which the finder covered")
   test.match(test.popup(1), finder, "the finder shows again")
+  test.key("Escape")
+
+  -- a second pick takes the first one's place, and one key ends it
+  test.call(plugin .. ".pick")
+  test.wait(0)
+  test.call(plugin .. ".pick")
+  test.wait(0)
+  test.key("Escape")
+  test.match(shown(), FIRST, "Escape cancels the second pick")
+  test.click(test.rect(1).x + 200, test.rect(1).y + 100, 3)
+  assert(test.popup(1), "no pick waits any more, so a click opens the panel's menu")
   test.key("Escape")
 
   test.call(plugin .. ".pick")
