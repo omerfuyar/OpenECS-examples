@@ -705,8 +705,10 @@ function Controls:view(surface)
         ui.number(self.count, { id = "count", min = 0, max = 10, step = 1, unit = "px", onChange = function(_, dragging)
           self.countDragging = dragging
         end, onSubmit = set("count") }),
-        -- digits shows at most 2 digits after the point while the number is not typed in
-        ui.number(self.ratio, { id = "ratio", digits = 2, width = 90, onSubmit = set("ratio") }),
+        -- digits shows at most 2 digits after the point while the number is not typed in; an optional number may be emptied, which gives nil
+        ui.number(self.ratio or nil, { id = "ratio", digits = 2, width = 90, optional = true, placeholder = "none", onSubmit = function(value)
+          self.ratio = value or false
+        end }),
         -- a child with slot = "end" stands after the others, such as a button that resets the value
         ui.button({ { icon = "reset" } }, { id = "resetCount", slot = "end", tooltip = "Reset", onClick = function() self.count = 3 end }),
       }),
@@ -839,7 +841,7 @@ function Controls:testState()
     snack = SNACKS[self.snack],
     basket = self.basket,
     count = self.count,
-    ratio = self.ratio,
+    ratio = self.ratio or nil,
     placeX = self.placeX,
     placeY = self.placeY,
     fade = self.fade,

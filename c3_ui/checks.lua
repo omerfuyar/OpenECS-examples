@@ -415,6 +415,27 @@ return function(test, number, title)
   end
   test.match({ inked("ratio", 0.08, 0.45), inked("ratio", 0.55, 0.92) }, { true, false }, "the ratio's two digits at its left")
 
+  -- the ratio is optional, so an emptied field takes it away, nil in Lua and a NAN in C, and a typed one gives it back; the count is not, and
+  -- its emptied field goes on typing until Escape
+  local function typed(id, text)
+    test.click(at(id))
+    test.key("Ctrl+A")
+    if text == "" then
+      test.key("Delete")
+    else
+      test.text(text)
+    end
+    test.key("Return")
+  end
+  typed("ratio", "")
+  test.match(state().ratio == nil or state().ratio ~= state().ratio, true, "an emptied optional number")
+  typed("ratio", "2/3")
+  test.match(math.abs(state().ratio - 2 / 3) < 0.001, true, "the number typed again")
+  local count = state().count
+  typed("count", "")
+  test.key("Escape")
+  test.match(state().count, count, "a number that is not optional")
+
   -- a number of two that differ is empty: a drag has no number to start from, nor has Up, and Return leaves it as it is, while a typed one goes to both
   local places = { state().placeX, state().placeY }
   local emptyX, emptyY = at("bothPlaces")

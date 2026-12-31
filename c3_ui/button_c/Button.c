@@ -116,7 +116,7 @@ typedef struct Controls
     char basket[32];       // the basket's name, chosen in the dropdown's own menu
     char shortcut[32];     // a key after the core prefix
     f64 count;
-    f64 ratio;  // a number shown with 2 digits after the point
+    f64 ratio;  // a number shown with 2 digits after the point, or NAN for none
     f64 placeX; // two numbers that share a property
     f64 placeY;
     UiPoint fade[16]; // a curve's points, and their count
@@ -931,7 +931,7 @@ static void DescribeOptions(Controls *controls)
             }
 
             // .digits shows at most 2 digits after the point while the number is not typed in
-            UI_NUMBER(&controls->ratio, .id = "ratio", .digits = 2, .width = 90);
+            UI_NUMBER(&controls->ratio, .id = "ratio", .digits = 2, .width = 90, .optional = UI_TRUE, .placeholder = "none");
 
             // a child with .slot = "end" stands after the others, such as a button that resets the value
             if (UI_BUTTON("resetCount", .spans = UI_LABEL({.icon = "reset"}), .slot = "end", .tooltip = "Reset"))
