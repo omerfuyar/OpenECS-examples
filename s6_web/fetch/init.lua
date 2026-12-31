@@ -1,5 +1,5 @@
 -- Fetches each typed URL with the web standard plugin, and shows the answer's status, type and first line.
--- So the example works without the internet, the plugin also serves two pages on this computer with net, on a free port of 127.0.0.1.
+-- So the example works without the internet, the plugin also serves two pages on this computer with net, on free ports of 127.0.0.1, over HTTP and HTTPS.
 -- A request runs in the background, and a function gets it once it is done, so the program never waits for the network.
 -- A ws:// URL opens a WebSocket connection, here to the plugin's echo server at ws://127.0.0.1:<port>/echo: then each typed line is a message, and bye closes it.
 
@@ -13,10 +13,16 @@ local SIZE = 16
 local PAGES = { ["/"] = "Hello from OpenECS", ["/plain"] = "A plain page" }
 
 -- port 0 asks the system for a free port, so parallel tests never clash
+-- the certificate and its key were made for this example, for this computer, and are not secret; it is nobody's trusted one, so web is told to trust it
 local server = net.listen("127.0.0.1", 0)
-local PORT = server and server:port() or 0
-local clients = {} -- the server's connections, until each closes
-local log = { server and "Serving http://127.0.0.1:" .. PORT .. "/" or "Cannot serve on 127.0.0.1" }
+local secureServer = net.listenTLS("127.0.0.1", 0, ecs.plugin.folder .. "certificate.pem", ecs.plugin.folder .. "key.pem")
+web.trust(ecs.plugin.folder .. "certificate.pem")
+local plainURL = "http://127.0.0.1:" .. (server and server:port() or 0)
+local secureURL = "https://127.0.0.1:" .. (secureServer and secureServer:port() or 0)
+-- pages that moved: web follows to HTTPS from both, but never from HTTPS to HTTP
+local MOVED = { ["/safer"] = secureURL .. "/plain", ["/unsafe"] = plainURL .. "/plain" }
+local clients = {} -- the servers' connections, until each closes
+local log = { server and secureServer and ("Serving %s/ and %s/"):format(plainURL, secureURL) or "Cannot serve on 127.0.0.1" }
 local socket                    -- the WebSocket connection that typed lines go to, and its state
 
 -- the plugin's own event: every panel draws again when it comes, as the panel type's redrawOn names it
@@ -27,13 +33,14 @@ local function add(line)
   ecs.event.emit("fetch.logged", line)
 end
 
--- the answer to what a client sent: a page for a GET of one, 404 for another path, and 400 for anything else
+-- the answer to what a client sent: a page for a GET of one, the new place of one that moved, 404 for another path, and 400 for anything else
 local function answer(received)
   local path = received:match("^GET (%S+)")
-  local page = PAGES[path]
-  local status = page and "200 OK" or path and "404 Not Found" or "400 Bad Request"
+  local page, place = PAGES[path], MOVED[path]
+  local status = page and "200 OK" or place and "302 Found" or path and "404 Not Found" or "400 Bad Request"
   page = page or status:sub(5)
-  return ("HTTP/1.1 %s\r\nContent-Type: text/plain\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s"):format(status, #page, page)
+  return ("HTTP/1.1 %s\r\n%sContent-Type: text/plain\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s"):format(status,
+    place and "Location: " .. place .. "\r\n" or "", #page, page)
 end
 
 -- what an echo client sent: each whole frame is answered, a text or bytes with the same message, and a close or bye with a close
@@ -93,12 +100,14 @@ local function poll()
   end
 end
 
--- every 50 ms: accept the server's clients and answer each, and look at the WebSocket connection
+-- every 50 ms: accept the servers' clients and answer each, and look at the WebSocket connection
 local timer = ecs.timer.start(0.05, true, function()
-  local connection = server and server:accept()
+  for _, each in ipairs(server and secureServer and { server, secureServer } or {}) do
+    local connection = each:accept()
 
-  if connection then
-    clients[#clients + 1] = { connection = connection, answered = false, pending = "" }
+    if connection then
+      clients[#clients + 1] = { connection = connection, answered = false, pending = "" }
+    end
   end
 
   -- a client is kept until it closes, so what was sent to it leaves first

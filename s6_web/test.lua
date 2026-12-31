@@ -1,4 +1,5 @@
 -- a typed URL is fetched in the background: the plugin's own pages, one it does not have, and HTTPS from a server that speaks plain HTTP
+-- HTTPS works with a certificate that the plugin trusts, and a request over it follows no redirect to plain HTTP
 -- a ws:// URL opens a WebSocket connection to the plugin's echo server, which greets, echoes each typed line, and closes after bye
 
 -- waits until the log has a number of lines, and gives the log
@@ -17,13 +18,13 @@ end
 return {
   preset = "preset.lua",
   run = function(test)
-    local port = assert(test.session().pluginState.fetch.state.log[1]:match(":(%d+)/$"), "the server's port")
-    local base = "http://127.0.0.1:" .. port
+    local base, secure = assert(test.session().pluginState.fetch.state.log[1]:match("^Serving (http://127.0.0.1:%d+)/ and (https://127.0.0.1:%d+)/$"))
+    local port = base:match("%d+$")
     fetch(test, base .. "/")
 
     -- the plugin drops the request's handle; web keeps the request until its function has it
     collectgarbage()
-    test.match(waitFor(test, 3), { "Serving " .. base .. "/", "200 text/plain: Hello from OpenECS", "  for " .. base .. "/" })
+    test.match(waitFor(test, 3), { ("Serving %s/ and %s/"):format(base, secure), "200 text/plain: Hello from OpenECS", "  for " .. base .. "/" })
 
     fetch(test, base .. "/missing")
     local log = waitFor(test, 5)
@@ -50,5 +51,16 @@ return {
     fetch(test, "bye")
     log = waitFor(test, 13)
     test.match(log[13], "Closed: The server closed the connection", "the closed connection")
+
+    -- a redirect is followed to HTTPS, and not from it
+    fetch(test, secure .. "/")
+    log = waitFor(test, 15)
+    test.match(log[14], "200 text/plain: Hello from OpenECS", "a page over HTTPS")
+    fetch(test, base .. "/safer")
+    log = waitFor(test, 17)
+    test.match(log[16], "200 text/plain: A plain page", "a page that moved to HTTPS")
+    fetch(test, secure .. "/unsafe")
+    log = waitFor(test, 19)
+    test.match(log[18]:match("^Failed: .*redirect") ~= nil, true, "a page that moved from HTTPS to HTTP: " .. tostring(log[18]))
   end,
 }
