@@ -1,6 +1,7 @@
 // A tool's side of the Git panel, written in C: it keeps edits of files that it has not saved, and gives git's handlers, which say which
-// files those are, save them before a commit or a switch, and open a file at a double click (OpenECS-std DESIGN 35). git's header gives git's
-// functions, and its handlers are C functions, which git keeps and calls later; the build writes the header with the standard plugins'.
+// files those are, save them before a commit or a switch, and open a file at a double click, and its merger, which merges its lists line by
+// line (OpenECS-std DESIGN 35). git's header gives git's functions, and its handlers are C functions, which git keeps and calls later; the
+// build writes the header with the standard plugins'.
 
 #include "OpenECS.h"
 #include "fs.h"
@@ -23,6 +24,7 @@ static struct
     usz count;
     i32 saves;                // how many times git asked for a save
     char opened[EDITOR_PATH]; // the file that git opened last
+    char merged[EDITOR_TEXT]; // the text that the merger gave last
 } EDITOR = {0};
 
 // git asks which files are not saved before a commit or a switch, and gets their paths, as a list
@@ -66,6 +68,98 @@ static void EditorOpen(const char *path)
     snprintf(EDITOR.opened, sizeof(EDITOR.opened), "%s", path);
 }
 
+// the length of a text's line, without its end, and the start of the next one, or nullptr after the last
+static usz EditorLine(const char *line, const char **retNext)
+{
+    const usz length = strcspn(line, "\n");
+    *retNext = line[length] == '\n' && line[length + 1] != 0 ? line + length + 1 : nullptr;
+    return length;
+}
+
+// tells git of a line that both sides changed, named by the number that it starts with
+static void EditorAddClash(ECSValue *clashes, const char *key, usz keyLength, const char *mine, const char *theirs)
+{
+    const struct
+    {
+        const char *name;
+        const char *text;
+        usz length;
+    } fields[] = {
+        {"key", key, keyLength},
+        {"label", key, keyLength},
+        {"mine", mine, strcspn(mine, "\n")},
+        {"theirs", theirs, strcspn(theirs, "\n")},
+    };
+    ECSValue *clash = nullptr;
+
+    if (ECSValue_AddListItem(clashes, &clash) != SHUResult_Ok)
+    {
+        return;
+    }
+
+    ECSValue_SetTable(clash);
+
+    for (usz i = 0; i < sizeof(fields) / sizeof(fields[0]); i++)
+    {
+        char text[EDITOR_PATH];
+        snprintf(text, sizeof(text), "%.*s", (int)fields[i].length, fields[i].text);
+        ECSValue *field = nullptr;
+
+        if (ECSValue_SetTableField(clash, fields[i].name, &field) != SHUResult_Ok || ECSValue_SetString(field, text) != SHUResult_Ok)
+        {
+            return;
+        }
+    }
+}
+
+// git gives the three texts of a conflict: of a .list, whose lines are each a name and its value and never move, each line comes from the side
+// that changed it; a line that both changed is a clash, and has the user's value until they choose
+static const char *EditorMerge(const char *path, const char *base, const char *mine, const char *theirs, const ECSValue *picks, ECSValue *retClashes)
+{
+    if (strstr(path, ".list") == nullptr || base == nullptr)
+    {
+        return nullptr;
+    }
+
+    usz size = 0;
+    ECSValue_SetTable(retClashes);
+
+    while (base != nullptr && mine != nullptr && theirs != nullptr)
+    {
+        const char *nextBase = nullptr;
+        const char *nextMine = nullptr;
+        const char *nextTheirs = nullptr;
+        const usz baseLength = EditorLine(base, &nextBase);
+        const usz mineLength = EditorLine(mine, &nextMine);
+        const usz theirsLength = EditorLine(theirs, &nextTheirs);
+        const bool isMineNew = baseLength != mineLength || strncmp(base, mine, mineLength) != 0;
+        const bool isTheirsNew = baseLength != theirsLength || strncmp(base, theirs, theirsLength) != 0;
+        bool isTheirs = !isMineNew;
+
+        if (isMineNew && isTheirsNew && (mineLength != theirsLength || strncmp(mine, theirs, mineLength) != 0))
+        {
+            char key[EDITOR_PATH];
+            snprintf(key, sizeof(key), "%.*s", (int)strcspn(mine, " \n"), mine);
+            EditorAddClash(retClashes, key, strlen(key), mine, theirs);
+            isTheirs = strcmp(ECSValue_GetString(ECSValue_GetTableField(picks, key), ""), "theirs") == 0;
+        }
+
+        const int length = (int)(isTheirs ? theirsLength : mineLength);
+        size += (usz)snprintf(EDITOR.merged + size, EDITOR_TEXT - size, "%.*s\n", length, isTheirs ? theirs : mine);
+
+        if (size >= EDITOR_TEXT)
+        {
+            return nullptr;
+        }
+
+        base = nextBase;
+        mine = nextMine;
+        theirs = nextTheirs;
+    }
+
+    return EDITOR.merged;
+}
+
 // what the test does in the tool: an edit of a file that stays unsaved until git asks for a save
 static void EditorEdit(const char *path, const char *text)
 {
@@ -106,8 +200,9 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(FsFunctions_Get(plugin, &EDITOR.fs));
     SHU_ReturnResult(GitFunctions_Get(plugin, &EDITOR.git));
 
-    // git keeps the three functions and calls them later, from its panel's buttons
+    // git keeps the functions and calls them later, from its panel's buttons, and the merger when it finds a conflict
     EDITOR.git.setHandlers(EditorUnsaved, EditorSave, EditorOpen);
+    EDITOR.git.setMerger(EditorMerge);
 
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "edit", (ECSFunction)EditorEdit, "void(string path, string text)",
                                                  "Edits a file in memory, so it is not saved until git asks for a save\n@param path Its path in git's folder\n@param text Its new text"));

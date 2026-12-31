@@ -1,8 +1,9 @@
 -- the Git panel on a repository that the test makes in a temporary folder, as a user does: Make a repository with a remote's URL, the
 -- changes as a tree of folders, a commit of the ticked files, a push, a pull of another clone's commit, a pull that stops on a conflict and
 -- its resolution, a new branch, and a switch whose changes clash, aborted and then resolved; where Push sends a branch; .gitignore from a
--- change's menu; and Settings: the identity, the remotes, the upstream, the options, every setting, and submodules; the files panel marks
--- each change; editor_c, in C, gives the handlers that save its files before a commit and open a file at a double click
+-- change's menu; files that the tool merges, and the values to choose of what both sides changed; and Settings: the identity, the remotes,
+-- the upstream, the options, every setting, and submodules; the files panel marks each change; editor_c, in C, gives the handlers that save
+-- its files before a commit and open a file at a double click, and the merger
 
 return {
   preset = "preset.lua",
@@ -654,6 +655,95 @@ return {
       return state().pushTo ~= nil
     end, 6, "a remote that a terminal added")
     test.match({ state().pushTo, state().ahead }, { "origin/" .. state().branch, 1 }, "its commits can be pushed then")
+
+    -- files that the tool merges, which editor_c says: a pull whose sides changed neighbouring lines, where git stops, is merged by itself
+    local ours, theirs = root .. "ours/", root .. "theirs/"
+    assert(test.call("fs.makeFolder", theirs))
+    git(theirs, "init", "-q")
+    identify(theirs)
+    local function list(folder, a, b, c)
+      write(folder .. "sizes.list", ("a %s\nb %s\nc %s\n"):format(a, b, c))
+    end
+    local function commitList(folder, a, b, c)
+      list(folder, a, b, c)
+      git(folder, "add", "-A")
+      git(folder, "commit", "-q", "-m", ("%s %s %s"):format(a, b, c))
+    end
+    local function sizes()
+      return test.call("fs.read", ours .. "sizes.list")
+    end
+    commitList(theirs, 1, 1, 1)
+    git(root, "clone", "-q", theirs, ours)
+    identify(ours)
+    commitList(theirs, 2, 1, 1)
+    commitList(ours, 1, 2, 1)
+    test.call("git.setFolder", ours)
+    idle()
+    tab(2)
+    click("pull")
+    idle()
+    test.match({ sizes(), state().conflicts, state().merging, state().notice },
+      { "a 2\nb 2\nc 1\n", {}, true, "Pulled. Both sides changed the same files, which are merged now: commit the merge in Changes." }, "the tool merges its files")
+    tab(1)
+    click("commit")
+    idle()
+    test.match({ state().merging, git(ours, "status", "--porcelain") }, { false, "" }, "and Commit commits the merge")
+
+    -- the values that both sides changed show, each with both to click, and the last choice resolves the file
+    commitList(theirs, 2, 5, 5)
+    commitList(ours, 9, 6, 6)
+    refresh()
+    tab(2)
+    click("pull")
+    idle()
+    test.match(state(), { conflicts = { "sizes.list" }, clashes = { { label = "b", mine = "b 6", theirs = "b 5" }, { label = "c", mine = "c 6", theirs = "c 5" } } },
+      "what both sides changed shows")
+    test.match(state().rects["resolved:sizes.list"], nil, "a file that the tool merges has no Mark resolved")
+    test.match(tooltip("mine:sizes.list"), "Keep yours of each value below, with the rest of both sides", "what Keep mine does of such a file")
+    -- a click on the left or the right half of a clash's two values
+    local function choose(key, half)
+      local place, rect = test.rect(gitPanel), state().rects["clash:sizes.list:" .. key]
+      test.click(place.x + rect.x + rect.width * (half == "mine" and 0.25 or 0.75), place.y + rect.y + rect.height / 2)
+      idle()
+    end
+    choose("b", "theirs")
+    test.match(state(), { conflicts = { "sizes.list" }, clashes = { { label = "b", pick = "theirs" }, { label = "c" } } }, "one of two is chosen")
+    choose("c", "mine")
+    test.match({ sizes(), state().conflicts, state().notice }, { "a 9\nb 5\nc 6\n", {}, "sizes.list is resolved." }, "the last choice resolves the file")
+    tab(1)
+    click("commit")
+    idle()
+
+    -- a pull in a terminal shows its clashes too, until someone mends the file by hand
+    commitList(theirs, 3, 5, 6)
+    commitList(ours, 4, 5, 6)
+    test.call("process.run", { "git", "pull", "-q", "--no-rebase" }, ours, {}, "")
+    refresh()
+    test.match(state().clashes, { { label = "a", mine = "a 4", theirs = "a 3" } }, "a terminal's conflict shows its clashes")
+    list(ours, 7, 5, 6)
+    refresh()
+    test.match(state(), { conflicts = { "sizes.list" }, clashes = {} }, "a file mended by hand is left as it is")
+    click("resolved:sizes.list")
+    idle()
+    test.match({ sizes(), state().conflicts }, { "a 7\nb 5\nc 6\n", {} }, "Mark resolved keeps it")
+    tab(1)
+    click("commit")
+    idle()
+
+    -- after a switch, the uncommitted changes are the user's side
+    local first = state().branch
+    git(ours, "switch", "-q", "-c", "side")
+    commitList(ours, 8, 5, 6)
+    git(ours, "switch", "-q", first)
+    list(ours, 9, 5, 7)
+    refresh()
+    tab(4)
+    clickAndAnswer("switch:side")
+    test.match(state(), { branch = "side", clashes = { { label = "a", mine = "a 9", theirs = "a 8" } } }, "a switch's clashes")
+    click("mine:sizes.list")
+    idle()
+    test.match({ sizes(), state().conflicts, letters(), git(ours, "stash", "list") }, { "a 9\nb 5\nc 7\n", {}, { ["sizes.list"] = "M" }, "" },
+      "Keep mine keeps the user's of each, with the rest of both sides")
 
     -- a folder with a repository that git does not read says why, and makes none over it
     local broken = root .. "broken/"
