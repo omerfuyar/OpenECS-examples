@@ -23,6 +23,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c19_headless`: a tool that counts the words of files, in a panel, and without windows, where a script gets them on standard output, in Lua and in C; and what says why it does not open without windows.
 - `c20_outside`: a to-do list whose functions are offered outside the tool, in Lua and in C: a script calls them from the command line, and a panel, as a server for another program would.
 - `c21_gpu`: a triangle and a picture that a C plugin draws with OpenECS's own GPU functions, from buffers, textures and compiled shaders, which plugins such as gpu stand on.
+- `c22_states`: a door's states as boxes with arrows between them, built with ui's board in Lua and in C: a drag from a box's edge makes an arrow, a loop or a new box.
 - `s1_terminal`: textgrid.
 - `s2_media`: the loaders image and audio, with draw and mixer; and small pictures of files read in the background, from Lua and from C.
 - `s3_network`: net, over TCP and UDP, a connection watched so its answer is taken as it arrives, which closes with its plugin, and what net says of connections that fail.
