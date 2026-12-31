@@ -152,6 +152,50 @@ static void ShelfMakeCover(const char *path, ECSPanel panel)
     (void)ECS_Check(SHELF.plugin, result == SHUResult_Ok, "The shelf's menu does not open: %s", SHUResult_String(result));
 }
 
+// New makes a card, a kind of ../shelf's, from the template that the user chose; the panel shows why it does not
+static bool ShelfMakeCard(const char *path, const char *template, const char **retError)
+{
+    char name[SHELF_PATH + 8];
+    char target[SHELF_PATH * 2];
+    snprintf(name, sizeof(name), "%s.card", path);
+    ShelfPath(target, sizeof(target), "", name);
+
+    if (strcmp(path, "card") == 0)
+    {
+        ECS_Fail(SHELF.plugin, retError, "A card has a name of its own.");
+        return false;
+    }
+
+    char text[SHELF_PATH * 2];
+    const int length = snprintf(text, sizeof(text), "%s: %s\n", template, path);
+    return SHELF.fs.write(target, (SHUSlice){.data = text, .size = (usz)length}, retError);
+}
+
+// what New lists under Card: two templates, or none, so it lists no cards
+static void ShelfSetTemplates(bool isOn)
+{
+    const char *const labels[] = {"Birthday", "Thanks"};
+    ECSValue *list = nullptr;
+
+    if (ECSValue_Create(&list) != SHUResult_Ok)
+    {
+        return;
+    }
+
+    ECSValue_SetTable(list);
+
+    for (usz i = 0; isOn && i < sizeof(labels) / sizeof(labels[0]); i++)
+    {
+        ECSValue *item = nullptr;
+        SHUResult result = ECSValue_AddListItem(list, &item);
+        result = result == SHUResult_Ok ? ECSValue_SetString(item, labels[i]) : result;
+        (void)ECS_Check(SHELF.plugin, result == SHUResult_Ok, "The shelf has no templates: %s", SHUResult_String(result));
+    }
+
+    SHELF.files.setTemplates("shelf.card", list, isOn ? ShelfMakeCard : nullptr);
+    ECSValue_Destroy(&list);
+}
+
 static void ShelfStart(const char *folder, const char *cover)
 {
     snprintf(SHELF.folder, sizeof(SHELF.folder), "%s", folder);
@@ -163,6 +207,7 @@ static void ShelfStart(const char *folder, const char *cover)
     SHELF.files.setHandlers(ShelfChoose, ShelfOpen, ShelfRename, ShelfDeleteNote, ShelfFollow);
     SHELF.files.acceptDrops("text", ShelfDrop);
     SHELF.files.setMenuEntry("Make it the cover", "Put this text on the shelf's front", ShelfMakeCover);
+    ShelfSetTemplates(true);
 }
 
 static void ShelfStop(void)
@@ -170,6 +215,7 @@ static void ShelfStop(void)
     SHELF.files.setHandlers(nullptr, nullptr, nullptr, nullptr, nullptr);
     SHELF.files.acceptDrops("text", nullptr);
     SHELF.files.setMenuEntry("Make it the cover", "", nullptr);
+    ShelfSetTemplates(false);
 }
 
 static SHUResult ShelfTell(ECSValue *retSeen)

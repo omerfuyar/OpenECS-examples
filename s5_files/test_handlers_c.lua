@@ -1,4 +1,5 @@
--- files.setHandlers, files.acceptDrops and files.setMenuEntry from C: shelf_c, the shelf plugin in C, passes the checks of the plugin in Lua
+-- files.setHandlers, files.acceptDrops, files.setMenuEntry and files.setTemplates from C: shelf_c, the shelf plugin in C, passes the checks
+-- of the plugin in Lua
 local checks = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "checks_handlers.lua")
 
 return {
