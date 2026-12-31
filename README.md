@@ -28,7 +28,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s3_network`: net, over TCP and UDP, a connection watched so its answer is taken as it arrives, which closes with its plugin, and what net says of connections that fail.
 - `s4_model`: gltf, with draw's lines.
 - `s5_files`: the files panel, where names are typed in a file's tile, and what a tool does with its files, from Lua and from C; fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.
-- `s6_web`: web's HTTP and HTTPS requests and WebSocket connections, against an echo server it serves itself with net.
+- `s6_web`: web's HTTP and HTTPS requests, with a certificate that it is told to trust, its redirects, and its WebSocket connections, against servers it serves itself with net.
 - `s7_first_party`: the first-party plugins: the settings window, also a table and a list with a row for each entry, the panel list, the plugin list, the themes and the launcher, also at a first start, without a tool, and with tools opened from other folders.
 - `s8_gpu`: GPU panels with gpu, in Lua and in C: shapes, clips, sharp and smooth textures, styled text, and an icon of ui's; `preset_words.lua` shows the same styled text, and the signs of a font with colours, drawn by gpu and by draw, which look the same, and `preset_wave.lua` a text on a wave, which a plugin in C draws itself from draw's glyphs.
 - `s9_gpu_model`: a glTF model on the GPU with its own shaders. Drag to turn it.
