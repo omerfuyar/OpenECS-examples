@@ -63,6 +63,7 @@ return {
     -- a folder's path reads what is shown from it again, but no file of another folder whose name starts alike
     saveSquare(0, 0, 255)
     test.call("viewer.reload", folder:sub(1, -4))
+    test.call("viewer.reload", "")
     test.wait(0.1)
     test.match({ find("#0000FF") ~= nil, find("#FF0000") }, { true }, "the image, when another folder is read again")
     test.call("viewer.reload", folder:sub(1, -2))

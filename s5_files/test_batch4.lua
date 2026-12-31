@@ -136,6 +136,28 @@ return {
     test.key("Ctrl+Z")
     waitForFiles({ "beta.txt", "gamma.txt" }, {}, "Ctrl+Z restores both deleted files together")
     waitForTiles()
+    -- one of the two is gone before the answer, so only the other can go to the trash; its undo brings that one back
+    clickTile(4)
+    clickTile(5, 1, "Shift")
+    test.key("Delete")
+    test.match(test.dialog(), { title = "Delete 2 items" }, "Delete asks for both")
+    test.call("fs.remove", folder .. "gamma.txt")
+    test.key("Return")
+    waitForFiles({}, { "beta.txt", "gamma.txt" }, "the file that was still there is deleted")
+    test.match(type(state().message), "string", "the panel says why the other could not go")
+    test.key("Ctrl+Z")
+    waitForFiles({ "beta.txt" }, { "gamma.txt" }, "Ctrl+Z restores what the delete took")
+    assert(test.call("fs.write", folder .. "gamma.txt", "G.\n"))
+    waitForTiles()
+    -- a change that works takes the message away, whose line moved the tiles down
+    test.click(beside[1], beside[2], 3)
+    test.choose("New") test.choose("File")
+    test.wait()
+    test.text("last.txt")
+    test.key("Return")
+    waitForFiles({ "last.txt" }, {}, "a new file")
+    test.call("fs.remove", folder .. "last.txt")
+    waitForTiles()
 
     -- 5. External DragOver / DragLeave target feedback across folder tile, file tile, empty grid, tree row, and breadcrumb.
     test.dropOver(tile(2)) -- sub folder tile

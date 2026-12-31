@@ -76,6 +76,7 @@ return {
     test.wait()
     test.match({ test.panel(1).title, test.panel(2).title }, { "Tally (17)", "Tally (17)" }, "the panels after tally is enabled")
     test.match(test.call("counter.get", "switched"), 1, "a function of a disabled plugin that a Lua plugin keeps runs nothing")
+    test.match(test.call("bonus.heard"), 0, "a C function that tally gave on to the switch runs nothing either, once tally was disabled")
     left = test.rect(1)
     test.click(left.x + 20, left.y + 20)
     test.match({ test.panel(1).title, test.call("counter.get", "clicks") }, { "Tally (18)", 18 }, "a click counts once")

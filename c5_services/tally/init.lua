@@ -94,6 +94,16 @@ ecs.service.register({
     fn = addTo,
   },
 
+  -- a function that another plugin gave may be given on, here one of bonus's C code to the switch, which keeps it: it runs nothing once either
+  -- of the two is disabled
+  watchSwitch = {
+    sig = "void(keep fn<void(bool on)> watcher)",
+    doc = "Gives a function on to the switch, which calls it with each use",
+    fn = function(watcher)
+      switch.watch(watcher)
+    end,
+  },
+
   -- the tool's data folder, as Lua gets it; counter.folder gets the same one in C
   folder = {
     sig = "string()",

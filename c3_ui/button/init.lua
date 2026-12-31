@@ -706,9 +706,15 @@ function Controls:view(surface)
           self.countDragging = dragging
         end, onSubmit = set("count") }),
         -- digits shows at most 2 digits after the point while the number is not typed in; an optional number may be emptied, which gives nil
-        ui.number(self.ratio or nil, { id = "ratio", digits = 2, width = 90, optional = true, placeholder = "none", onSubmit = function(value)
-          self.ratio = value or false
-        end }),
+        -- valid = false marks a number as wrong, here one below 0, as it does a field's text
+        ui.number(self.ratio or nil, { id = "ratio", digits = 2, width = 90, optional = true, placeholder = "none", valid = not self.ratioWrong,
+          onChange = function(value) self.ratioWrong = value < 0 end,
+          onSubmit = function(value)
+            if value and value < 0 then
+              return false
+            end
+            self.ratio = value or false
+          end }),
         -- a child with slot = "end" stands after the others, such as a button that resets the value
         ui.button({ { icon = "reset" } }, { id = "resetCount", slot = "end", tooltip = "Reset", onClick = function() self.count = 3 end }),
       }),
