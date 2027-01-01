@@ -2,6 +2,7 @@
 -- Then the panel alone gets the pointer's events: a press leaves a mark where the view looks, and the wheel zooms. Escape gives the pointer back.
 -- The core gives it back too, whenever the user needs it elsewhere: for the core prefix, a menu, a dialog such as the one that Delete asks with, another panel or window, and a drag,
 -- which a press with Shift starts, to carry where this view looks to another one.
+-- W, A, S and D turn it too: the keys at their places on a US keyboard, so they lie together on every layout. It draws its own pointer, a ring, in place of the system's.
 
 local ecs = require("ecs")
 local draw = require("draw")
@@ -9,6 +10,8 @@ local draw = require("draw")
 local TURN = 0.2 -- how many degrees the view turns for each pixel that the mouse moves
 local NARROW, WIDE = 20, 120 -- the least and the most degrees that the view shows across
 local STEEP = 80 -- how many degrees the view looks up and down at most
+local STEP = 10 -- how many degrees a key turns it
+local KEYS = { W = { 0, STEP }, A = { -STEP, 0 }, S = { 0, -STEP }, D = { STEP, 0 } } -- how far the key at each place turns it: right, and up
 local NAMES = { [0] = "N", [90] = "E", [180] = "S", [270] = "W" }
 
 local views = {} -- every open view, by its panel
@@ -19,6 +22,7 @@ View.__index = View
 
 function View.create(panel)
   panel:acceptDrops({ "look.direction" })
+  panel.cursor = "none"
   -- heading is in degrees right of north, pitch in degrees up, and field how many degrees the view shows across
   local view = setmetatable({ panel = panel, heading = 0, pitch = 0, field = 90, marks = {}, locked = false, unlocks = 0, leaves = 0 }, View)
   views[panel] = view
@@ -71,6 +75,17 @@ function View:draw(surface)
   draw.fill(surface, self.width / 2 - 8, self.height / 2, 17, 1, "#ECEFF4")
   draw.fill(surface, self.width / 2, self.height / 2 - 8, 1, 17, "#ECEFF4")
   draw.text(surface, font, self.locked and "Escape gives the pointer back" or "Press to look around", 12, self.height - 28, 13, "#ECEFF4")
+
+  -- its own pointer, gone while it is locked, as the system's is
+  if self.over and not self.locked then
+    draw.roundedOutline(surface, self.x / surface.scale - 6, self.y / surface.scale - 6, 12, 12, 6, 2, "#ECEFF4")
+  end
+end
+
+-- turns the view by some degrees to the right and up
+function View:turn(right, up)
+  self.heading = (self.heading + right) % 360
+  self.pitch = math.max(-STEEP, math.min(STEEP, self.pitch + up))
 end
 
 function View:event(event)
@@ -81,8 +96,7 @@ function View:event(event)
   elseif event.type == "pointerDown" then
     self.marks[#self.marks + 1] = { heading = self.heading, pitch = self.pitch }
   elseif event.type == "pointerMove" and self.locked then
-    self.heading = (self.heading + event.moveX * TURN) % 360
-    self.pitch = math.max(-STEEP, math.min(STEEP, self.pitch - event.moveY * TURN))
+    self:turn(event.moveX * TURN, -event.moveY * TURN)
   elseif event.type == "wheel" and self.locked then
     self.field = math.max(NARROW, math.min(WIDE, self.field - event.scrollY * 5))
   elseif event.type == "keyDown" and event.key == "Escape" then
@@ -91,6 +105,8 @@ function View:event(event)
     if ecs.dialog.showMessage("Look around", "Remove the marks of this view?", { "Remove", "Cancel" }) == 1 then
       self.marks = {}
     end
+  elseif event.type == "keyDown" and KEYS[event.place] then
+    self:turn(KEYS[event.place][1], KEYS[event.place][2])
   elseif event.type == "drop" then
     self.heading, self.pitch = event.value.heading, event.value.pitch
   elseif event.type == "pointerUnlocked" then
@@ -101,6 +117,8 @@ function View:event(event)
     self.leaves += 1
   end
 
+  self.over = event.type ~= "pointerLeave" and (self.over or event.type == "pointerMove")
+
   -- the place of the last event that has one, which stays while the pointer is locked
   self.x, self.y = event.x or self.x, event.y or self.y
   self.panel:redraw()
@@ -108,7 +126,7 @@ end
 
 -- what a test reads of the panel
 function View:testState()
-  return { locked = self.locked, why = self.why, heading = self.heading, pitch = self.pitch, field = self.field, marks = #self.marks, unlocks = self.unlocks, leaves = self.leaves, x = self.x, y = self.y }
+  return { locked = self.locked, why = self.why, heading = self.heading, pitch = self.pitch, field = self.field, marks = #self.marks, unlocks = self.unlocks, leaves = self.leaves, x = self.x, y = self.y, cursor = self.panel.cursor }
 end
 
 ecs.panel.registerType({

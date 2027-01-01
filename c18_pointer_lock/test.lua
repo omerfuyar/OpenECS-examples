@@ -59,6 +59,26 @@ return {
       test.match(state(other), { x = 30, y = 90 }, "the view beside " .. name .. " gets the pointer again")
     end
 
+    -- a key's place is the one on a US keyboard, whatever the layout types with it: on a French keyboard, the key at W's place types Z
+    for id, name in pairs({ [1] = "in Lua", [3] = "in C" }) do
+      local rect = test.rect(id)
+      test.click(rect.x + 60, rect.y + 80)
+      test.key("Escape")
+      local before = state(id)
+      test.key("W")
+      near(state(id).pitch, before.pitch + 10, name .. ", W")
+      test.layout({ W = "z", Z = "w", A = "q", Q = "a" })
+      test.key("W")
+      test.key("A")
+      test.match({ state(id).pitch, state(id).heading }, { state(id).pitch, before.heading }, name .. ", the keys that type W and A on a French keyboard")
+      test.key("Z")
+      near(state(id).pitch, before.pitch + 20, name .. ", Z on a French keyboard")
+      test.key("Q")
+      near((before.heading - state(id).heading) % 360, 10, name .. ", Q on a French keyboard")
+      test.layout()
+      test.match(state(id).cursor, "none", name .. " hides the pointer")
+    end
+
     -- the core gives the pointer back when the user needs it elsewhere: the view hears it, and the other view gets the next move
     local view, beside = test.rect(1), test.rect(other)
     local x, y = view.x + 60, view.y + 80

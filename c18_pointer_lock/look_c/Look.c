@@ -1,6 +1,7 @@
 // The view of the look plugin, in C: a press, or F, locks the pointer to the panel with ECSPanel_LockPointer, the mouse then turns the view by how far it moves, past the screen's
 // edges too, and the wheel zooms. Escape gives the pointer back with ECSPanel_UnlockPointer. The core gives it back too, whenever the user needs it elsewhere, and the panel hears
-// PointerUnlocked, whatever ended the lock.
+// PointerUnlocked, whatever ended the lock. W, A, S and D turn it too: the keys at their places on a US keyboard, so they lie together on every layout. It hides the pointer over it,
+// as it shows where it looks in its middle.
 // draw.h, which OpenECS --definitions writes (OpenECS DESIGN 10.10), gives the functions of the draw plugin.
 
 #include "draw.h" // draw's functions; it includes OpenECS.h
@@ -14,6 +15,7 @@
 #define LOOK_NARROW 20.0f // the least degrees that the view shows across
 #define LOOK_WIDE 120.0f  // the most
 #define LOOK_STEEP 80.0f  // how many degrees the view looks up and down at most
+#define LOOK_STEP 10.0f   // how many degrees a key turns it
 #define LOOK_COLOR 0xFFECEFF4
 
 /// @brief The functions of draw, which DrawFunctions_Get looks up, and its font of the interface.
@@ -46,6 +48,7 @@ static SHUResult LookCreate(ECSPanel panel, const ECSValue *savedState, u32 vers
     }
 
     *look = (Look){.panel = panel, .field = 90.0f};
+    ECSPanel_SetCursor(panel, ECSCursor_None);
     *retState = look;
     return SHUResult_Ok;
 }
@@ -85,6 +88,32 @@ static void LookDraw(void *data, ECSSurface *surface, f64 seconds)
     DRAW.text(surface, FONT, look->locked ? "Escape gives the pointer back" : "Press to look around", 12.0f, height - 28.0f, 13.0f, LOOK_COLOR);
 }
 
+/// @brief Turns the view by some degrees to the right and up.
+static void LookTurn(Look *look, f32 right, f32 up)
+{
+    look->heading = fmodf(look->heading + fmodf(right, 360.0f) + 360.0f, 360.0f);
+    look->pitch = fmaxf(-LOOK_STEEP, fminf(LOOK_STEEP, look->pitch + up));
+}
+
+/// @brief Turns the view by a key at the place of W, A, S or D on a US keyboard, whatever the layout types with it.
+static void LookPress(Look *look, const char *place)
+{
+    const struct
+    {
+        const char *place;
+        f32 right;
+        f32 up;
+    } keys[] = {{"W", 0.0f, LOOK_STEP}, {"A", -LOOK_STEP, 0.0f}, {"S", 0.0f, -LOOK_STEP}, {"D", LOOK_STEP, 0.0f}};
+
+    for (usz i = 0; i < sizeof(keys) / sizeof(*keys); i++)
+    {
+        if (strcmp(place, keys[i].place) == 0)
+        {
+            LookTurn(look, keys[i].right, keys[i].up);
+        }
+    }
+}
+
 static void LookEvent(void *data, const ECSPanelEvent *event)
 {
     Look *look = data;
@@ -101,8 +130,11 @@ static void LookEvent(void *data, const ECSPanelEvent *event)
     }
     else if (event->type == ECSPanelEventType_PointerMove && look->locked)
     {
-        look->heading = fmodf(look->heading + fmodf(event->pointer.moveX * LOOK_TURN, 360.0f) + 360.0f, 360.0f);
-        look->pitch = fmaxf(-LOOK_STEEP, fminf(LOOK_STEEP, look->pitch - event->pointer.moveY * LOOK_TURN));
+        LookTurn(look, event->pointer.moveX * LOOK_TURN, -event->pointer.moveY * LOOK_TURN);
+    }
+    else if (key)
+    {
+        LookPress(look, event->key.place);
     }
     else if (event->type == ECSPanelEventType_Wheel && look->locked)
     {
@@ -148,6 +180,9 @@ static SHUResult LookTestState(void *data, ECSValue *retTestState)
         SHU_ReturnResult(ECSValue_SetTableField(retTestState, numbers[i].name, &field));
         ECSValue_SetNumber(field, numbers[i].value);
     }
+
+    SHU_ReturnResult(ECSValue_SetTableField(retTestState, "cursor", &field));
+    SHU_ReturnResult(ECSValue_SetString(field, ECSPanel_GetCursor(look->panel) == ECSCursor_None ? "none" : "shown"));
 
     return SHUResult_Ok;
 }
