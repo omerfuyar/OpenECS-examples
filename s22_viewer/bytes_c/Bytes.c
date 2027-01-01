@@ -222,7 +222,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     SHU_ReturnResult(BytesRegisterKind());
 
     // the view keeps its functions, which the viewer forgets when this plugin stops; it has nothing to let go, so no unload
-    BYTES.viewer.registerView("bytes_c", "bytes", BytesLoad, BytesView, nullptr, BytesCaption);
+    BYTES.viewer.registerView("bytes", BytesLoad, BytesView, nullptr, BytesCaption);
 
     return ECSService_RegisterFunction(plugin, "state", (ECSFunction)BytesState, "void(out value state)",
                                        "Gives where the page of the panel that showed one last starts, and the rectangle of its Next button, in layout units");

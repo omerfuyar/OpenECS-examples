@@ -12,7 +12,17 @@ local function tell(on)
   end
 end
 
+-- a watcher whose plugin stopped runs nothing any more, so it goes (OpenECS DESIGN 10.4)
+ecs.event.subscribe("ecs.pluginsChanged", function()
+  for i = #watchers, 1, -1 do
+    if ecs.service.isGone(watchers[i]) then
+      table.remove(watchers, i)
+    end
+  end
+end)
+
 ecs.service.register({
+  watchers = { sig = "int()", doc = "Gives how many functions watch the switch", fn = function() return #watchers end },
   -- a plugin is disabled only once nothing enabled depends on it, as bonus does on tally
   disable = {
     sig = "void()",

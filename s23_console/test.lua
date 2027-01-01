@@ -188,18 +188,27 @@ return {
     test.click(log.x + 400, log.y + 102)
     test.match(test.call("runner_c.followed"), 7, "C gets what the first link holds")
 
-    -- the console keeps the C function with the entry: while its plugin is disabled, and once it started again, with a function of its own, a
-    -- double click on the old entry runs nothing
+    -- the console keeps the C function with the entry: once its plugin is disabled, the entry has no links, as they would do nothing, and a double
+    -- click on it runs nothing, also when the plugin started again, with a function of its own
     test.call("runner_c.add")
     test.match(test.call("runner_c.followed"), 0, "no link is clicked since the entry came again")
     test.wait(0.5)
     local errors = #test.errors()
+    local function robots()
+      for _, entry in ipairs(test.call("console.entries")) do
+        if entry.text == "Two robots met." then
+          return entry
+        end
+      end
+    end
+    test.match(#robots().links, 2, "the robots' links while their plugin runs")
     for _, set in ipairs({ "runner.disable", "runner.enable" }) do
       test.call(set)
       test.wait()
       test.click(log.x + 400, log.y + 102)
       test.click(log.x + 400, log.y + 102)
       test.match(test.panel(logId).test.chosen, "Two robots met.", "the entry of a plugin after " .. set)
+      test.match(robots().links, nil, "the robots' links after " .. set)
       test.match(#test.errors(), errors, "the errors after " .. set)
       test.wait(0.5)
     end

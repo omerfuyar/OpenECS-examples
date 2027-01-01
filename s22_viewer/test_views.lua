@@ -12,15 +12,11 @@ return {
     end
 
     local function names()
-      local list = {}
-      for _, view in ipairs(test.call("viewer.views")) do
-        list[#list + 1] = view.name .. " of " .. view.plugin
-      end
-      return table.concat(list, ", ")
+      return table.concat(test.call("viewer.views"), ", ")
     end
 
     test.wait(0.2)
-    test.match(names(), "bytes of bytes_c, image of viewer, palette of gallery, sound of viewer, text of viewer", "the views, by name")
+    test.match(names(), "bytes, image, palette, sound, text", "the views, by name")
 
     -- the palette shows a swatch of each of its colours, in a row, left to right
     test.call("gallery.next")
@@ -62,11 +58,19 @@ return {
     -- when bytes_c stops, its view goes, and the dump shows its size; when it starts, the panel shows its view again
     test.call("gallery.stopBytes")
     test.wait(0.2)
-    test.match(names(), "image of viewer, palette of gallery, sound of viewer, text of viewer", "the views without bytes_c's")
+    test.match(names(), "image, palette, sound, text", "the views without bytes_c's")
     test.match(viewer(), { title = "sample.dump" }, "the dump stays shown")
     test.call("gallery.startBytes")
     test.wait(0.2)
-    test.match(names(), "bytes of bytes_c, image of viewer, palette of gallery, sound of viewer, text of viewer", "bytes_c's view is back")
+    test.match(names(), "bytes, image, palette, sound, text", "bytes_c's view is back")
     test.match(nextPage(), 128, "the dump shows in its view again")
+
+    -- a plugin may take its view out while it runs, and a name that another view has is a mistake, which disables the plugin that makes it
+    test.call("gallery.forgetPalette")
+    test.match(names(), "bytes, image, sound, text", "the views without the palette's")
+    test.match(test.errors(), {}, "the errors so far")
+    test.call("gallery.takeImage")
+    test.match(names(), "bytes, image, sound, text", "the views after a second image")
+    test.match((test.misuses()[1] or ""):find("There is a view 'image' already", 1, true) ~= nil, true, "why it is refused")
   end,
 }

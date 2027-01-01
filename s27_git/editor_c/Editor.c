@@ -192,6 +192,13 @@ static void EditorSeen(ECSValue *retSeen)
     }
 }
 
+// a plugin may be disabled at any time, without a word to git, which lets its functions go and does by itself what it does without them
+static void EditorLeave(void)
+{
+    SHUResult result = ECSPlugins_Disable("editor_c");
+    (void)ECS_Check(EDITOR.plugin, result == SHUResult_Ok, "The editor is not disabled: %s", SHUResult_String(result));
+}
+
 SHUResult ECSPlugin_Init(ECSPlugin plugin)
 {
     EDITOR.plugin = plugin;
@@ -206,6 +213,7 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
 
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "edit", (ECSFunction)EditorEdit, "void(string path, string text)",
                                                  "Edits a file in memory, so it is not saved until git asks for a save\n@param path Its path in git's folder\n@param text Its new text"));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "leave", (ECSFunction)EditorLeave, "void()", "Disables the editor"));
     SHU_ReturnResult(ECSService_RegisterFunction(plugin, "seen", (ECSFunction)EditorSeen, "void(out value seen)",
                                                  "Gives how many times git asked for a save, the file it opened last, and how many files are not saved"));
     return SHUResult_Ok;

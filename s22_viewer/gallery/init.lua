@@ -43,6 +43,12 @@ ecs.service.register({
   -- the test stops bytes_c, whose view goes with it, and starts it again
   stopBytes = { sig = "void()", doc = "Disable the bytes_c plugin", fn = function() ecs.plugins.disable("bytes_c") end },
   startBytes = { sig = "void()", doc = "Enable the bytes_c plugin", fn = function() ecs.plugins.enable("bytes_c") end },
+  -- a name that another view has is a mistake, as the viewer would not know which of the two to show
+  takeImage = { sig = "void()", doc = "Try to register a second view named image", fn = function()
+    viewer.registerView("image", function() return false end, function() end)
+  end },
+  -- a view without load and view takes the one of its name out
+  forgetPalette = { sig = "void()", doc = "Take the palette's view out", fn = function() viewer.registerView("palette") end },
   -- setForRun starts and stops the slideshow for this run only, so the next start shows it stopped
   slideshow = {
     sig = "void()",
@@ -58,7 +64,7 @@ ecs.service.register({
 -- on disk at each show (OpenECS-std DESIGN 5). The kind of its files names the view, and the view goes when the gallery stops (OpenECS-std DESIGN 30)
 fs.registerKind({ name = "gallery", label = "Palette", extensions = { "palette" }, icon = "fileData", view = "palette" }, nil, nil)
 
-viewer.registerView(ecs.plugin.name, "palette", function(path)
+viewer.registerView("palette", function(path)
   local text, err = fs.read(path)
   if not text then
     return nil, ecs.fail(err)
