@@ -8,8 +8,16 @@ return {
     -- a path may hold any letters
     local other = "examples/s21_video/player/ignore.görüntü ▶.mpg"
     assert(test.call("fs.write", other, (assert(test.call("fs.read", "examples/s21_video/player/sample.mpg")))))
-    assert(test.call("video.open", other))
-    test.call("fs.remove", other)
+    local video = assert(test.call("video.open", other))
+
+    -- a program that Lua starts meanwhile does not get the video's file, which on Windows nobody could remove until the program ended
+    local program = assert(io.popen(jit.os == "Windows" and "ping -n 3 127.0.0.1" or "sleep 1"))
+    assert(video)
+    video = nil
+    collectgarbage()
+    collectgarbage()
+    test.match({ test.call("fs.remove", other) }, { true }, "the file of a closed video goes while the program runs")
+    program:close()
 
     local function state()
       return test.session().workspaces[1].windows[1].panels[1].state
