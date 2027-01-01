@@ -167,7 +167,7 @@ typedef struct Controls
     char menuNode[16]; // the node a right click gave to the tree's onMenu
     char renaming[16]; // the node whose name is typed in its row, after its menu's Rename, or empty
     char renamed[16];  // the node that was renamed last, and its new name
-    char newName[32];
+    char newName[256];
     char picture[32]; // a file's name, what its field holds, and how often that was left as it was
     char typed[32];
     i32 left;
@@ -585,7 +585,7 @@ static void DescribeTree(Controls *controls)
         }
 
         // once the user is done with a name, UI_RENAMED gives it, empty when it was left as it was; the tree shows it at the next draw
-        char name[32];
+        char name[256];
 
         if (UI_RENAMED("tree", name, sizeof(name)))
         {

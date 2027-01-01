@@ -1310,6 +1310,10 @@ return function(test, number, title)
   rename("NOTES.md")
   test.key("Up")
   test.match(state().node, "lib", "the tree has the keys again")
+  -- a name too long for the row is cut, and the node's marks stay at the row's end, in the tree
+  rename(("a-long-name-"):rep(20) .. "end")
+  local tree, star, lock = state().rects.tree, state().rects["tree:readme:star"], state().rects["tree:readme:lock"]
+  test.match({ star.x > tree.x, lock.x + lock.width <= tree.x + tree.width }, { true, true }, "the marks stay in the row of a long name")
   rename("README.md")
 
   -- a press elsewhere leaves a name that did not change
