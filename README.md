@@ -50,7 +50,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `s24_profiler`: the profiler, which measures each plugin, panel and step of the frames.
 - `s25_keys`: the key list, by the plugin that each key belongs to, which changes, removes and adds keys, as the user's keyboard labels them, asks before it takes a key that runs something already, and resolves two plugins' clash with Use this one.
 - `s26_history`: history's undo and redo, and the History panel.
-- `s27_git`: the Git panel on a repository that its test makes: the changes as a tree, commits, pushes, pulls, branches and conflicts, `.gitignore`, the repository's settings and submodules, the files panel's marks, and a tool's handlers in C.
+- `s27_git`: the Git panel on a repository that its test makes: the changes as a tree, commits, pushes, pulls, branches and conflicts, `.gitignore`, the repository's settings and submodules, the files panel's marks, a tool's handlers in C, and a computer without git.
 - `s28_mcp`: a picture that an AI agent paints and looks at: functions, in Lua and in C, and files, which mcp serves; its tests talk to it as an agent does.
 
 Each example holds a preset, `preset.lua`, its plugins and its tests. The examples are the tests of OpenECS and its standard plugins too: each test checks what its example shows. OpenECS ships the examples in `examples/`, next to the program. Run one with `--fresh`, so it starts from its preset directly:
