@@ -170,21 +170,36 @@ return function(test, plugin)
     return not exists("guests.card")
   end, 5, "Ctrl+Z takes the card away")
 
-  -- without the tool's functions, the panel renames by itself, tells the tool of no click and no double click, and its menu has no entry of the tool's
+  -- without the tool's functions, the panel renames by itself, tells the tool of no click and no double click, takes no text, and its menu has no
+  -- entry of the tool's
+  local function checkAlone(name, when)
+    test.match(menu(1), { "New", "Open", "Show in file manager", "Rename", "Delete", "Show trash" }, "the menu once " .. when)
+    test.choose("New")
+    test.match(#test.menu(), 2, "New makes a folder or a file, and no card, once " .. when)
+    test.key("Escape")
+    test.key("Escape")
+    test.click(tile(2))
+    rename(name)
+    test.match(exists(name), true, "the panel renames by itself once " .. when)
+    test.dropText(x, y, "More words.")
+    test.match(state().message, nil, "the panel takes no text once " .. when)
+  end
   test.click(tile(1))
   test.call(plugin .. ".stop")
-  test.match(menu(1), { "New", "Open", "Show in file manager", "Rename", "Delete", "Show trash" }, "the menu without " .. plugin)
-  test.choose("New")
-  test.match(#test.menu(), 2, "New makes a folder or a file, and no card, without templates")
-  test.key("Escape")
-  test.key("Escape")
-  test.click(tile(2))
-  rename("bun.txt")
-  test.match(exists("bun.txt"), true, "the panel renames by itself")
+  checkAlone("bun.txt", plugin .. " took its functions back")
   test.wait(0.6)
   test.click(tile(2))
   test.click(tile(2))
   test.match(seen(), { opened = "bread.txt", chosen = "avocado.txt" }, plugin .. " gets nothing more")
+
+  -- a tool that is disabled took nothing back, and files lets its functions go all the same
+  test.call(plugin .. ".start", folder, "avocado.txt")
+  test.wait()
+  test.match(menu(2)[4], "Make it the cover", plugin .. "'s entry is back")
+  test.key("Escape")
+  test.call("shelf.disable", plugin)
+  test.wait()
+  checkAlone("biscuit.txt", plugin .. " is disabled")
 
   test.call("fs.remove", folder)
 end

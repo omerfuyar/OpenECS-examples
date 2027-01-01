@@ -63,10 +63,16 @@ return {
     test.match(io.open(folder .. "kept.txt", "rb") ~= nil, true, "a file written in the data folder")
 
     -- the counter keeps tally's function, and C calls it at each change; while tally is disabled, the call runs nothing, so the counter counts
-    -- and nothing fails. Enabled again, tally gives its function anew, beside the old one, which stays silent, so its panels follow. The switch
+    -- and nothing fails. Enabled again, tally gives its function anew, in place of the old one, which went, so its panels follow. The switch
     -- does the same with a function that it keeps in Lua: tally hears that it is disabled, but not that it is enabled, as it does not run yet
+    local function watchers()
+      return { test.call("counter.watchers"), test.call("switch.watchers") }
+    end
+    test.match(watchers(), { 1, 2 }, "what watches the counter, and the switch, one of tally's own and one of bonus's that it gave on")
     test.call("switch.disable")
     test.wait()
+    -- the core tells both, in C and in Lua, whose plugin is gone, so they let the functions go
+    test.match(watchers(), { 0, 0 }, "what watches them while tally is disabled")
     test.match(test.call("counter.get", "switched"), 1, "tally heard that the switch disabled it")
     test.match(test.panel(1).fault, "the panel's type is missing", "a panel whose plugin is disabled")
     test.match(test.call("counter.add", "clicks", 2), 17, "the counter without tally")
@@ -76,6 +82,7 @@ return {
     test.wait()
     test.match({ test.panel(1).title, test.panel(2).title }, { "Tally (17)", "Tally (17)" }, "the panels after tally is enabled")
     test.match(test.call("counter.get", "switched"), 1, "a function of a disabled plugin that a Lua plugin keeps runs nothing")
+    test.match(watchers(), { 1, 2 }, "what watches them again")
     test.match(test.call("bonus.heard"), 0, "a C function that tally gave on to the switch runs nothing either, once tally was disabled")
     left = test.rect(1)
     test.click(left.x + 20, left.y + 20)

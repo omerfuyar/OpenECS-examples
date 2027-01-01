@@ -99,6 +99,17 @@ ecs.service.register({
       files.setTemplates("shelf.card", { "Birthday", "Thanks" }, makeCard)
     end,
   },
+  -- a plugin may be disabled at any time, by the user or by another plugin, without a word to files; shelf_c depends on this one, so it goes first
+  disable = {
+    sig = "void(string plugin)",
+    doc = "Disable a shelf\n@param plugin shelf or shelf_c",
+    fn = function(plugin)
+      ecs.plugins.disable("shelf_c")
+      if plugin == "shelf" then
+        ecs.plugins.disable("shelf")
+      end
+    end,
+  },
   stop = {
     sig = "void()",
     doc = "Leave the files to the panel, which does what it does without a tool",

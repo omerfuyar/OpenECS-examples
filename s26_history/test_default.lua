@@ -98,5 +98,18 @@ return {
     note("none")
     test.key("Ctrl+Y")
     test.match({ stars(), counts() }, { 2, { 0, 0 } }, "history's own again, whose undone star comes back")
+
+    -- the stars go when the tally that recorded them is disabled, as nothing could undo them, and another's record between them stays
+    value = 0
+    local own = test.call("history.getDefault")
+    test.call("history.change", own, "Set", "", 0, 1, function(new) value = new end, nil)
+    note("star")
+    test.match(test.call("history.state", own), { records = { { label = "Star" }, { label = "Star" }, { label = "Set" }, { label = "Star" } }, position = 4 },
+      "the records of two")
+    test.call("tally.leave")
+    test.wait()
+    test.match(test.call("history.state", own), { records = { { label = "Set" } }, position = 1 }, "the records without the tally")
+    test.call("history.undoIn", own)
+    test.match(value, 0, "the other's record is undone")
   end,
 }

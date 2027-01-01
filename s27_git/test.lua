@@ -745,6 +745,27 @@ return {
     test.match({ sizes(), state().conflicts, letters(), git(ours, "stash", "list") }, { "a 9\nb 5\nc 7\n", {}, { ["sizes.list"] = "M" }, "" },
       "Keep mine keeps the user's of each, with the rest of both sides")
 
+    -- once the editor is disabled, nothing merges its files, so the same conflict is the user's to mend, and a commit asks of no unsaved file
+    git(ours, "add", "-A")
+    git(ours, "commit", "-q", "-m", "9 5 7")
+    git(ours, "switch", "-q", first)
+    commitList(theirs, 5, 5, 6)
+    test.call("process.run", { "git", "pull", "-q", "--no-rebase" }, ours, {}, "")
+    refresh()
+    test.match(state(), { conflicts = { "sizes.list" }, clashes = { { label = "a", mine = "a 7", theirs = "a 5" } } }, "a conflict that the editor merges")
+    test.call("editor_c.edit", "sizes.list", "never saved\n")
+    test.call("editor_c.leave")
+    test.wait()
+    idle()
+    test.match(state(), { conflicts = { "sizes.list" }, clashes = {} }, "the conflict without the editor")
+    list(ours, 6, 5, 6)
+    click("resolved:sizes.list")
+    idle()
+    tab(1)
+    click("commit")
+    idle()
+    test.match({ sizes(), state().conflicts, state().merging, test.dialog() == nil }, { "a 6\nb 5\nc 6\n", {}, false, true }, "the merge without the editor")
+
     -- a folder with a repository that git does not read says why, and makes none over it
     local broken = root .. "broken/"
     assert(test.call("fs.makeFolder", broken))

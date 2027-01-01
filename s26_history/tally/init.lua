@@ -103,6 +103,11 @@ function Note:testState()
   return { stars = self.stars, rects = { star = ui.rect(self.panel, "star"), tally = ui.rect(self.panel, "tally"), none = ui.rect(self.panel, "none") } }
 end
 
+-- a plugin may be disabled at any time, and its records in every history go with it, as nothing could undo them
+ecs.service.register({
+  leave = { sig = "void()", doc = "Disable the tally", fn = function() ecs.plugins.disable(ecs.plugin.name) end },
+})
+
 ecs.panel.registerType(ui.panelType({
   name = "note",
   title = "Note",

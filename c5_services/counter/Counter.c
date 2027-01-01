@@ -21,6 +21,7 @@ static struct
     usz count;
     CounterWatchFunction watchers[COUNTER_WATCHERS];
     usz watcherCount;
+    ECSSubscription pluginsChanged;
 } COUNTERS = {0};
 
 /// @brief Finds a counter.
@@ -143,6 +144,34 @@ static bool CounterWatch(CounterWatchFunction watcher, const char **retError)
     return true;
 }
 
+static i32 CounterWatchers(void)
+{
+    return (i32)COUNTERS.watcherCount;
+}
+
+// a watcher whose plugin stopped runs nothing any more, so it is released, and leaves its room to others (OpenECS DESIGN 10.4)
+static void CounterPluginsChanged(void *data, const char *name, const ECSValue *value)
+{
+    (void)data;
+    (void)name;
+    (void)value;
+    usz kept = 0;
+
+    for (usz i = 0; i < COUNTERS.watcherCount; i++)
+    {
+        if (ECSService_IsGone((ECSFunction)COUNTERS.watchers[i]))
+        {
+            ECSService_ReleaseCallback((ECSFunction)COUNTERS.watchers[i]);
+        }
+        else
+        {
+            COUNTERS.watchers[kept++] = COUNTERS.watchers[i];
+        }
+    }
+
+    COUNTERS.watcherCount = kept;
+}
+
 // a kept callback is released once it is no longer called: one that a Lua function gave is freed then
 // the plugin may start again in this run, and a system may keep its library, with its variables, in memory, so they are emptied (OpenECS DESIGN 9.7)
 static void CounterDestroy(void *data)
@@ -154,6 +183,7 @@ static void CounterDestroy(void *data)
         ECSService_ReleaseCallback((ECSFunction)COUNTERS.watchers[i]);
     }
 
+    ECSEvent_Unsubscribe(&COUNTERS.pluginsChanged);
     memset(&COUNTERS, 0, sizeof(COUNTERS));
 }
 
@@ -162,6 +192,8 @@ SHUResult ECSPlugin_Init(ECSPlugin plugin)
     COUNTERS.plugin = plugin;
     const ECSPluginDesc desc = {.Destroy = CounterDestroy};
     SHU_ReturnResult(ECSPlugin_Register(plugin, &desc));
+    SHU_ReturnResult(ECSEvent_Subscribe(plugin, &COUNTERS.pluginsChanged, "ecs.pluginsChanged", CounterPluginsChanged, nullptr));
+    SHU_ReturnResult(ECSService_RegisterFunction(plugin, "watchers", (ECSFunction)CounterWatchers, "int()", "Gives how many functions watch the counters"));
 
     // the signature tells the core how to pass the arguments: the result's type, then each parameter's type and name
     // the function is cast to ECSFunction, the type of any function; the signature says its real type
