@@ -963,6 +963,25 @@ return function(test, number, title)
   test.match({ dragged > 0, dragged < farthest, moved().left }, { true, true, farthest }, "a drag of the bar's thumb")
   test.release(barX + 2 * plan.width, barY)
 
+  -- a slider that stands has its least value at its bottom. A press beside its knob brings the knob there, a press on the knob holds it where it
+  -- is, Up and Down change it, a double click gives it its reset, and the level's bar beside it follows the number that the panel gives
+  local standing = state().rects.stand
+  test.match(standing.height > standing.width, true, "a slider that stands")
+  local knobX, lowY = at("stand", 0.3, 0.8)
+  local topY = panel.y + standing.y
+  test.drag(knobX, lowY, knobX, topY - 20)
+  test.match({ state().volume, state().kept }, { 1.0, 1.0 }, "the slider that stands, dragged to its top")
+  test.click(knobX, topY + 11)
+  test.match(state().volume, 1.0, "a press on the knob, off its middle")
+  test.key("Down")
+  test.match({ state().volume, state().kept }, { 0.9, 0.9 }, "Down on the slider that stands")
+  test.key("Left")
+  test.match(state().volume, 0.9, "Left on the slider that stands")
+  test.wait(1)
+  test.click(knobX, lowY)
+  test.click(knobX, lowY)
+  test.match({ state().volume, state().kept }, { 0.5, 0.5 }, "a double click gives the slider its reset")
+
   -- the content does not take a press on the bar over it, and Tab brings the element that it goes to into view, across too
   test.match(state().hour, "1:12", "the presses on the bar click no hour")
   test.click(at("hour:1:12"))

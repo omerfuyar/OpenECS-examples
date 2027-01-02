@@ -117,7 +117,7 @@ local NOTE = "Tab gives the keys to the next control and Shift+Tab to the one be
   "In a field, Home and End move the cursor to its start and end, Shift with them selects, and Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste."
 
 -- the elements the test clicks, by id; their rectangles are saved, so the test finds them
-local IDS = { "title", "button", "twice", "tab", "sound", "dark", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow", "tree:main", "tree:readme:star",
+local IDS = { "stand", "title", "button", "twice", "tab", "sound", "dark", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "tree:src", "tree:src:arrow", "tree:main", "tree:readme:star",
   "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect",
   "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:eyedropper", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool",
   "tree", "tree:lib", "tree:f100", "table", "table:header", "table:1", "table:2", "table:3", "table:title:name", "table:title:price", "graph", "about",
@@ -656,6 +656,11 @@ function Controls:view(surface)
         -- with horizontal = true, a scroll element scrolls sideways too, so its rows are as wide as they need: Shift and the wheel, a
         -- sideways swipe or the bar at its bottom shows the hours that do not fit
         ui.scroll({ id = "plan", horizontal = true, width = 320, height = 72, grow = 0, gap = 4 }, days),
+        -- with vertical, a slider stands, as a mixer's fader; level shows a number beside it that the user does not set, here half of the
+        -- volume, and a double click gives the slider its reset
+        ui.slider(self.volume, { id = "stand", vertical = true, height = 72, step = 0.1, level = self.volume / 2, reset = 0.5, onSubmit = function(value)
+          self.volume, self.kept = value, value
+        end }),
       }),
     -- a section with fold = false is a box whose heading does not fold
     }) or ui.section("Options", { id = "options", fold = false }, {
