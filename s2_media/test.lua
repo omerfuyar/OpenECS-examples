@@ -67,6 +67,11 @@ return {
 
     test.match(test.call("draw.imagePixels", test.call("image.decode", test.call("image.encode", picture, "png"), 1)), pixels, "the picture's pixels as a PNG file's")
 
+    -- an image says how it is stretched, smooth when it is made
+    local filter = picture:filter()
+    picture:setFilter("nearest")
+    test.match({ filter, picture:filter() }, { "linear", "nearest" }, "the picture's filter")
+
     -- thumbnails are read in the background: a larger picture is made smaller, its pixels blended by their alpha, a smaller one keeps its size, and
     -- an SVG file is drawn as large as asked. The strip is 64 by 32 pixels: columns of white, and of a black that is clear and leaves no trace
     local strip = "examples/s2_media/media/ignore.strip.png"

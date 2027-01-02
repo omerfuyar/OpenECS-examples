@@ -25,6 +25,7 @@ return {
     end
     local away = test.pixel(rect.x + 4, y)
     test.match({ halves(40), halves(90) }, { { "#E06C75", "#61AFEF" }, { away, away } }, "the image is drawn")
+    test.match(halves(1), { "#E06C75", "#61AFEF" }, "its pixels are sharp, as it is shown larger than it is")
 
     -- the wheel zooms it around the pointer, the middle button moves it, and F shows it whole again, as on a canvas of any plugin
     test.wheel(x, y, 3)
