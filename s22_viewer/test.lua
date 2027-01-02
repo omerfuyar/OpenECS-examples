@@ -14,12 +14,29 @@ return {
     local shown = viewer()
     test.match(shown, { title = "halves.png" }, "the image")
     assert(shown.state.path:match("gallery[/\\]halves%.png$"), "the panel keeps the file's path: " .. tostring(shown.state.path))
-    -- an image fills the panel: a small one by a whole number of times, here 16, so its red and blue halves are 64 pixels wide
+    -- an image shows whole in the middle of the panel: a small one by a whole number of times, here 16, so its red and blue halves are 64 pixels wide
     local rect
     for _, panel in ipairs(test.panels()) do
       rect = panel.type == "viewer.file" and test.rect(panel.id) or rect
     end
-    test.match({ test.pixel(rect.x + 30, rect.y + 90), test.pixel(rect.x + 110, rect.y + 90) }, { "#E06C75", "#61AFEF" }, "the image is drawn")
+    local x, y = rect.x + math.floor(rect.width / 2), rect.y + math.floor(rect.height / 2) + 10
+    local function halves(away)
+      return { test.pixel(x - away, y), test.pixel(x + away, y) }
+    end
+    local away = test.pixel(rect.x + 4, y)
+    test.match({ halves(40), halves(90) }, { { "#E06C75", "#61AFEF" }, { away, away } }, "the image is drawn")
+
+    -- the wheel zooms it around the pointer, the middle button moves it, and F shows it whole again, as on a canvas of any plugin
+    test.wheel(x, y, 3)
+    test.match(halves(90), { "#E06C75", "#61AFEF" }, "the image, zoomed in")
+    test.press(x, y, 2)
+    test.move(x + 60, y)
+    test.release(x + 60, y, 2)
+    test.match(halves(40), { "#E06C75", "#E06C75" }, "the image, moved")
+    test.call("viewer.reload", shown.state.path)
+    test.match(halves(40), { "#E06C75", "#E06C75" }, "the image, read again, stays where it was")
+    test.key("f")
+    test.match({ halves(40), halves(90) }, { { "#E06C75", "#61AFEF" }, { away, away } }, "the whole image")
 
     test.call("gallery.next")
     test.match(viewer(), { title = "click.wav" }, "the sound")
