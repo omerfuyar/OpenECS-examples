@@ -195,7 +195,27 @@ ecs.plugin.register({
   end,
 })
 
+local animated -- what loadAnimation gave last
+
 ecs.service.register({
+  animate = {
+    sig = "bool(string path)",
+    doc = "Read a file's frames in the background, which animated gives; false for a file of one picture",
+    fn = function(path)
+      animated = nil
+
+      return (image.loadAnimation(path, function(frames, why)
+        animated = { count = frames and #frames or 0, seconds = frames and frames[1].seconds or 0, why = why or "" }
+      end))
+    end,
+  },
+  animated = {
+    sig = "value()",
+    doc = "What the last animate read: count, the first frame's seconds and why there are none; nil until it is read",
+    fn = function()
+      return animated
+    end,
+  },
   frames = {
     sig = "value(string path)",
     doc = "The frames of an image file: the seconds and the pixels of each",
