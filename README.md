@@ -27,7 +27,7 @@ Examples for writing [OpenECS](https://github.com/omerfuyar/OpenECS) plugins, on
 - `c23_timeline`: a song on ui's strip of time, in Lua and in C: a ruler that moves and zooms, marks that drag, and bars of its loudness that the plugin draws itself.
 - `c24_canvas`: a picture of a few pixels on ui's canvas, in Lua and in C: the wheel zooms it, the middle button moves it, and a click paints a pixel.
 - `s1_terminal`: textgrid.
-- `s2_media`: the loaders image and audio, with draw and mixer; and small pictures of files read in the background, from Lua and from C.
+- `s2_media`: the loaders image, whose files with frames are GIF and Aseprite's, and audio, with draw and mixer; and small pictures of files read in the background, from Lua and from C.
 - `s3_network`: net, over TCP and UDP, a connection watched so its answer is taken as it arrives, which closes with its plugin, and what net says of connections that fail.
 - `s4_model`: gltf, with draw's lines.
 - `s5_files`: the files panel, where names are typed in a file's tile, and what a tool does with its files, from Lua and from C; fs's files and folders, and its recursive watch from Lua and from C; fs's kinds of file, registered and extended from Lua and from C, and the panel's pictures and New from them.

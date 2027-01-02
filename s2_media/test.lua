@@ -141,6 +141,48 @@ return {
     local width, height, whyNot = test.call("image.size", "examples/s2_media/test.lua")
     test.match({ width == nil, height == nil, whyNot:find("Cannot read the image", 1, true) == 1 }, { true, true, true }, "why a file has no size")
 
+    -- an Aseprite file: two frames of two pixels, of a red layer under a green one of half the opacity. The second frame is the first one's cels again, the
+    -- green one a pixel further, so half of it is outside
+    do
+      local function u16(n)
+        return string.char(n % 256, math.floor(n / 256) % 256)
+      end
+      local function u32(n)
+        return u16(n % 65536) .. u16(math.floor(n / 65536))
+      end
+      local function chunk(kind, body)
+        return u32(#body + 6) .. u16(kind) .. body
+      end
+      local function layer(opacity)
+        return chunk(0x2004, u16(1) .. ("\0"):rep(10) .. string.char(opacity) .. ("\0"):rep(3) .. u16(1) .. "L")
+      end
+      -- pixels packed with zlib, in a block that holds them as they are; without pixels, the cel of the first frame
+      local function cel(index, x, pixels)
+        return chunk(0x2005, u16(index) .. u16(x) .. u16(0) .. "\255" .. u16(pixels and 2 or 1) .. ("\0"):rep(7)
+          .. (pixels and u16(2) .. u16(1) .. "\120\1\1" .. u16(#pixels) .. u16(65535 - #pixels) .. pixels .. "\0\0\0\0" or u16(0)))
+      end
+      local function frame(milliseconds, chunks)
+        local body = table.concat(chunks)
+        return u32(#body + 16) .. u16(0xF1FA) .. u16(#chunks) .. u16(milliseconds) .. u16(0) .. u32(#chunks) .. body
+      end
+      local first = frame(250, { layer(255), layer(128), cel(0, 0, ("\255\0\0\255"):rep(2)), cel(1, 0, ("\0\255\0\255"):rep(2)) })
+      local frames = first .. frame(50, { cel(0, 0), cel(1, 1) })
+      local bytes = u32(#frames + 128) .. u16(0xA5E0) .. u16(2) .. u16(2) .. u16(1) .. u16(32) .. u32(1) .. ("\0"):rep(110) .. frames
+      local path = "examples/s2_media/media/ignore.drawing.aseprite"
+      assert(test.call("fs.write", path, bytes))
+      -- an image's pixels are blue, green, red and alpha
+      local RED, MIXED = "\0\0\255\255", "\0\128\127\255"
+      test.match(test.call("fs.kindOf", path).name, "image", "an Aseprite file's kind")
+      test.match({ test.call("image.size", path) }, { 2, 1 }, "its size")
+      test.match(test.call("draw.imagePixels", assert(test.call("image.decode", bytes, 1))), MIXED .. MIXED, "its first frame")
+      test.match(test.call("media.frames", path), { { seconds = 0.25, pixels = MIXED .. MIXED }, { seconds = 0.05, pixels = RED .. MIXED } }, "its frames")
+      -- one whose first frame a program has written half of is an error, and no crash
+      for length = 1, 127 + #first do
+        test.match((test.call("image.decode", bytes:sub(1, length), 1)), nil, "a file cut at " .. length)
+      end
+      test.call("fs.remove", path)
+    end
+
     -- a thumbnail that is stopped is not given: media raises an error if it is. It asks and stops at once, as a thumbnail that is read has no handle
     test.call("media.stop", strip)
     read("last", strip, 16)
