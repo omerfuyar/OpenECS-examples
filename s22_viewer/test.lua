@@ -25,6 +25,7 @@ return {
     end
     local away = test.pixel(rect.x + 4, y)
     test.match({ halves(40), halves(90) }, { { "#E06C75", "#61AFEF" }, { away, away } }, "the image is drawn")
+    test.match(halves(1), { "#E06C75", "#61AFEF" }, "its pixels are sharp, as it is shown larger than it is")
 
     -- the wheel zooms it around the pointer, the middle button moves it, and F shows it whole again, as on a canvas of any plugin
     test.wheel(x, y, 3)
@@ -40,6 +41,42 @@ return {
 
     test.call("gallery.next")
     test.match(viewer(), { title = "click.wav" }, "the sound")
+
+    -- a sound shows its wave: here 4 seconds, silent and then loud. A press on it plays from there, a line shows where, and Stop takes it away
+    local function little(number, bytes)
+      local text = ""
+      for _ = 1, bytes do
+        text, number = text .. string.char(number % 256), math.floor(number / 256)
+      end
+      return text
+    end
+    local RATE = 8000
+    local half = 2 * RATE
+    local data = ("\0\0"):rep(half) .. ("\255\127\1\128"):rep(half / 2)
+    local wave = shown.state.path:gsub("[^/\\]+$", "ignore.wave.wav")
+    assert(test.call("fs.write", wave, "RIFF" .. little(36 + #data, 4) .. "WAVEfmt " .. little(16, 4) .. little(1, 2) .. little(1, 2) .. little(RATE, 4)
+      .. little(2 * RATE, 4) .. little(2, 2) .. little(16, 2) .. "data" .. little(#data, 4) .. data))
+    test.call("viewer.open", wave)
+    test.wait(0.2)
+    local loud = rect.y + math.floor(rect.height * 0.75)
+    local function bars(from, till)
+      local count = 0
+      for across = math.floor(rect.width * from), math.floor(rect.width * till) do
+        count = count + (test.pixel(rect.x + across, loud) ~= away and 1 or 0)
+      end
+      return count
+    end
+    test.match({ bars(0.1, 0.4), bars(0.6, 0.9) > 50 }, { 0, true }, "the wave, silent and then loud")
+    test.click(rect.x + rect.width * 0.25, loud)
+    test.wait(0.3)
+    test.match(bars(0.2, 0.45) > 0, true, "the line of where it plays")
+    local stop
+    for _, panel in ipairs(test.panels()) do
+      stop = panel.type == "viewer.file" and test.panel(panel.id).test.rects.stop or stop
+    end
+    test.click(rect.x + stop.x + stop.width / 2, rect.y + stop.y + stop.height / 2)
+    test.match(bars(0.2, 0.45), 0, "no line once it is stopped")
+    test.call("fs.remove", wave)
     test.call("gallery.next")
     test.match(viewer(), { title = "init.lua" }, "the text")
 

@@ -45,6 +45,42 @@ return {
     test.key("V")
     test.match(state().reverb, false, "the reverb off")
 
+    -- a sound of 4 seconds, whose second half is loud: its peaks, and a voice that moves in it and tells where it is
+    local ffi = require("ffi")
+    local RATE = 8000
+    local samples = ffi.new("float[?]", 4 * RATE)
+    for i = 2 * RATE, 4 * RATE - 1 do
+      samples[i] = i % 2 == 0 and 0.5 or -0.5
+    end
+    local long = assert(test.call("mixer.newSound", 1, RATE, ffi.string(samples, ffi.sizeof(samples))))
+    local function peaks(from, till, count)
+      local bytes, list = test.call("mixer.peaks", long, from, till, count), {}
+      local floats = ffi.cast("const float *", bytes)
+      for i = 1, #bytes / 4 do
+        list[i] = floats[i - 1]
+      end
+      return list
+    end
+    test.match({ peaks(0, 4, 4), peaks(1.5, 2.5, 2), peaks(-1, 5, 3), #peaks(0, 4, 0) }, { { 0, 0, 0.5, 0.5 }, { 0, 0.5 }, { 0, 0.5, 0.5 }, 0 }, "a sound's peaks")
+    local voice = test.call("mixer.play", long, 1, false)
+    test.call("mixer.seek", voice, 3)
+    test.wait(0.3)
+    local at = test.call("mixer.position", voice)
+    test.match({ at > 3, at < 4 }, { true, true }, "a voice that was moved to 3 seconds, at " .. at)
+    test.call("mixer.seek", voice, 1)
+    test.match(math.abs(test.call("mixer.position", voice) - 1) < 0.1, true, "and moved back")
+    test.call("mixer.seek", voice, 3.9)
+    test.waitUntil(function()
+      return not test.call("mixer.playing", voice)
+    end, 5, "the voice's end")
+    test.match(test.call("mixer.position", voice), 0, "the position of a voice that has ended")
+    voice = test.call("mixer.play", long, 1, true)
+    test.call("mixer.seek", voice, 3.9)
+    test.wait(0.5)
+    at = test.call("mixer.position", voice)
+    test.match({ at >= 0, at < 3 }, { true, true }, "a voice that loops starts again, at " .. at)
+    test.call("mixer.stop", voice)
+
     -- S writes the picture to a PNG file and reads it back
     test.key("S")
     test.match(state().saved, true, "the picture written and read again")
@@ -66,6 +102,11 @@ return {
     end
 
     test.match(test.call("draw.imagePixels", test.call("image.decode", test.call("image.encode", picture, "png"), 1)), pixels, "the picture's pixels as a PNG file's")
+
+    -- an image says how it is stretched, smooth when it is made
+    local filter = picture:filter()
+    picture:setFilter("nearest")
+    test.match({ filter, picture:filter() }, { "linear", "nearest" }, "the picture's filter")
 
     -- thumbnails are read in the background: a larger picture is made smaller, its pixels blended by their alpha, a smaller one keeps its size, and
     -- an SVG file is drawn as large as asked. The strip is 64 by 32 pixels: columns of white, and of a black that is clear and leaves no trace
