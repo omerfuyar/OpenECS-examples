@@ -29,8 +29,8 @@ return {
     end
     -- where a colour is in the panel, or one that a function takes, or nil
     local function find(color)
-      for y = rect.y + 4, rect.y + 160, 4 do
-        for x = rect.x + 4, rect.x + 300, 4 do
+      for y = rect.y + 4, rect.y + rect.height - 4, 8 do
+        for x = rect.x + 4, rect.x + rect.width - 4, 8 do
           if color == test.pixel(x, y) or type(color) == "function" and color(rgb(x, y)) then
             return x, y
           end
@@ -54,8 +54,9 @@ return {
 
     test.call("viewer.open", folder .. "square.png")
     test.wait(0.1)
-    local _, top = find("#00FF00")
-    test.match(top ~= nil, true, "the image")
+    test.match(find("#00FF00") ~= nil, true, "the image")
+    -- a wide image shows across the middle of the room below the header
+    local top = rect.y + math.floor(rect.height / 2)
     saveSquare(255, 0, 0)
     test.call("viewer.reload", folder .. "square.png")
     test.wait(0.1)
@@ -75,10 +76,10 @@ return {
     save("columns.png", 4096, 128, (string.char(0, 0, 0, 255) .. string.char(255, 255, 255, 255)):rep(2048 * 128))
     test.call("viewer.open", folder .. "columns.png")
     test.waitUntil(function()
-      return rgb(rect.x + 100, top + 8) > 100
+      return rgb(rect.x + 100, top + 10) > 100
     end, 5, "the large image, read in the background")
     for x = rect.x + 100, rect.x + 140 do
-      local red = rgb(x, top + 8)
+      local red = rgb(x, top + 10)
       test.match(math.abs(red - 188) < 20, true, ("the blended columns at %d, %d"):format(x, red))
     end
 
@@ -101,8 +102,8 @@ return {
     -- the columns from the last red one to the first blue one, or nil while the drawing is not there
     local function between()
       local left, right
-      for x = rect.x, rect.x + 200 do
-        local color = test.pixel(x, top + 8)
+      for x = rect.x + math.floor(rect.width / 2) - 100, rect.x + math.floor(rect.width / 2) + 100 do
+        local color = test.pixel(x, top + 10)
         left, right = color == "#FF0000" and x or left, right or color == "#0000FF" and x or nil
       end
       return left and right and right - left
@@ -116,7 +117,8 @@ return {
     save(long, 100, 2000, string.char(0, 255, 0, 255):rep(200000))
     test.call("viewer.open", folder .. long)
     test.wait(0.2)
-    test.match({ test.pixel(rect.x + 12, rect.y + rect.height - 14), test.pixel(rect.x + 12, rect.y + rect.height - 4) }, { "#00FF00", "#303030" }, "a tall image below a header of two lines")
+    local middle = rect.x + math.floor(rect.width / 2)
+    test.match({ test.pixel(middle, rect.y + rect.height - 20), test.pixel(middle, rect.y + rect.height - 4) }, { "#00FF00", "#303030" }, "a tall image below a header of two lines")
 
     test.call("viewer.open", folder .. "none.png")
     test.wait(0.1)
