@@ -196,6 +196,19 @@ ecs.plugin.register({
 })
 
 ecs.service.register({
+  frames = {
+    sig = "value(string path)",
+    doc = "The frames of an image file: the seconds and the pixels of each",
+    fn = function(path)
+      local list = {}
+
+      for i, frame in ipairs(assert(image.loadFrames(path, 1))) do
+        list[i] = { seconds = frame.seconds, pixels = draw.imagePixels(frame.image) }
+      end
+
+      return list
+    end,
+  },
   stop = {
     sig = "void(string path)",
     doc = "Ask for a thumbnail and stop it",
