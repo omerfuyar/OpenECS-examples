@@ -81,7 +81,7 @@ static char FILE_IDS[FILE_COUNT][16];
 static char FILE_LABELS[FILE_COUNT][24];
 
 /// @brief The elements the test clicks, by id; their rectangles are saved, so the test finds them.
-static const char *const IDS[] = {"title", "button", "twice", "tab", "sound", "dark", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
+static const char *const IDS[] = {"stand", "title", "button", "twice", "tab", "sound", "dark", "volume", "size", "fruit", "item", "snack", "basket", "count", "ratio", "fade", "ramp", "item:2", "name", "password", "code", "note", "beside", "table", "tree", "tree:src", "tree:src:arrow",
                                   "tree:main", "tree:lib", "tree:f100", "tree:readme:star", "tree:readme:lock", "icon:eye", "icon:eyeClosed", "icon:lock", "icon:lockOpen", "lockButton", "icon:move", "icon:turn", "icon:scale", "icon:rect", "icon:shape", "icon:play", "icon:playNode", "icon:pause", "icon:step", "icon:stop", "icon:grid", "icon:window", "icon:axes", "icon:target", "icon:sparkle", "icon:motion", "icon:eyedropper", "icon:folder", "icon:folderPackage", "icon:file", "icon:fileText", "icon:fileCode", "icon:fileData", "icon:fileNode", "icon:fileSound", "icon:fileFont", "icon:fileShader", "icon:fileSettings", "icon:label", "icon:ring", "icon:dot", "tool", "table:header", "table:1", "table:2", "table:3", "table:title:name", "table:title:price", "graph", "about",
                                   "tint", "tint:code", "noTint", "noTint:code", "swatch", "swatchReset", "colors:heading", "find", "tag:1", "tag:2", "tag:6", "file", "file:browse", "list", "cut", "lines", "cutLines", "cutSpans",
                                   "countRow", "resetCount", "placeRow", "placeX", "placeY", "both", "bothSwitch", "bothPlaces", "bothSlide", "options", "notes", "notes:heading", "clear", "warn", "fix", "remarks", "remark", "remarkClear", "story", "picture", "tree:readme:name", "plan", "hour:1:1", "hour:1:12", "hour:4:1", "hour:4:12",
@@ -674,6 +674,17 @@ static void DescribeTree(Controls *controls)
                 {
                     DescribeDay(controls, day);
                 }
+            }
+
+            // with .vertical, a slider stands, as a mixer's fader; .level points to a number that it shows beside it and the user does not set,
+            // here half of the volume, and a double click gives the slider its .reset
+            f64 level = controls->volume / 2.0;
+            UI_SLIDER(&controls->volume, .id = "stand", .vertical = UI_TRUE, .height = 72, .step = 0.1, .level = &level, .reset = 0.5);
+
+            if (UI_SUBMITTED("stand"))
+            {
+                controls->kept = controls->volume;
+                ECSPanel_Redraw(controls->panel);
             }
         }
     }
