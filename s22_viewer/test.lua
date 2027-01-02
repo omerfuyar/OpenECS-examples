@@ -39,6 +39,31 @@ return {
     test.key("f")
     test.match({ halves(40), halves(90) }, { { "#E06C75", "#61AFEF" }, { away, away } }, "the whole image")
 
+    -- an animated GIF plays, and Pause holds it: here a red and a blue frame, each for a fifth of a second
+    do
+      local function frame(code)
+        return "!\249\4\0\20\0\0\0" .. ",\0\0\0\0\1\0\1\0\0" .. "\2\2" .. code .. "\1\0"
+      end
+      local moving = shown.state.path:gsub("[^/\\]+$", "ignore.moving.gif")
+      assert(test.call("fs.write", moving, "GIF89a\1\0\1\0\128\0\0\255\0\0\0\0\255" .. frame("D") .. frame("L") .. ";"))
+      test.call("viewer.open", moving)
+      test.waitUntil(function()
+        return viewer().test.rects.play ~= nil
+      end, 5, "the GIF's frames are read")
+      for _, color in ipairs({ "#0000FF", "#FF0000" }) do
+        test.waitUntil(function()
+          return test.pixel(x, y + 12) == color
+        end, 5, "a frame of " .. color)
+      end
+      local play = viewer().test.rects.play
+      test.click(rect.x + play.x + play.width / 2, rect.y + play.y + play.height / 2)
+      test.wait()
+      local held = test.pixel(x, y + 12)
+      test.wait(0.5)
+      test.match(test.pixel(x, y + 12), held, "Pause holds the frame")
+      test.call("fs.remove", moving)
+    end
+
     test.call("gallery.next")
     test.match(viewer(), { title = "click.wav" }, "the sound")
 

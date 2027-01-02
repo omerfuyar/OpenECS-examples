@@ -180,7 +180,22 @@ return {
       for length = 1, 127 + #first do
         test.match((test.call("image.decode", bytes:sub(1, length), 1)), nil, "a file cut at " .. length)
       end
+
+      -- its frames in the background: all of them, why there are none, and frames that would take too much memory, which the header alone tells
+      local function animate(contents)
+        assert(test.call("fs.write", path, contents))
+        assert(test.call("media.animate", path), "the file is read")
+        test.waitUntil(function()
+          return test.call("media.animated") ~= nil
+        end, 5, "the frames are read")
+        return test.call("media.animated")
+      end
+      test.match(animate(bytes), { count = 2, seconds = 0.25, why = "" }, "the frames, read in the background")
+      test.match(animate(bytes:sub(1, 200)).count, 0, "a file cut short has none")
+      local huge = animate(bytes:sub(1, 6) .. u16(1000) .. u16(1000) .. u16(1000) .. bytes:sub(13))
+      assert(huge.count == 0 and huge.why:find("too large", 1, true), "frames too large together: " .. huge.why)
       test.call("fs.remove", path)
+      test.match(test.call("media.animate", "examples/s2_media/media/note.svg"), false, "another image file has one picture")
     end
 
     -- a thumbnail that is stopped is not given: media raises an error if it is. It asks and stops at once, as a thumbnail that is read has no handle
